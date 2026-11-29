@@ -1,11 +1,12 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
+
+import pytest
 
 from voice_bridge.features.understanding.abilities.understand.domain.ports import Scores
 from voice_bridge.features.understanding.abilities.understand.implementation.understand import (
-    StopFlag,
     Understanding,
+    follow,
 )
 from voice_bridge.features.understanding.domain.meaning import Meaning, Route
 
@@ -59,27 +60,56 @@ def test_words_close_to_no_route_are_understood_as_nothing() -> None:
     assert understood("Stop.").route is None
 
 
-def test_a_stop_raises_the_flag(tmp_path: Path) -> None:
-    flag = StopFlag(tmp_path / "runtime" / "stop")
-    flag.follow(STOP)
-    assert flag.path.exists()
+@dataclass
+class WatchedFlag:
+    up: bool = False
+    hoisted: int = 0
+
+    def hoist(self) -> None:
+        self.hoisted += 1
+        self.up = True
+
+    def lower(self) -> bool:
+        was_up, self.up = self.up, False
+        return was_up
 
 
-def test_a_stop_after_a_stop_keeps_the_flag(tmp_path: Path) -> None:
-    flag = StopFlag(tmp_path / "stop")
-    flag.follow(STOP)
-    flag.follow(STOP)
-    assert flag.path.exists()
+def followed(*meanings: Meaning) -> WatchedFlag:
+    flag = WatchedFlag()
+    for meaning in meanings:
+        follow(flag, meaning)
+    return flag
 
 
-def test_the_next_message_lowers_the_flag(tmp_path: Path) -> None:
-    flag = StopFlag(tmp_path / "stop")
-    flag.follow(STOP)
-    flag.follow(YES)
-    assert not flag.path.exists()
+def test_a_stop_raises_the_flag() -> None:
+    assert followed(STOP).up
 
 
-def test_a_message_without_a_flag_leaves_none(tmp_path: Path) -> None:
-    flag = StopFlag(tmp_path / "stop")
-    flag.follow(YES)
-    assert not flag.path.exists()
+def test_a_stop_after_a_stop_keeps_the_flag() -> None:
+    assert followed(STOP, STOP).up
+
+
+def test_the_next_message_lowers_the_flag() -> None:
+    assert not followed(STOP, YES).up
+
+
+def test_a_message_without_a_flag_leaves_none() -> None:
+    assert followed(YES).hoisted == 0
+
+
+def test_a_stop_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    _ = followed(STOP)
+    assert "stop asked: tools refused until the next message" in caplog.text
+
+
+def test_a_stop_lifted_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    _ = followed(STOP, YES)
+    assert "stop lifted by a new message" in caplog.text
+
+
+def test_a_message_with_no_stop_to_lift_logs_no_lift(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    _ = followed(YES)
+    assert "stop lifted" not in caplog.text

@@ -92,7 +92,8 @@ from voice_bridge.features.speaking.implementation.pyav_decoder import decode_au
 from voice_bridge.features.transport.abilities.carry.domain.received import Frame
 from voice_bridge.features.transport.abilities.carry.implementation.carry import carry, with_pauses
 from voice_bridge.features.understanding.abilities.understand.implementation.embeddings import load_encoder, router
-from voice_bridge.features.understanding.abilities.understand.implementation.understand import StopFlag, Understanding
+from voice_bridge.features.understanding.abilities.understand.implementation.stop_file import StopFile
+from voice_bridge.features.understanding.abilities.understand.implementation.understand import Understanding, follow
 from voice_bridge.features.understanding.domain.meaning import Route
 from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES
 from voice_bridge.libraries.audio.tempo import METHOD as PACE_METHOD
@@ -116,6 +117,7 @@ if TYPE_CHECKING:
     from voice_bridge.features.conversation.abilities.hold_conversation.implementation.work_board import WorkBoard
     from voice_bridge.features.speaking.domain.ports import AudioSource
     from voice_bridge.features.transport.abilities.carry.domain.ports import Transport
+    from voice_bridge.features.understanding.abilities.understand.domain.ports import Flag
 
 logger = logging.getLogger(__name__)
 
@@ -377,10 +379,10 @@ def _wording(language: LanguagePack) -> Wording:
 class _FollowingStops:
     assistant: Assistant
     understanding: Understanding
-    flag: StopFlag
+    flag: Flag
 
     async def prompt(self, prompt: Prompt) -> None:
-        self.flag.follow(self.understanding(prompt.text))
+        follow(self.flag, self.understanding(prompt.text))
         await self.assistant.prompt(prompt)
 
     async def close(self) -> None:
@@ -483,7 +485,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             assistant=_FollowingStops(
                 assistant=side.assistant,
                 understanding=understanding,
-                flag=StopFlag(settings.assistant.claude_code.stop_flag),
+                flag=StopFile(settings.assistant.claude_code.stop_flag),
             ),
             rate=transport.rate,
             clock=anyio.current_time,

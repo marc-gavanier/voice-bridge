@@ -5,9 +5,7 @@ from typing import TYPE_CHECKING
 from voice_bridge.features.understanding.domain.meaning import Meaning, Route, meaning_of
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
-    from voice_bridge.features.understanding.abilities.understand.domain.ports import Scores
+    from voice_bridge.features.understanding.abilities.understand.domain.ports import Flag, Scores
 
 logger = logging.getLogger(__name__)
 
@@ -28,15 +26,9 @@ class Understanding:
         return meaning
 
 
-@dataclass(frozen=True, slots=True)
-class StopFlag:
-    path: Path
-
-    def follow(self, meaning: Meaning) -> None:
-        if meaning.stops:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.touch()
-            logger.info("stop asked: tools refused until the next message")
-        elif self.path.exists():
-            self.path.unlink()
-            logger.info("stop lifted by a new message")
+def follow(flag: Flag, meaning: Meaning) -> None:
+    if meaning.stops:
+        flag.hoist()
+        logger.info("stop asked: tools refused until the next message")
+    elif flag.lower():
+        logger.info("stop lifted by a new message")
