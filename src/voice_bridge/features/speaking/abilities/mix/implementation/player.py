@@ -2,7 +2,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, pull, queue, queued
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import LIVE, Layer, Mix, ahead, hear, pull, queue, stop
 from voice_bridge.features.speaking.abilities.mix.domain.played import Played
 
 if TYPE_CHECKING:
@@ -24,12 +24,15 @@ class Player:
     mix: Mix = field(default_factory=Mix)
 
     def play(self, layer: Layer, pcm: bytes) -> None:
-        if not queued(self.mix):
+        if layer not in LIVE and not ahead(self.mix):
             logger.info("playback starts")
         self.mix = queue(self.mix, layer, pcm)
 
     def stop(self) -> None:
-        self.mix = Mix()
+        self.mix = stop(self.mix)
+
+    def hear(self, *, talking: bool) -> None:
+        self.mix = hear(self.mix, talking=talking)
 
     def __call__(self, size: int, /) -> bytes:
         pcm, self.mix = pull(self.mix, size)

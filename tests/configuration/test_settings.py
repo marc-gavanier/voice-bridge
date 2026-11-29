@@ -15,13 +15,17 @@ from voice_bridge.configuration.settings import (
     FolderSettings,
     FolderSourceSettings,
     NoEchoFilterSettings,
+    NoToolSoundSettings,
     OnnxEncoderSettings,
     OpenAISpeechSettings,
+    PipeWireSettings,
+    PipeWireToolSoundSettings,
     RapidfuzzEchoFilterSettings,
     SileroSettings,
     SmartTurnEndOfTurnSettings,
     SmartTurnSettings,
     SpeechSynthesisSettings,
+    ToolSoundSettings,
     VoiceActivitySettings,
     default_config_file,
     load_settings,
@@ -729,3 +733,51 @@ def test_a_likeness_of_one_is_accepted() -> None:
 def test_the_echo_filter_is_turned_off_from_the_environment(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VOICE_BRIDGE_ECHO_FILTER__ADAPTER", "none")
     assert load_settings(config_file).echo_filter == NoEchoFilterSettings()
+
+
+def tool_sound_of(tmp_path: Path, section: str) -> ToolSoundSettings:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[tool_sound]\n" + section, encoding="utf-8")
+    return load_settings(path).tool_sound
+
+
+def test_pipewire_brings_the_tools_sound_back_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).tool_sound == PipeWireToolSoundSettings()
+
+
+def test_the_bridge_creates_its_own_output_by_default() -> None:
+    assert PipeWireSettings().target is None
+
+
+def test_the_output_the_bridge_creates_is_named_after_it() -> None:
+    assert PipeWireSettings().sink == "voice-bridge"
+
+
+def test_an_existing_output_is_designated_in_the_adapters_section(tmp_path: Path) -> None:
+    section = 'adapter = "pipewire"\n[tool_sound.pipewire]\ntarget = "alsa_output.usb"\n'
+    assert tool_sound_of(tmp_path, section) == PipeWireToolSoundSettings(
+        pipewire=PipeWireSettings(target="alsa_output.usb")
+    )
+
+
+def test_the_tools_sound_can_be_left_out(tmp_path: Path) -> None:
+    assert tool_sound_of(tmp_path, 'adapter = "none"\n') == NoToolSoundSettings()
+
+
+def test_the_ducking_is_set_beside_the_adapter(tmp_path: Path) -> None:
+    assert tool_sound_of(tmp_path, 'adapter = "none"\nlowered = 0.5\n').lowered == 0.5
+
+
+def test_a_lowered_level_above_full_stops_the_start() -> None:
+    with pytest.raises(ValidationError):
+        _ = NoToolSoundSettings(lowered=1.5)
+
+
+def test_a_drop_of_no_time_stops_the_start() -> None:
+    with pytest.raises(ValidationError):
+        _ = NoToolSoundSettings(drop=0.0)
+
+
+def test_an_empty_name_for_the_output_stops_the_start() -> None:
+    with pytest.raises(ValidationError):
+        _ = PipeWireSettings(sink="")

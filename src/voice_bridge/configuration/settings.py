@@ -232,6 +232,46 @@ class HoldMusicSettings(Section):
     source: AudioSourceSettings | None = None
 
 
+class PipeWireSettings(Section):
+    program: str = "pw-record"
+    sink: Annotated[str, Field(min_length=1)] = APP_NAME
+    description: str = APP_NAME
+    target: str | None = None
+    latency: str = "20ms"
+
+
+class ToolSoundSection(Section):
+    held: PositiveFloat = 0.2
+    lowered: Annotated[float, Field(ge=0.0, lt=1.0)] = 0.3
+    drop: PositiveFloat = 0.15
+    fade: PositiveFloat = 10.0
+    quiet: NonNegativeFloat = 2.0
+    rise: PositiveFloat = 1.5
+
+
+class NoToolSoundSettings(ToolSoundSection):
+    adapter: Literal["none"] = "none"
+
+
+class PipeWireToolSoundSettings(ToolSoundSection):
+    adapter: Literal["pipewire"] = "pipewire"
+    pipewire: PipeWireSettings = PipeWireSettings()
+
+
+def _tool_sound_adapter(value: object) -> object:
+    match value:
+        case {"adapter": object() as adapter}:
+            return adapter
+        case _:
+            return getattr(value, "adapter", "pipewire")
+
+
+type ToolSoundSettings = Annotated[
+    Annotated[NoToolSoundSettings, Tag("none")] | Annotated[PipeWireToolSoundSettings, Tag("pipewire")],
+    Discriminator(_tool_sound_adapter),
+]
+
+
 def _keys_of(data: object) -> set[str]:
     return {str(key) for key in cast("dict[object, object]", data)} if isinstance(data, dict) else set()
 
@@ -310,6 +350,7 @@ class Settings(BaseSettings):
     echo_filter: EchoFilterSettings = RapidfuzzEchoFilterSettings()
     hold_music: HoldMusicSettings = HoldMusicSettings()
     clips: ClipsSettings = ClipsSettings()
+    tool_sound: ToolSoundSettings = PipeWireToolSoundSettings()
     understanding: UnderstandingSettings = UnderstandingSettings()
     assistant: AssistantSettings = AssistantSettings()
     log_file: Path = DEFAULT_LOG_FILE

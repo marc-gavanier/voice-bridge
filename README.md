@@ -15,6 +15,8 @@ flowchart LR
         hook["voice-bridge-tool-hook<br/>PreToolUse hook"]
         flag[("stop flag")]
         activity["voice-bridge-activity-hook<br/>UserPromptSubmit, PreToolUse, Stop, StopFailure,<br/>SessionEnd, SubagentStart, SubagentStop hooks"]
+        tools["Any program that plays sound,<br/>such as a music player"]
+        output["voice-bridge output<br/>pw-record, a PipeWire output<br/>the bridge creates and removes"]
     end
     api["Anthropic API"]
     app["Claude app"]
@@ -29,6 +31,7 @@ flowchart LR
     claude -->|"before each tool"| hook -->|"reads"| flag
     claude -->|"turn or agent starts or ends,<br/>an agent calls a tool"| activity -->|"busy, idle, agent started, acted or finished,<br/>JSON lines over a Unix socket"| bridge
     bridge -->|"HTTP, one sentence at a time"| voxtral
+    tools -->|"plays to"| output -->|"raw PCM over a pipe"| bridge
     claude <-->|"HTTPS"| api
     app -.->|"Remote Control, optional"| claude
 ```
@@ -44,6 +47,8 @@ flowchart LR
    The bridge also keeps the board of the agents at work, as a dashboard would on a screen ([ADR-016](docs/decisions/ADR-016-the-bridge-keeps-and-speaks-the-board-of-agents.md)). The same hook, registered on `SubagentStart` and `SubagentStop` too, tells it each agent that starts, with its id and type, and each one that finishes, with its last message; Claude Code waits for it on these two, so that a stop and the start that follows it arrive in order. An agent resumed with `SendMessage` stops then starts again: its entry goes back to work with its first start time and a count of its resumes. An agent without a type, or one never seen starting, such as Claude Code's internal agents, is not counted. The background tasks listed on `Stop` and `SubagentStop` give each agent the description of its task, and heal the board ([ADR-022](docs/decisions/ADR-022-the-board-of-agents-heals-and-says-when-it-cannot-be-trusted.md)): a background agent no longer listed is finished, and a listed one the board never heard of is added. The same hook, registered on `PreToolUse` beside the tool hook but run in the background, tells the bridge each tool call of an agent, which Claude Code marks with the agent's `agent_id` ([ADR-028](docs/decisions/ADR-028-the-board-tells-each-agents-latest-action.md)): a short action, stamped when the hook runs, such as the command's own `description` (« Watch the CI »), `Read board.py`, `WebFetch code.claude.com` or `Agent Find the endpoints`, never a command, a path, an address or a file's content, on one line of at most 120 characters. Claude reads the board with the `board` tool, which returns the agents at work, since when and on what, with their latest action, its moment and the count of actions, so that it can say what a task is doing right now, and the twenty latest that finished with their last message, so it can say what runs even after its context was summarized. The board also says whether it can be trusted: when no hook told the bridge that Claude was busy within 30 s of a message forwarded to it, the hooks may be failing, and the tool answers `"reliable": false` with the reason until the next stop that lists the tasks. Each time the number of agents at work changes and is two or more, going up or down, the bridge says how many tasks are in progress, only as a count and never what they do, such as « Deux tâches en cours. » or « Plus de dix tâches en cours. » ([ADR-019](docs/decisions/ADR-019-the-bridge-announces-only-two-or-more-tasks-at-work.md), [ADR-045](docs/decisions/ADR-045-the-bridge-counts-the-tasks-at-work-up-to-ten.md)); one agent at work, or none, is never announced, since the hold music already tells it. The sentences, for two to ten tasks and beyond, are in each language's TOML file, voiced at startup and cached like the acknowledgements. An announcement never cuts a voice: it waits for the end of Claude's reply and of your words, says only the latest count when several changes came meanwhile, drops it when the count fell below two meanwhile, and stops the hold music while it plays.
 5. **Claude** answers with the `reply` tool, and **[Voxtral](https://huggingface.co/mistralai/Voxtral-4B-TTS-2603)** speaks the answer, sentence by sentence. The bridge asks the speech server to stream each sentence's voice as raw PCM, and plays each piece as it arrives, about 0.15 s after asking, whatever the length of the sentence; the next sentence is asked for once the whole voice of this one has arrived ([ADR-029](docs/decisions/ADR-029-the-bridge-plays-the-voice-as-the-speech-server-streams-it.md)). The bridge paces each piece to `speech_synthesis.speed` with FFmpeg's `atempo` filter, at the server's rate, before resampling it to Mumble's 48 kHz; the acknowledgements and announcements, voiced once at startup, are asked for whole. Each sentence is voiced whole, the first one included, since its first sound comes as soon with a long sentence as with a short one ([ADR-041](docs/decisions/ADR-041-the-first-sentence-is-voiced-whole.md)).
    Claude can also let you hear an audio file, such as a recording or samples to compare, with the `play` tool: an absolute `path` and an optional `label`, a few words said just before the file ([ADR-021](docs/decisions/ADR-021-claude-plays-audio-files-from-one-directory.md), [ADR-040](docs/decisions/ADR-040-claude-plays-clips-streamed-from-a-list-of-directories.md)). The clips come from an audio source with the folder as its adapter, the same port the hold music reads: the bridge plays only a file inside one of `clips.source.folder.directories`, `~/.local/state/voice-bridge/clips` alone by default, once its path is resolved with links followed, with an audio suffix (`.aac`, `.flac`, `.m4a`, `.mp3`, `.ogg`, `.opus`, `.wav`), and whose first sound FFmpeg decodes; otherwise the tool answers with the reason, for Claude to fix its call. Its size and length are not limited: when its turn comes, the file is decoded as it plays, in pieces of half a second sent at most five seconds ahead of what was heard, and it takes its turn like a sentence of a reply: after what Claude still has to say, stopping the hold music, cut when you speak and played again from its start after a mere noise. The tool's description gives Claude the directories, and the instructions tell it to have a file copied into one of them first.
+
+The sound of your own tools, such as a music player, comes into the call too, with nothing proper to any of them ([ADR-046](docs/decisions/ADR-046-the-sound-of-the-users-tools-comes-back-through-an-output-the-bridge-creates-and-goes-down-under-every-voice.md)). At start, the bridge runs PipeWire's `pw-record` as an audio output of its own, named `voice-bridge`, with the lowest priority, so it never becomes the default; the output goes away when the bridge stops, and nothing needs setting up on the machine. Whatever a program plays to that output, chosen in its own settings or the desktop's, reaches you mixed under the bridge's voice; the bridge's voice never goes through it, and silence is not sent. `tool_sound.pipewire.target` takes the sound of an existing output instead, and `tool_sound.adapter = "none"` leaves it out. Whenever someone speaks, you or the bridge, that sound goes down at once to `tool_sound.lowered` of its level within `tool_sound.drop`, 0.3 within 0.15 s by default, then fades on to nothing within `tool_sound.fade`, 10 s, as the exchange lasts; once nobody has spoken for `tool_sound.quiet`, 2 s, it comes back up within `tool_sound.rise`, 1.5 s. Your voice counts from the first sound voice detection keeps, before it is long enough to cut Claude off, until your sentence ends or is dismissed as noise. Cutting Claude off, or asking it to stop, stops the bridge's voice and the hold music, never that sound. At zero the program keeps playing unheard: pausing it needs the direct orders of [#130](https://github.com/marc-gavanier/voice-bridge/issues/130). This assumes a headset or a close microphone: a microphone that hears the music from loudspeakers may take singing for your voice and keep it down.
 
 Speaking while Claude talks cuts its voice: the bridge pauses the reply, and closes the stream of the sentence still arriving, so the server stops voicing it. If what interrupted was only noise, the reply resumes; if you said something, the rest of the reply is dropped and your words reach Claude marked as an interruption. A reply you have not heard a sound of yet is not cut: it waits for the end of your words and plays after them. A word as short as « stop » holds less voice than `voice_activity.barge_in`, so it does not cut Claude off as you say it: once transcribed and understood as a stop, it cuts the voice itself and drops the rest of the reply. Claude's work in progress goes on either way.
 
@@ -92,6 +97,10 @@ sequenceDiagram
         bridge-->>claude: sent, or why the file is refused
         bridge->>you: the label, then the file streamed as it is decoded, after what Claude still has to say
     end
+    opt a program plays to the bridge's output
+        bridge->>you: its sound, under the voice
+        Note over bridge: down quickly as soon as you or the bridge speak,<br/>fading on as the exchange lasts, back up after a quiet time
+    end
     opt you ask what runs
         claude->>bridge: board tool
         bridge-->>claude: agents at work with their latest action, and finished
@@ -119,6 +128,7 @@ sequenceDiagram
 - A Mumble server, version 1.5 or later. Voice reaches the bridge through the server's TLS connection, which [pymumble-rev](https://github.com/AidenOfficial/PyMumble) requires.
 - A Mumble app on the phone, such as [Mumla](https://mumla-app.gitlab.io/) on Android.
 - Claude Code with channels enabled. Channels are a research preview: a channel outside Anthropic's allowlist loads with `--dangerously-load-development-channels`, which the launcher passes.
+- [PipeWire](https://pipewire.org/) with its `pw-record` tool, only to bring the sound of your own programs into the call; without it, the bridge logs that the sound cannot be captured and goes on.
 - [Graphviz](https://graphviz.org/), only to draw the architecture diagram.
 
 ## Install
@@ -191,6 +201,14 @@ chmod 600 ~/.config/voice-bridge/config.toml
 | `hold_music.source.folder.directories` | required with `folder` | Folders whose audio files, subfolders included, are drawn from, at least one, a leading `~` standing for the home directory: one of them is decoded at startup and plays for the whole run |
 | `hold_music.delay`, `hold_music.volume` | `2.0`, `0.3` | How long after Claude starts working, or after the end of its voice, the music starts, and its loudness, below the voice's |
 | `hold_music.fade_in`, `hold_music.fade_out` | `1.0`, `0.3` | Seconds the music takes to rise and to fall; the fall plays before a reply's voice and delays it by as much |
+| `tool_sound.adapter` | `pipewire` | What brings the sound of your own programs into the call: `pipewire` runs `pw-record` as an output of the bridge's own, or takes the sound of an existing one; `none` leaves it out |
+| `tool_sound.pipewire.sink`, `tool_sound.pipewire.description` | `voice-bridge`, `voice-bridge` | The name of the output the bridge creates, which a program is pointed at, and the name the desktop shows for it |
+| `tool_sound.pipewire.target` | none | An existing output, by its node name such as `alsa_output.usb-…`, whose sound is taken instead of creating one; `pactl list short sinks` lists them |
+| `tool_sound.pipewire.program`, `tool_sound.pipewire.latency` | `pw-record`, `20ms` | The program run, and the latency it asks of PipeWire |
+| `tool_sound.held` | `0.2` | The most of that sound held ahead, in seconds; beyond, the oldest is dropped, so the sound never drifts late |
+| `tool_sound.lowered`, `tool_sound.drop` | `0.3`, `0.15` | The level, from 0 to below 1, that sound drops to as soon as someone speaks, and the seconds the drop takes |
+| `tool_sound.fade` | `10.0` | The seconds it then takes to fade from that level to nothing while someone speaks |
+| `tool_sound.quiet`, `tool_sound.rise` | `2.0`, `1.5` | The seconds of quiet before it comes back, and the seconds it takes to rise from nothing to its full level |
 | `clips.source.adapter` | `folder` | Where Claude's `play` tool reads audio files; the folder is the only adapter, since the tool's description tells Claude the directories a file must be in |
 | `clips.source.folder.directories` | `["~/.local/state/voice-bridge/clips"]` | The directories, with their subdirectories, from which `play` reads audio files, at least one, such as `["~/Music"]`: a leading `~` stands for the home directory, and a directory may itself be a link to another one; a link inside them to a file outside every directory is refused. The former `clips.directory` is refused with a message that names this key |
 | `clips.longest`, `clips.largest` | removed | Refused with a message: a clip is streamed, whatever its length and size |
@@ -494,6 +512,8 @@ Two more commands help test the voice path without Claude:
 | Gaps inside a sentence of Claude's | `playback starts` logged more than once within the sentence: its voice arrived slower than it played, so compare its `first audio in` and `voice in … s for … s of speech` lines |
 | Claude answers half a sentence, or its acknowledgement plays while you are still thinking | Lines `joined N pieces said with pauses` show the pauses `end_of_turn.settle` already covered; a `forwarded` line followed within seconds by words that continue it calls for a longer `end_of_turn.settle` |
 | With `smart_turn` as `end_of_turn.adapter`, sentences are cut while you pause mid-thought | Lines `turn finished (p=…)` before the cut: raise `end_of_turn.smart_turn.turn_threshold` or `end_of_turn.smart_turn.short_pause`; lines `turn not finished (p=…)` before the cut: raise `end_of_turn.smart_turn.unfinished_silence`; `end of turn judged in … ms` tells what each decision costs |
+| The sound of a program does not reach the call | `capturing the tools' sound from …` at start; `the tools' sound cannot be captured` means `pw-record` was not found, and `the capture of the tools' sound ended with code …` gives PipeWire's reason, such as a `tool_sound.pipewire.target` that does not exist. Then check that the program plays to the `voice-bridge` output: `pw-link -l` lists what is linked to it |
+| A program's sound stays low | It comes back only once nobody has spoken for `tool_sound.quiet`. Lines `dismissed a sound of …` while you are silent show that the microphone hears something, often the loudspeakers playing that sound: use a headset |
 | An invented sentence arrives, such as "Thank you." | Read its scores in the log; known Whisper hallucinations are filtered per language, as listed in its TOML file in [`languages/`](src/voice_bridge/configuration/languages) |
 
 ## Architecture
@@ -505,7 +525,8 @@ flowchart LR
     mumble["Mumble server"]
     subgraph bridge["voice-bridge"]
         transport["Transport<br/>Mumble: pinned certificate, one speaker,<br/>reconnection"]
-        player["Player<br/>mixes the voice and the hold music,<br/>keeps what was sent"]
+        player["Player<br/>mixes the voice, the hold music and the tools' sound,<br/>ducks the tools' sound, keeps what was sent"]
+        relay["Tools' sound<br/>pw-record, whole samples, no silence"]
         ears["Ears<br/>loudness, Silero VAD,<br/>Smart Turn"]
         whisper["Transcription<br/>faster-whisper"]
         turns["Turn taking<br/>pure state machine"]
@@ -523,6 +544,8 @@ flowchart LR
     mumble -->|"speaker's audio"| transport -->|"frames at the transport's rate"| ears
     ears -->|"utterance"| whisper
     ears -->|"voice detected"| turns
+    ears -->|"voice started, sentence ended"| player
+    output["voice-bridge output<br/>PipeWire"] -->|"raw PCM"| relay -->|"tools layer"| player
     whisper -->|"text, or noise"| turns
     turns -->|"sentences said, from when"| whisper
     turns -->|"forward"| understanding -->|"route, stop"| channel -->|"channel message"| claude
@@ -545,7 +568,7 @@ The code is split into features, on top of shared libraries; entry points only w
 src/voice_bridge/
   features/
     hearing/       detect utterances, transcribe, filter hallucinations and the bridge's own sentences heard back (Silero, Whisper, RapidFuzz)
-    speaking/      sentences written for the ear, acknowledgements, counts of tasks in progress, synthesis (OpenAI speech API, Voxtral by default), clips Claude plays, the player that mixes all the bridge sends, the audio source port that the clips and the hold music share and its adapters: a file and a folder
+    speaking/      sentences written for the ear, acknowledgements, counts of tasks in progress, synthesis (OpenAI speech API, Voxtral by default), clips Claude plays, the player that mixes all the bridge sends and ducks the sound of the user's tools under every voice, the relay of that sound from an output the bridge creates (PipeWire's pw-record), the audio source port that the clips and the hold music share and its adapters: a file and a folder
     conversation/  turn taking, interruptions, turn traces and events, the board of agents, the assistant port shaped like ACP and its adapters: Claude Code (MCP channel, hooks, delegation by the main agent) and the rehearsal's echo
     understanding/ routes by meaning for acknowledgements and stops (MiniLM on ONNX Runtime)
     recording/     the diagnostic recorder
@@ -632,6 +655,7 @@ Only the pull request's branch is force-pushed, with `--force-with-lease` so tha
 - Interrupting Claude cuts its voice, not its task; asking it to stop refuses its next tools, not the one already running.
 - In a session started by the launcher, Claude never works by itself, even on a typed request; start Claude Code without the launcher for that.
 - Speaking over an acknowledgement does not cut it, and the routes read only the words: about a third of real sentences got another kind than a person would pick in the measurements of [ADR-010](docs/decisions/ADR-010-semantic-routing-chooses-the-acknowledgement-and-detects-a-stop.md), and a sentence that quotes or denies a stop, such as « je n'ai pas dit stop », comes close to the stop route.
+- The sound of your programs is only lowered under the voices: nothing pauses it at zero, nothing tells a track from a live stream, and the hold music plays over it, until the direct orders of #130. A program must be pointed at the bridge's output; the bridge moves no stream.
 - Voice reaches the bridge over TCP only, the one transport pymumble-rev implements, so a lossy mobile link can delay it.
 - Channels are a Claude Code research preview: the bridge serves them on the MCP handshake protocol, since Claude Code does not deliver channel messages on the 2026-07-28 protocol.
 - A speech server that restarts during a session loses the sentences asked while it was down: the bridge warns once and refuses Claude's new replies until it answers, but it does not keep them to say later ([ADR-042](docs/decisions/ADR-042-the-launcher-waits-for-the-voice-before-starting-the-bridge.md)).

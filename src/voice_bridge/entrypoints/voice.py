@@ -13,6 +13,8 @@ from voice_bridge.configuration.settings import (
     FileSourceSettings,
     FolderSourceSettings,
     NoEchoFilterSettings,
+    NoToolSoundSettings,
+    PipeWireToolSoundSettings,
     RapidfuzzEchoFilterSettings,
     SilenceEndOfTurnSettings,
     SmartTurnEndOfTurnSettings,
@@ -69,9 +71,12 @@ from voice_bridge.features.speaking.abilities.announce.implementation.announce i
     record_announcements,
 )
 from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic, track_of
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix
 from voice_bridge.features.speaking.abilities.mix.implementation.player import Channel, Player
 from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file import ClipStream
+from voice_bridge.features.speaking.abilities.relay_tools.implementation.pipewire import PipeWireCapture
+from voice_bridge.features.speaking.abilities.relay_tools.implementation.relay_tools import relay_tools
 from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import SpeechSetup, openai_speech
 from voice_bridge.features.speaking.abilities.speak.implementation.speak import (
     sentences_of,
@@ -89,6 +94,7 @@ from voice_bridge.features.understanding.abilities.understand.implementation.emb
 from voice_bridge.features.understanding.abilities.understand.implementation.understand import StopFlag, Understanding
 from voice_bridge.features.understanding.domain.meaning import Route
 from voice_bridge.libraries.audio.file import decode_audio
+from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES
 from voice_bridge.libraries.audio.tempo import METHOD as PACE_METHOD
 from voice_bridge.libraries.audio.tempo import pace
 
@@ -98,7 +104,12 @@ if TYPE_CHECKING:
     from anyio.abc import ObjectReceiveStream, ObjectSendStream
 
     from voice_bridge.configuration.language import LanguagePack
-    from voice_bridge.configuration.settings import AudioSourceSettings, Settings, SmartTurnSettings
+    from voice_bridge.configuration.settings import (
+        AudioSourceSettings,
+        Settings,
+        SmartTurnSettings,
+        ToolSoundSettings,
+    )
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import Prompt, SessionUpdate
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import Assistant, Interpreter
     from voice_bridge.features.conversation.abilities.hold_conversation.implementation.work_board import WorkBoard
@@ -231,17 +242,24 @@ async def _transcription(
 
 
 async def _route(
-    each: Heard, events: ObjectSendStream[Event], utterances: ObjectSendStream[bytes], silence: float
+    each: Heard,
+    events: ObjectSendStream[Event],
+    utterances: ObjectSendStream[bytes],
+    silence: float,
+    player: Player,
 ) -> None:
     match each:
         case VoiceStarted(at=at):
+            player.hear(talking=True)
             await events.send(SpeechStarted(at=at))
         case Speaking(at=at):
             await events.send(VoiceDetected(at=at))
         case Utterance(pcm=pcm, ended=ended):
+            player.hear(talking=False)
             await events.send(SpeechEnded(at=ended))
             await utterances.send(pcm)
         case Dismissed():
+            player.hear(talking=False)
             _log_hearing(each, silence)
             await events.send(SoundDismissed())
         case TurnChecked():
@@ -285,6 +303,47 @@ async def _hold_music(settings: Settings, rate: int, speaker: Channel) -> HoldMu
         fade_in=hold_music.fade_in,
         fade_out=hold_music.fade_out,
     )
+
+
+def _mix(settings: ToolSoundSettings, rate: int) -> Mix:
+    def samples(seconds: float) -> int:
+        return max(1, round(seconds * rate))
+
+    return Mix(
+        ducking=Ducking(
+            rules=DuckingRules(
+                lowered=settings.lowered,
+                drop=samples(settings.drop),
+                fade=samples(settings.fade),
+                quiet=round(settings.quiet * rate),
+                rise=samples(settings.rise),
+            )
+        ),
+        held=samples(settings.held) * SAMPLE_BYTES,
+    )
+
+
+def _tool_capture(settings: ToolSoundSettings, rate: int) -> PipeWireCapture | None:
+    match settings:
+        case PipeWireToolSoundSettings(pipewire=pipewire):
+            return PipeWireCapture(
+                program=pipewire.program,
+                rate=rate,
+                sink=pipewire.sink,
+                description=pipewire.description,
+                target=pipewire.target,
+                latency=pipewire.latency,
+            )
+        case NoToolSoundSettings():
+            return None
+        case _:
+            assert_never(settings)
+
+
+async def _relay_tools(settings: ToolSoundSettings, rate: int, speaker: Channel) -> None:
+    capture = _tool_capture(settings, rate)
+    if capture is not None:
+        await relay_tools(capture, speaker)
 
 
 def _understanding(settings: Settings, language: LanguagePack) -> Understanding:
@@ -368,7 +427,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
     utterances_in, utterances_out = anyio.create_memory_object_stream[bytes](math.inf)
     echo_filter = _echo_filter(settings)
     transcription = await _transcription(settings, language, transport.rate, echo_filter)
-    player = Player(clock=anyio.current_time)
+    player = Player(clock=anyio.current_time, mix=_mix(settings.tool_sound, transport.rate))
     hold_music = await _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
     understanding = await anyio.to_thread.run_sync(_understanding, settings, language)
     openai = settings.speech_synthesis.openai
@@ -383,7 +442,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         telemetry(AudioStalled(waited=waited))
 
     async def heard(each: Heard) -> None:
-        await _route(each, events_in, utterances_in, settings.end_of_turn.silence)
+        await _route(each, events_in, utterances_in, settings.end_of_turn.silence, player)
 
     async def transcribed(text: str, *, noise: bool) -> None:
         meaning = None if noise else understanding(text)
@@ -474,6 +533,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             await announcing.prune()
 
         _ = tasks.start_soon(carry, transport, player, frames_in.send, stalled)
+        _ = tasks.start_soon(_relay_tools, settings.tool_sound, transport.rate, player.channel(Layer.TOOLS))
         _ = tasks.start_soon(
             listen, _ears(settings, transport.rate), with_pauses(frames_out, PATIENCE), heard, anyio.current_time
         )

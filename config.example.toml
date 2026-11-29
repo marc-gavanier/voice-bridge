@@ -59,3 +59,14 @@ directories = ["~/.local/state/voice-bridge/clips"]
 
 [telemetry]
 adapter = "opentelemetry"
+
+[tool_sound]
+adapter = "pipewire"
+lowered = 0.3
+drop = 0.15
+fade = 10.0
+quiet = 2.0
+rise = 1.5
+
+[tool_sound.pipewire]
+sink = "voice-bridge"

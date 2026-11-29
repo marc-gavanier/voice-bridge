@@ -1,7 +1,7 @@
 # ADR-038 — The transport pulls what it sends from one player
 
 **Date**: 2026-11-16
-**Status**: accepted, details the audio output of [ADR-035](ADR-035-every-brick-of-the-voice-chain-is-swappable-behind-a-port.md)
+**Status**: accepted, details the audio output of [ADR-035](ADR-035-every-brick-of-the-voice-chain-is-swappable-behind-a-port.md); amended by [ADR-046](ADR-046-the-sound-of-the-users-tools-comes-back-through-an-output-the-bridge-creates-and-goes-down-under-every-voice.md) for a third, live layer, its ducking, and what stopping drops
 
 ## Context
 

@@ -3,7 +3,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix
 from voice_bridge.features.speaking.abilities.mix.domain.played import Played
 from voice_bridge.features.speaking.abilities.mix.domain.ports import Reference
 from voice_bridge.features.speaking.abilities.mix.implementation.player import Player
@@ -51,7 +52,7 @@ def test_the_player_mixes_the_layers() -> None:
     assert pulled(player, 2) == [samples(1, 2), samples(13, 24)]
 
 
-def test_stopping_drops_every_layer() -> None:
+def test_stopping_drops_the_voice_and_the_music() -> None:
     player = Player(clock=lambda: 0.0)
     player.play(Layer.VOICE, samples(1, 2))
     player.play(Layer.MUSIC, samples(3, 4))
@@ -107,3 +108,33 @@ def test_audio_added_while_some_is_queued_is_not_logged(caplog: pytest.LogCaptur
     caplog.clear()
     player.play(Layer.VOICE, samples(2))
     assert caplog.text == ""
+
+
+def test_stopping_keeps_the_sound_of_the_tools() -> None:
+    player = Player(clock=lambda: 0.0)
+    player.play(Layer.TOOLS, samples(1, 2))
+    player.channel(Layer.VOICE).stop()
+    assert player(FRAME) == samples(1, 2)
+
+
+def test_the_speaker_s_voice_lowers_the_tools() -> None:
+    player = Player(
+        clock=lambda: 0.0, mix=Mix(ducking=Ducking(rules=DuckingRules(lowered=0.5, drop=2, fade=100, quiet=0, rise=2)))
+    )
+    player.play(Layer.TOOLS, samples(100, 100))
+    player.hear(talking=True)
+    assert player(FRAME) == samples(100, 75)
+
+
+def test_the_sound_of_the_tools_is_not_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    Player(clock=lambda: 0.0).play(Layer.TOOLS, samples(1))
+    assert caplog.text == ""
+
+
+def test_the_voice_over_the_tools_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    player = Player(clock=lambda: 0.0)
+    player.play(Layer.TOOLS, samples(1))
+    player.play(Layer.VOICE, samples(2))
+    assert "playback starts" in caplog.text

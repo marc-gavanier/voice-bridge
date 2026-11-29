@@ -3,13 +3,14 @@ from array import array
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, pull, queue, queued
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, pull, queue, queued, stop
 
 SOUND = st.lists(st.integers(min_value=-32768, max_value=32767), max_size=12).map(
     lambda values: array("h", values).tobytes()
 )
 FRAME = st.integers(min_value=1, max_value=6).map(lambda samples: samples * 2)
-LAYER = st.sampled_from(Layer)
+LAYER = st.sampled_from([Layer.VOICE, Layer.MUSIC])
+HELD = st.integers(min_value=0, max_value=24)
 
 
 def mix_of(sounds: list[tuple[Layer, bytes]]) -> Mix:
@@ -44,3 +45,20 @@ def test_a_frame_pulled_leaves_one_frame_less_queued(sounds: list[tuple[Layer, b
     mix = mix_of(sounds)
     frame, rest = pull(mix, size)
     assert queued(rest) == queued(mix) - len(frame)
+
+
+def tools_of(sounds: list[bytes], held: int) -> Mix:
+    mix = Mix(held=held)
+    for pcm in sounds:
+        mix = queue(mix, Layer.TOOLS, pcm)
+    return mix
+
+
+@given(st.lists(SOUND), HELD)
+def test_the_tools_never_hold_more_than_their_bound(sounds: list[bytes], held: int) -> None:
+    assert queued(tools_of(sounds, held)) <= held
+
+
+@given(st.lists(st.tuples(LAYER, SOUND)), SOUND)
+def test_stopping_leaves_only_the_tools(sounds: list[tuple[Layer, bytes]], tools: bytes) -> None:
+    assert queued(stop(queue(mix_of(sounds), Layer.TOOLS, tools))) == len(tools)
