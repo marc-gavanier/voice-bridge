@@ -10,7 +10,7 @@ from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file
     Pace,
     check_clip,
 )
-from voice_bridge.features.speaking.domain.audio import Audio, AudioRefusedError
+from voice_bridge.features.speaking.domain.audio import Audio, AudioRefusedError, UnreadableAudioError
 from voice_bridge.libraries.audio.pcm import level
 
 RATE = 48000
@@ -30,13 +30,13 @@ class Unreadable:
 
     def __next__(self) -> bytes:
         message = "Invalid data found when processing input"
-        raise ValueError(message)
+        raise UnreadableAudioError(message)
 
 
 def broken_after(*pieces: bytes) -> Iterator[bytes]:
     yield from pieces
     message = "Invalid data found when processing input"
-    raise ValueError(message)
+    raise UnreadableAudioError(message)
 
 
 @dataclass

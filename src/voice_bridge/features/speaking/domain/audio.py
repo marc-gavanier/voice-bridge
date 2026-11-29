@@ -9,6 +9,10 @@ class AudioRefusedError(ValueError):
     pass
 
 
+class UnreadableAudioError(Exception):
+    pass
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Audio:
     name: str

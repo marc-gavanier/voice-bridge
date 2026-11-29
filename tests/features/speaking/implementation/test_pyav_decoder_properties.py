@@ -6,7 +6,7 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from voice_bridge.libraries.audio.file import decode_audio
+from voice_bridge.features.speaking.implementation.pyav_decoder import decode_audio
 from voice_bridge.libraries.audio.pcm import duration
 
 RATE = 48000

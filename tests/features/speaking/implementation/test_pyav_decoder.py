@@ -4,11 +4,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from voice_bridge.libraries.audio.file import decode_audio
+from voice_bridge.features.speaking.domain.audio import UnreadableAudioError
+from voice_bridge.features.speaking.implementation.pyav_decoder import decode_audio
 from voice_bridge.libraries.audio.pcm import duration
 
 RATE = 48000
-DAMAGED = Path(__file__).parents[2] / "fixtures" / "damaged.mp3"
+DAMAGED = Path(__file__).parents[3] / "fixtures" / "damaged.mp3"
 
 
 def written(path: Path, rate: int, seconds: float) -> Path:
@@ -45,8 +46,16 @@ def test_a_damaged_frame_is_skipped_and_the_rest_of_the_file_is_decoded() -> Non
     assert duration(decoded(DAMAGED), RATE) > 0.95
 
 
-def test_a_file_that_is_not_audio_cannot_be_decoded(tmp_path: Path) -> None:
-    path = tmp_path / "notes.mp3"
+def not_audio(path: Path) -> Path:
     _ = path.write_text("not audio", encoding="utf-8")
-    with pytest.raises(ValueError, match="Invalid data"):
-        _ = decoded(path)
+    return path
+
+
+def test_a_file_that_is_not_audio_is_unreadable(tmp_path: Path) -> None:
+    with pytest.raises(UnreadableAudioError):
+        _ = decoded(not_audio(tmp_path / "notes.mp3"))
+
+
+def test_an_unreadable_file_says_what_ffmpeg_found(tmp_path: Path) -> None:
+    with pytest.raises(UnreadableAudioError, match="Invalid data found when processing input"):
+        _ = decoded(not_audio(tmp_path / "notes.mp3"))

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Final
 
 import anyio
 
-from voice_bridge.features.speaking.domain.audio import AudioRefusedError
+from voice_bridge.features.speaking.domain.audio import AudioRefusedError, UnreadableAudioError
 from voice_bridge.libraries.audio.pcm import duration, scaled
 
 if TYPE_CHECKING:
@@ -33,7 +33,7 @@ def check_clip(path: str, *, source: AudioSource) -> None:
     audio = source.find(path)
     try:
         first = next((frame for frame in audio.frames if frame), b"")
-    except ValueError as error:
+    except UnreadableAudioError as error:
         message = f"{path} holds no audio FFmpeg can read"
         raise ClipRefusedError(message) from error
     if not first:
@@ -70,7 +70,7 @@ class ClipStream:
                 await self.pace.sleep(max(0.0, started + sent - self.pace.ahead - self.pace.clock()))
                 await hear(scaled(piece, self.volume))
                 sent += duration(piece, self.rate)
-        except ValueError as error:
+        except UnreadableAudioError as error:
             logger.warning("clip cut short: %s", error)
             return False
         return True

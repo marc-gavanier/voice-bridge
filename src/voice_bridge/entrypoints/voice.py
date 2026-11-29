@@ -88,12 +88,12 @@ from voice_bridge.features.speaking.abilities.speak.implementation.speak import 
 )
 from voice_bridge.features.speaking.implementation.audio_file import AudioFile
 from voice_bridge.features.speaking.implementation.audio_folder import AudioFolder
+from voice_bridge.features.speaking.implementation.pyav_decoder import decode_audio
 from voice_bridge.features.transport.abilities.carry.domain.received import Frame
 from voice_bridge.features.transport.abilities.carry.implementation.carry import carry, with_pauses
 from voice_bridge.features.understanding.abilities.understand.implementation.embeddings import load_encoder, router
 from voice_bridge.features.understanding.abilities.understand.implementation.understand import StopFlag, Understanding
 from voice_bridge.features.understanding.domain.meaning import Route
-from voice_bridge.libraries.audio.file import decode_audio
 from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES
 from voice_bridge.libraries.audio.tempo import METHOD as PACE_METHOD
 from voice_bridge.libraries.audio.tempo import pace
