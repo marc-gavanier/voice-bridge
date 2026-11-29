@@ -189,6 +189,11 @@ def test_the_level_moves_on_while_nothing_plays() -> None:
     )
 
 
+def test_the_level_moves_by_the_whole_samples_of_a_frame_only() -> None:
+    mix = hear(ducked_mix(), talking=True)
+    assert pull(mix, len(samples(1)) + 1)[1].ducking == Ducking(rules=RULES, level=0.75, speaker=True)
+
+
 def test_the_level_is_kept_when_the_voice_is_stopped() -> None:
     mix = ducked_mix((Layer.VOICE, samples(0, 0, 0, 0)), (Layer.TOOLS, samples(100, 100, 100, 100)))
     _, played = pull(mix, len(samples(1, 2)))
