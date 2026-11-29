@@ -3,7 +3,6 @@ import math
 import sys
 from datetime import datetime
 from functools import partial
-from typing import Final
 
 import anyio
 
@@ -13,12 +12,11 @@ from voice_bridge.entrypoints.arguments import config_file
 from voice_bridge.entrypoints.crashes import crash_file_of, watching_crashes, watching_hangs
 from voice_bridge.entrypoints.logs import configure_logging, run_logged
 from voice_bridge.entrypoints.telemetry import report_errors
-from voice_bridge.entrypoints.voice import AssistantSide, converse, mumble
+from voice_bridge.entrypoints.transport import Role, build_transport
+from voice_bridge.entrypoints.voice import AssistantSide, converse
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import SessionUpdate
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.echo import Echo
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.work_board import WorkBoard
-
-USERNAME: Final = "rehearsal"
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +29,8 @@ async def rehearse(settings: Settings, language: LanguagePack) -> None:
     said_in, said_out = anyio.create_memory_object_stream[SessionUpdate](math.inf)
     async with said_in, said_out:
         side = AssistantSide(assistant=Echo(updates=said_in), updates=said_out, board=WorkBoard(clock=now))
-        await converse(settings, language, side, mumble(settings, USERNAME))
+        transport = build_transport(settings.transport, Role.REHEARSAL, anyio.current_time)
+        await converse(settings, language, side, transport)
 
 
 def main() -> None:

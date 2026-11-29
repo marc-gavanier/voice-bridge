@@ -14,7 +14,8 @@ from voice_bridge.entrypoints.arguments import config_file
 from voice_bridge.entrypoints.crashes import crash_file_of, watching_crashes, watching_hangs
 from voice_bridge.entrypoints.logs import configure_logging, run_logged
 from voice_bridge.entrypoints.telemetry import report_errors
-from voice_bridge.entrypoints.voice import AssistantSide, audio_source, converse, mumble
+from voice_bridge.entrypoints.transport import Role, build_transport
+from voice_bridge.entrypoints.voice import AssistantSide, audio_source, converse
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import SessionUpdate
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.claude_activity import (
     listen_to_claude,
@@ -80,7 +81,7 @@ class _Logged:
 async def serve(settings: Settings, language: LanguagePack) -> None:
     updates_in, updates_out = anyio.create_memory_object_stream[SessionUpdate](math.inf)
     board = WorkBoard(clock=now)
-    transport = mumble(settings, settings.transport.mumble.username)
+    transport = build_transport(settings.transport, Role.BRIDGE, anyio.current_time)
     openai = settings.speech_synthesis.openai
     async with updates_in, updates_out, voice_readiness(str(openai.url), openai.health) as voice_ready:
         server = channel_server(

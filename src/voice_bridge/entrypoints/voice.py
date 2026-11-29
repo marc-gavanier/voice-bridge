@@ -88,8 +88,6 @@ from voice_bridge.features.speaking.implementation.audio_file import AudioFile
 from voice_bridge.features.speaking.implementation.audio_folder import AudioFolder
 from voice_bridge.features.transport.abilities.carry.domain.received import Frame
 from voice_bridge.features.transport.abilities.carry.implementation.carry import carry, with_pauses
-from voice_bridge.features.transport.abilities.carry.implementation.mumble import Mumble, holds_certificate
-from voice_bridge.features.transport.abilities.carry.implementation.mumble_connection import Access, stay_connected
 from voice_bridge.features.understanding.abilities.understand.implementation.embeddings import load_encoder, router
 from voice_bridge.features.understanding.abilities.understand.implementation.understand import StopFlag, Understanding
 from voice_bridge.features.understanding.domain.meaning import Route
@@ -119,24 +117,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 PATIENCE: Final = 0.05
-
-
-def access(settings: Settings, username: str) -> Access:
-    return Access(
-        host=settings.transport.mumble.host,
-        port=settings.transport.mumble.port,
-        username=username,
-        password=settings.transport.mumble.password.get_secret_value(),
-        server_certificate=settings.transport.mumble.server_certificate,
-    )
-
-
-def mumble(settings: Settings, username: str) -> Mumble:
-    return Mumble(
-        connection=partial(stay_connected, access(settings, username)),
-        listened=holds_certificate(settings.transport.mumble.speaker_certificate_hash),
-        clock=anyio.current_time,
-    )
 
 
 def _timed(judge: Callable[[bytes], float]) -> Callable[[bytes], float]:

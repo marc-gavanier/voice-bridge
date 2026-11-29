@@ -11,24 +11,17 @@ from voice_bridge.entrypoints.arguments import config_file
 from voice_bridge.entrypoints.crashes import crash_file_of, watching_crashes, watching_hangs
 from voice_bridge.entrypoints.logs import configure_logging, run_logged
 from voice_bridge.entrypoints.telemetry import report_errors
-from voice_bridge.entrypoints.voice import access
+from voice_bridge.entrypoints.transport import Role, build_transport
 from voice_bridge.features.recording.abilities.record.implementation.record import Recorder, record
 from voice_bridge.features.transport.abilities.carry.domain.received import Frame
 from voice_bridge.features.transport.abilities.carry.implementation.carry import carry, with_pauses
-from voice_bridge.features.transport.abilities.carry.implementation.mumble import Mumble, named
-from voice_bridge.features.transport.abilities.carry.implementation.mumble_connection import stay_connected
 
-USERNAME: Final = "recorder"
 PATIENCE: Final = 0.5
 
 
 async def record_bridge(settings: Settings) -> None:
     frames_in, frames_out = anyio.create_memory_object_stream[Frame](math.inf)
-    transport = Mumble(
-        connection=partial(stay_connected, access(settings, USERNAME)),
-        listened=named(settings.transport.mumble.username),
-        clock=time.time,
-    )
+    transport = build_transport(settings.transport, Role.RECORDER, time.time)
     recorder = Recorder(directory=settings.log_file.parent / "recordings", rate=transport.rate)
 
     def unmeasured(_waited: float) -> None:
