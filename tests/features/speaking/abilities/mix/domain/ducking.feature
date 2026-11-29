@@ -51,6 +51,12 @@ Feature: Ducking the sound of the tools
       When nobody speaks for 2.5 s
       Then the tools play at 0.8
 
+    Scenario: Pauses that follow one another add up to the quiet time
+      Given the speaker talked for 0.2 s over the tools
+      And nobody spoke for 1 s
+      When nobody speaks for 1.5 s
+      Then the tools play at 0.8
+
     Scenario: The sound rises back to its full level and no further
       Given the speaker talked for 0.2 s over the tools
       When nobody speaks for 5 s
