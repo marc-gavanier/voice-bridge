@@ -2,7 +2,14 @@ import tomllib
 from pathlib import Path
 from typing import Annotated, ClassVar, Literal, Self, cast, override
 
-from platformdirs import user_cache_path, user_config_path, user_log_path, user_runtime_path, user_state_path
+from platformdirs import (
+    user_cache_path,
+    user_config_path,
+    user_data_path,
+    user_log_path,
+    user_runtime_path,
+    user_state_path,
+)
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -336,6 +343,63 @@ class TelemetrySettings(Section):
     opentelemetry: OpenTelemetrySettings = OpenTelemetrySettings()
 
 
+type Alias = Annotated[str, Field(pattern=r"^\w[\w -]*$", max_length=64)]
+type BusName = Annotated[str, Field(pattern=r"^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)+$", max_length=255)]
+type SheetSource = Literal["mcp", "dbus", "cobra", "argcomplete"]
+
+DEFAULT_SHEET_SOURCES: tuple[SheetSource, ...] = ("mcp", "dbus", "cobra", "argcomplete")
+
+
+class McpServerSettings(Section):
+    command: str
+    args: tuple[str, ...] = ()
+
+
+class ToolSettings(Section):
+    alias: Alias
+    command: str | None = None
+    mcp: McpServerSettings | None = None
+    dbus: BusName | None = None
+
+    @model_validator(mode="after")
+    def _a_tool_is_reached_some_way(self) -> Self:
+        if self.command is None and self.mcp is None and self.dbus is None:
+            message = f"tool {self.alias!r} needs a command, an mcp server or a dbus name"
+            raise ValueError(message)
+        return self
+
+
+class McpSheetSettings(Section):
+    timeout: PositiveFloat = 10.0
+
+
+class DbusSheetSettings(Section):
+    timeout: PositiveFloat = 5.0
+    largest: PositiveInt = 64
+
+
+class CompletionSheetSettings(Section):
+    timeout: PositiveFloat = 5.0
+    depth: Annotated[int, Field(ge=1, le=3)] = 2
+    largest: PositiveInt = 500
+
+
+class CommandSheetsSettings(Section):
+    directory: Annotated[Path, AfterValidator(Path.expanduser)] = user_data_path(APP_NAME) / "sheets"
+    sources: tuple[SheetSource, ...] = DEFAULT_SHEET_SOURCES
+    mcp: McpSheetSettings = McpSheetSettings()
+    dbus: DbusSheetSettings = DbusSheetSettings()
+    cobra: CompletionSheetSettings = CompletionSheetSettings()
+    argcomplete: CompletionSheetSettings = CompletionSheetSettings()
+
+    @model_validator(mode="after")
+    def _each_source_is_tried_once(self) -> Self:
+        if len(set(self.sources)) != len(self.sources):
+            message = "command_sheets.sources lists a source twice"
+            raise ValueError(message)
+        return self
+
+
 class Settings(BaseSettings):
     model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(
         env_prefix="VOICE_BRIDGE_", env_nested_delimiter="__", extra="forbid", frozen=True
@@ -359,6 +423,16 @@ class Settings(BaseSettings):
     telemetry: TelemetrySettings = TelemetrySettings()
     hang_after: PositiveFloat = 30.0
     cache_directory: Path = user_cache_path(APP_NAME)
+    tools: tuple[ToolSettings, ...] = ()
+    command_sheets: CommandSheetsSettings = CommandSheetsSettings()
+
+    @model_validator(mode="after")
+    def _each_alias_names_one_tool(self) -> Self:
+        aliases = [tool.alias.casefold() for tool in self.tools]
+        if len(set(aliases)) != len(aliases):
+            message = "two tools share an alias"
+            raise ValueError(message)
+        return self
 
     @classmethod
     @override

@@ -5,7 +5,7 @@ voice-bridge lets a person talk to a Claude Code session over Mumble. The [READM
 ## Setup
 
 - `uv sync`, then `uv run prek install` to install the hooks for commit, commit message and push.
-- uv brings Python 3.14. The tests also need the system `libopus0`, and the commit hook calls a system `gitleaks`. A system `shellcheck` is recommended (`sudo apt install shellcheck` on Debian and Ubuntu): without it, only CI checks the workflows' `run:` blocks.
+- uv brings Python 3.14. The tests also need the system `libopus0` and `dbus-daemon`, and the commit hook calls a system `gitleaks`. A system `shellcheck` is recommended (`sudo apt install shellcheck` on Debian and Ubuntu): without it, only CI checks the workflows' `run:` blocks.
 - Every tool comes from the dev dependencies and runs through `uv run`, except actionlint, whose author publishes no Python package: prek builds it from its official hook, with a Go toolchain it downloads on first use ([ADR-008](docs/decisions/ADR-008-dev-tools-from-uv-and-official-hooks-pinned-with-their-version.md)).
 - uv refuses package versions younger than ten days (`exclude-newer` in `pyproject.toml`), and Renovate waits as long. Do not lift the delay without a reason given in the commit, as was done for pytest-bdd.
 - `pymumble-rev` is pinned to an exact version on purpose ([ADR-001](docs/decisions/ADR-001-pymumble-rev-as-the-mumble-client.md)).

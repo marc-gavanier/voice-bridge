@@ -92,7 +92,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - *checkout
-      - run: sudo apt-get install --yes --no-install-recommends libopus0
+      - run: sudo apt-get install --yes --no-install-recommends libopus0 dbus-daemon
       - *setup-uv
       - *sync
       - id: models

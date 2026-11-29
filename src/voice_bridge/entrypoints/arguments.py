@@ -39,6 +39,12 @@ class ClaudeSettingsOptions(Options):
         self.project: Path = Path()
 
 
+class SheetsOptions(Options):
+    def __init__(self) -> None:
+        super().__init__()
+        self.aliases: list[str] = []
+
+
 def _parser(description: str) -> ArgumentParser:
     parser = ArgumentParser(description=description)
     _ = parser.add_argument("--log-file", type=Path, help="the bridge's log file, where a failure is written")
@@ -69,3 +75,14 @@ def claude_settings_options(arguments: list[str]) -> ClaudeSettingsOptions:
     _ = parser.add_argument("--config", type=Path, help="the TOML settings file")
     _ = parser.add_argument("--project", type=Path, required=True, help="the checkout the hooks run from")
     return parser.parse_args(arguments, namespace=ClaudeSettingsOptions())
+
+
+def sheets_options(arguments: list[str] | None) -> SheetsOptions:
+    parser = ArgumentParser(
+        description="Draw up the command sheet of each declared tool from its standard sources, with no language model."
+    )
+    _ = parser.add_argument("--config", type=Path, help="the TOML settings file")
+    _ = parser.add_argument(
+        "--alias", action="append", dest="aliases", help="draw up the sheet of this declared tool only; may be repeated"
+    )
+    return parser.parse_args(arguments, namespace=SheetsOptions())

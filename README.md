@@ -221,6 +221,34 @@ chmod 600 ~/.config/voice-bridge/config.toml
 | `log_retention` | `30` | How many days of the log are kept, the oldest compressed day being deleted at each rotation; `"forever"` deletes none. See [Keep the files](#keep-the-files) |
 | `hang_after` | `30.0` | Seconds the bridge's event loop may stay frozen before the stack of every thread is written to the `.crash` file; logged as a warning if the bridge resumes, see [Diagnose](#diagnose) |
 | `logging` | none | Where the bridge's log goes, its levels and its format, in the standard library's [`dictConfig`](https://docs.python.org/3/library/logging.config.html#logging-config-dictschema) schema; see below. Without it, the log goes to stderr and to `log_file`. The recorder and the rehearsal keep their own files |
+| `tools` | none | Your tools, each a `[[tools]]` table with its `alias`, the name you say, and at least one way to reach it: `command`, the program, found on the `PATH`; `mcp`, its MCP server on stdio, `{ command = "...", args = [...] }` as in an MCP client's configuration; `dbus`, its well-known name on the session bus, such as `org.mpris.MediaPlayer2.vlc`. An alias is made of letters, digits, underscores, spaces and hyphens, starts with no space or hyphen, holds at most 64 characters, and names one tool whatever its case; see [Command sheets](#command-sheets) |
+| `command_sheets.directory` | `~/.local/share/voice-bridge/sheets` | Where `voice-bridge-sheets` writes one sheet per tool, `<alias>.json` |
+| `command_sheets.sources` | `["mcp", "dbus", "cobra", "argcomplete"]` | The sources tried for each tool, in this order, each at most once; the first that lists a command makes the sheet, and the next ones are not tried |
+| `command_sheets.mcp.timeout` | `10.0` | Seconds the MCP server has to start and list its tools |
+| `command_sheets.dbus.timeout`, `command_sheets.dbus.largest` | `5.0`, `64` | Seconds the application on the bus has to describe itself, and the most objects read from its tree |
+| `command_sheets.cobra.*`, `command_sheets.argcomplete.*` | `timeout = 5.0`, `depth = 2`, `largest = 500` | Seconds each completion request may take, how many levels of subcommands are asked for, from 1 to 3, and the most commands kept |
+
+### Command sheets
+
+A command sheet lists what the bridge may later run on one of your tools by itself, without a turn of Claude's (#130). `voice-bridge-sheets` draws up the sheet of every tool of `[[tools]]`, or only of those named with `--alias`, and says for each where its sheet went and which sources it tried:
+
+```bash
+uv run voice-bridge-sheets
+uv run voice-bridge-sheets --alias VLC --alias chrono
+```
+
+No language model takes part: each source reads a description the tool itself publishes in a standard format ([ADR-047](docs/decisions/ADR-047-command-sheets-are-mcp-tool-listings-drawn-up-from-machine-readable-sources-only.md)).
+
+| Source | Reads | Runs the tool only when |
+|---|---|---|
+| `mcp` | the `tools/list` of the tool's MCP server, with its tools' annotations | its `mcp` server is declared |
+| `dbus` | the introspection of every object of the application on the session bus, its methods and properties | never: the application must already be running, and is never started by the request |
+| `cobra` | `<program> __complete`, the completion protocol of Go programs built with [cobra](https://cobra.dev) | the program is an ELF binary that holds cobra and its completion command |
+| `argcomplete` | the completion of Python programs built with [argcomplete](https://github.com/kislyuk/argcomplete) | the script, or the module a console script runs, carries the `PYTHON_ARGCOMPLETE_OK` mark in its first 1024 bytes, as argcomplete itself requires |
+
+A program is run without a shell, with a fixed argument list, from an empty temporary directory, its input closed, with only `PATH`, `HOME` and a neutral locale in its environment; it is killed with its children past its timeout, and an answer over 1 MiB is refused. Any other program is never run, not even with `--help`.
+
+A sheet is an MCP tool listing, the result of `tools/list`, so any MCP library reads it: each command has a `name`, a `title`, an `inputSchema` and, when the source tells, `annotations` such as `readOnlyHint`. Its `_meta` says how the command is run, under `voice-bridge/action`, and the sheet's own `_meta` gives the alias, the source and every source tried with its outcome. A tool no source describes gets no sheet, and loses the one it had: it has no direct orders, though Claude may still use it.
 
 ### Migrate from the settings by tool
 
@@ -573,12 +601,13 @@ src/voice_bridge/
     understanding/ routes by meaning for acknowledgements and stops (MiniLM on ONNX Runtime)
     recording/     the diagnostic recorder
     transport/     the transport port: audio in at the transport's rate and out pulled from the player, the speaker's frames, stalls and reconnections; Mumble its first adapter, with the pinned connection and the speaker's certificate (pymumble-rev)
+    control/       the command sheets of your tools, drawn up from their MCP server, their D-Bus introspection (dbus-fast), or the completion of cobra and argcomplete programs
   libraries/
     audio/         PCM and WAV with numpy and soxr, audio files decoded frame by frame and speech paced with FFmpeg (PyAV)
     claude_code/   the input and the refusal of Claude Code's PreToolUse hook, and the settings that register the hooks and choose the models
     rotation/      files rotated daily into gzip copies, kept a number of days (logging's TimedRotatingFileHandler)
   configuration/   settings (pydantic-settings), languages, default instructions
-  entrypoints/     voice-bridge-channel, voice-bridge-rehearsal, voice-bridge-recorder, voice-bridge-tool-hook, voice-bridge-activity-hook, voice-bridge-claude-settings
+  entrypoints/     voice-bridge-channel, voice-bridge-rehearsal, voice-bridge-recorder, voice-bridge-tool-hook, voice-bridge-activity-hook, voice-bridge-claude-settings, voice-bridge-sheets
 ```
 
 Each feature holds code shared by its abilities, and each ability is a vertical slice:
@@ -659,6 +688,7 @@ Only the pull request's branch is force-pushed, with `--force-with-lease` so tha
 - Voice reaches the bridge over TCP only, the one transport pymumble-rev implements, so a lossy mobile link can delay it.
 - Channels are a Claude Code research preview: the bridge serves them on the MCP handshake protocol, since Claude Code does not deliver channel messages on the 2026-07-28 protocol.
 - A speech server that restarts during a session loses the sentences asked while it was down: the bridge warns once and refuses Claude's new replies until it answers, but it does not keep them to say later ([ADR-042](docs/decisions/ADR-042-the-launcher-waits-for-the-voice-before-starting-the-bridge.md)).
+- Command sheets are drawn up but not used yet: the bridge does not run direct orders, the tools are not authorized at start (#125), and a sheet comes only from MCP, D-Bus, cobra or argcomplete; OpenAPI, click, clap, other completions, man pages and `--help` are not read.
 - Voxtral's licence, [CC BY-NC 4.0](https://huggingface.co/mistralai/Voxtral-4B-TTS-2603), forbids commercial use.
 
 ## License

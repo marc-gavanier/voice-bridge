@@ -3,17 +3,20 @@ from importlib.resources import files
 from pathlib import Path
 
 import pytest
-from platformdirs import user_state_path
+from platformdirs import user_data_path, user_state_path
 from pydantic import HttpUrl, ValidationError
 
 from voice_bridge.configuration.settings import (
     LANGUAGES,
     ClaudeCodeSettings,
+    CommandSheetsSettings,
+    CompletionSheetSettings,
     EchoFilterSettings,
     FileSettings,
     FileSourceSettings,
     FolderSettings,
     FolderSourceSettings,
+    McpServerSettings,
     NoEchoFilterSettings,
     NoToolSoundSettings,
     OnnxEncoderSettings,
@@ -25,6 +28,7 @@ from voice_bridge.configuration.settings import (
     SmartTurnEndOfTurnSettings,
     SmartTurnSettings,
     SpeechSynthesisSettings,
+    ToolSettings,
     ToolSoundSettings,
     VoiceActivitySettings,
     default_config_file,
@@ -781,3 +785,99 @@ def test_a_drop_of_no_time_stops_the_start() -> None:
 def test_an_empty_name_for_the_output_stops_the_start() -> None:
     with pytest.raises(ValidationError):
         _ = PipeWireSettings(sink="")
+
+
+def with_tools(tmp_path: Path, extra: str) -> Path:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + extra, encoding="utf-8")
+    return path
+
+
+VLC_AND_CHRONO = """
+[[tools]]
+alias = "VLC"
+dbus = "org.mpris.MediaPlayer2.vlc"
+
+[[tools]]
+alias = "chrono"
+command = "stopwatchctl"
+mcp = { command = "stopwatchctl", args = ["mcp"] }
+"""
+
+
+def test_no_tool_is_declared_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).tools == ()
+
+
+def test_each_tool_is_declared_with_its_alias_and_how_to_reach_it(tmp_path: Path) -> None:
+    assert load_settings(with_tools(tmp_path, VLC_AND_CHRONO)).tools == (
+        ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc"),
+        ToolSettings(
+            alias="chrono", command="stopwatchctl", mcp=McpServerSettings(command="stopwatchctl", args=("mcp",))
+        ),
+    )
+
+
+def test_a_tool_with_no_way_to_reach_it_is_refused() -> None:
+    with pytest.raises(ValidationError, match="tool 'VLC' needs a command, an mcp server or a dbus name"):
+        _ = ToolSettings(alias="VLC")
+
+
+@pytest.mark.parametrize("alias", ["", "../VLC", "VLC/stop", ".hidden", " VLC"])
+def test_an_alias_that_is_not_a_spoken_name_is_refused(alias: str) -> None:
+    with pytest.raises(ValidationError, match="alias"):
+        _ = ToolSettings(alias=alias, command="vlc")
+
+
+@pytest.mark.parametrize("alias", ["VLC", "minuteur", "chrono-2", "lecteur de musique", "météo"])
+def test_a_spoken_name_is_an_alias(alias: str) -> None:
+    assert ToolSettings(alias=alias, command="vlc").alias == alias
+
+
+def test_an_alias_longer_than_64_characters_is_refused() -> None:
+    with pytest.raises(ValidationError, match="alias"):
+        _ = ToolSettings(alias="a" * 65, command="vlc")
+
+
+@pytest.mark.parametrize("name", ["vlc", "org..vlc", ".org.vlc", "org.vlc.", "org.2vlc"])
+def test_a_d_bus_name_that_is_not_a_well_known_name_is_refused(name: str) -> None:
+    with pytest.raises(ValidationError, match="dbus"):
+        _ = ToolSettings(alias="VLC", dbus=name)
+
+
+def test_two_tools_with_the_same_alias_whatever_its_case_are_refused(tmp_path: Path) -> None:
+    twice = '[[tools]]\nalias = "VLC"\ncommand = "vlc"\n[[tools]]\nalias = "vlc"\ncommand = "cvlc"\n'
+    with pytest.raises(ValidationError, match="two tools share an alias"):
+        _ = load_settings(with_tools(tmp_path, twice))
+
+
+def test_command_sheets_are_kept_in_the_user_data_directory_by_default() -> None:
+    assert CommandSheetsSettings().directory == user_data_path("voice-bridge") / "sheets"
+
+
+def test_the_sources_of_a_sheet_are_tried_in_their_default_order() -> None:
+    assert CommandSheetsSettings().sources == ("mcp", "dbus", "cobra", "argcomplete")
+
+
+def test_a_source_listed_twice_is_refused() -> None:
+    with pytest.raises(ValidationError, match="lists a source twice"):
+        _ = CommandSheetsSettings(sources=("cobra", "cobra"))
+
+
+def test_an_unknown_source_is_refused() -> None:
+    with pytest.raises(ValidationError, match="sources"):
+        _ = CommandSheetsSettings.model_validate({"sources": ["help"]})
+
+
+@pytest.mark.parametrize("depth", [0, 4])
+def test_a_completion_depth_outside_one_to_three_is_refused(depth: int) -> None:
+    with pytest.raises(ValidationError, match="depth"):
+        _ = CompletionSheetSettings(depth=depth)
+
+
+def test_the_example_declares_tools_that_load() -> None:
+    assert load_settings(EXAMPLE).tools
+
+
+def test_the_directory_of_the_sheets_may_start_from_the_home() -> None:
+    assert CommandSheetsSettings.model_validate({"directory": "~/sheets"}).directory == Path.home() / "sheets"

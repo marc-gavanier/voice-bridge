@@ -1,0 +1,133 @@
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final, Literal
+
+from voice_bridge.features.control.abilities.describe_tools.domain.dbus_signature import schema_of
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+    Command,
+    DbusMethod,
+    DbusProperty,
+    Hints,
+    Json,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Mapping, Sequence
+
+STANDARD_INTERFACES: Final = "org.freedesktop.DBus."
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Argument:
+    name: str | None
+    signature: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Method:
+    name: str
+    arguments: tuple[Argument, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Property:
+    name: str
+    signature: str
+    access: Literal["read", "write", "readwrite"]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Interface:
+    name: str
+    methods: tuple[Method, ...] = ()
+    properties: tuple[Property, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DbusObject:
+    path: str
+    interfaces: tuple[Interface, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Place:
+    destination: str
+    path: str
+    interface: str
+
+
+def _input(names: Sequence[str], schemas: Sequence[Json]) -> Mapping[str, Json]:
+    return {
+        "type": "object",
+        "properties": dict(zip(names, schemas, strict=True)),
+        "required": list(names),
+        "additionalProperties": False,
+    }
+
+
+def _method(place: _Place, method: Method) -> Command | None:
+    names = [argument.name or f"arg{index}" for index, argument in enumerate(method.arguments)]
+    schemas = [schema_of(argument.signature) for argument in method.arguments]
+    if None in schemas:
+        return None
+    return Command(
+        name=f"{place.interface}.{method.name}",
+        title=method.name,
+        input_schema=_input(names, schemas),
+        action=DbusMethod(
+            destination=place.destination,
+            path=place.path,
+            interface=place.interface,
+            member=method.name,
+            signature="".join(argument.signature for argument in method.arguments),
+        ),
+    )
+
+
+def _property(place: _Place, prop: Property) -> Iterator[Command]:
+    schema = schema_of(prop.signature)
+    if schema is None:
+        return
+
+    def action(operation: Literal["get", "set"]) -> DbusProperty:
+        return DbusProperty(
+            destination=place.destination,
+            path=place.path,
+            interface=place.interface,
+            property=prop.name,
+            signature=prop.signature,
+            operation=operation,
+        )
+
+    if "read" in prop.access:
+        yield Command(
+            name=f"{place.interface}.{prop.name}.Get",
+            title=prop.name,
+            hints=Hints(read_only=True),
+            action=action("get"),
+        )
+    if "write" in prop.access:
+        yield Command(
+            name=f"{place.interface}.{prop.name}.Set",
+            title=prop.name,
+            input_schema=_input(["value"], [schema]),
+            action=action("set"),
+        )
+
+
+def _interface(place: _Place, interface: Interface) -> Iterator[Command]:
+    for method in interface.methods:
+        command = _method(place, method)
+        if command is not None:
+            yield command
+    for prop in interface.properties:
+        yield from _property(place, prop)
+
+
+def dbus_commands(destination: str, objects: Sequence[DbusObject]) -> tuple[Command, ...]:
+    return tuple(
+        command
+        for each in objects
+        for interface in each.interfaces
+        if not interface.name.startswith(STANDARD_INTERFACES)
+        for command in _interface(_Place(destination=destination, path=each.path, interface=interface.name), interface)
+    )

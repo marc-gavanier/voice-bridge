@@ -14,10 +14,12 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "anyio>=4.15.1",
     "av>=18.1.0",
+    "dbus-fast>=5.2.0",
     "faster-whisper",
     "httpx>=0.28.1",
     "huggingface-hub>=2.4.0",
     "mcp>=2.3.0",
+    "mcp-types>=2.3.0",
     "numpy>=2.4.6",
     "onnxruntime>=1.26.0",
     "opentelemetry-api>=1.45.2",
@@ -42,6 +44,7 @@ voice-bridge-recorder = "voice_bridge.entrypoints.recorder:main"
 voice-bridge-tool-hook = "voice_bridge.entrypoints.tool_hook:main"
 voice-bridge-activity-hook = "voice_bridge.entrypoints.activity_hook:main"
 voice-bridge-claude-settings = "voice_bridge.entrypoints.claude_settings:main"
+voice-bridge-sheets = "voice_bridge.entrypoints.sheets:main"
 
 [project.urls]
 Repository = "https://github.com/marc-gavanier/voice-bridge"

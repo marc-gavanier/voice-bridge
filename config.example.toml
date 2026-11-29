@@ -70,3 +70,20 @@ rise = 1.5
 
 [tool_sound.pipewire]
 sink = "voice-bridge"
+
+[[tools]]
+alias = "VLC"
+dbus = "org.mpris.MediaPlayer2.vlc"
+
+[[tools]]
+alias = "chrono"
+command = "stopwatchctl"
+mcp = { command = "stopwatchctl", args = ["mcp"] }
+
+[command_sheets]
+directory = "~/.local/share/voice-bridge/sheets"
+sources = ["mcp", "dbus", "cobra", "argcomplete"]
+
+[command_sheets.cobra]
+timeout = 5.0
+depth = 2
