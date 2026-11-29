@@ -8,6 +8,7 @@ __pycache__/
 dist/
 logs/
 .idea/
+.remember/
 docs/architecture.svg
 .hypothesis/
 mutants/
