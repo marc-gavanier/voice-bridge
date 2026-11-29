@@ -609,14 +609,14 @@ The code is split into features, on top of shared libraries; entry points only w
 src/voice_bridge/
   features/
     hearing/       detect utterances, transcribe, filter hallucinations and the bridge's own sentences heard back (Silero, Whisper, RapidFuzz)
-    speaking/      sentences written for the ear, acknowledgements, counts of tasks in progress, synthesis (OpenAI speech API, Voxtral by default), clips Claude plays, the player that mixes all the bridge sends and ducks the sound of the user's tools under every voice, the relay of that sound from an output the bridge creates (PipeWire's pw-record), the audio source port that the clips and the hold music share and its adapters: a file and a folder, with audio files decoded frame by frame by FFmpeg through PyAV
+    speaking/      sentences written for the ear, acknowledgements, counts of tasks in progress, synthesis (OpenAI speech API, Voxtral by default) and the pace of its voice (FFmpeg's atempo through PyAV), clips Claude plays, the player that mixes all the bridge sends and ducks the sound of the user's tools under every voice, the relay of that sound from an output the bridge creates (PipeWire's pw-record), the audio source port that the clips and the hold music share and its adapters: a file and a folder, with audio files decoded frame by frame by FFmpeg through PyAV
     conversation/  turn taking, interruptions, turn traces and events, the board of agents, the assistant port shaped like ACP and its adapters: Claude Code (MCP channel, hooks, delegation by the main agent) and the rehearsal's echo
     understanding/ routes by meaning for acknowledgements and stops (MiniLM on ONNX Runtime)
     recording/     the diagnostic recorder, which keeps its takes as WAV files
     transport/     the transport port: audio in at the transport's rate and out pulled from the player, the speaker's frames, stalls and reconnections; Mumble its first adapter, with the pinned connection and the speaker's certificate (pymumble-rev)
     control/       the command sheets of your tools, drawn up from their MCP server, their D-Bus introspection (dbus-fast), or the completion of cobra and argcomplete programs
   libraries/
-    audio/         PCM and WAV with numpy and soxr, and speech paced with FFmpeg (PyAV)
+    audio/         PCM and WAV with numpy and soxr
     claude_code/   the input and the refusal of Claude Code's PreToolUse hook, and the settings that register the hooks and choose the models
     rotation/      files rotated daily into gzip copies, kept a number of days (logging's TimedRotatingFileHandler)
   configuration/   settings (pydantic-settings), languages, default instructions

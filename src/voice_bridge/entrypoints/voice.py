@@ -79,6 +79,8 @@ from voice_bridge.features.speaking.abilities.mix.implementation.player import C
 from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file import ClipStream
 from voice_bridge.features.speaking.abilities.relay_tools.implementation.pipewire import PipeWireCapture
 from voice_bridge.features.speaking.abilities.relay_tools.implementation.relay_tools import relay_tools
+from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import METHOD as PACE_METHOD
+from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import pace
 from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import SpeechSetup, openai_speech
 from voice_bridge.features.speaking.abilities.speak.implementation.speak import (
     sentences_of,
@@ -95,8 +97,6 @@ from voice_bridge.features.understanding.abilities.understand.implementation.sto
 from voice_bridge.features.understanding.abilities.understand.implementation.understand import Understanding, follow
 from voice_bridge.features.understanding.domain.meaning import Route
 from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES
-from voice_bridge.libraries.audio.tempo import METHOD as PACE_METHOD
-from voice_bridge.libraries.audio.tempo import pace
 
 if TYPE_CHECKING:
     from collections.abc import Callable

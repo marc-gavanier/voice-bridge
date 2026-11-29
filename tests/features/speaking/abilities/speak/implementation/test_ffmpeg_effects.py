@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
+from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import pace, stretch
 from voice_bridge.libraries.audio.pcm import duration
-from voice_bridge.libraries.audio.tempo import pace, stretch
 
 RATE = 24000
 

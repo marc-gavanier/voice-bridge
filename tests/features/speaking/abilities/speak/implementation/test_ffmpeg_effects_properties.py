@@ -4,8 +4,8 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import pace, stretch
 from voice_bridge.libraries.audio.pcm import duration
-from voice_bridge.libraries.audio.tempo import pace, stretch
 
 RATE = 24000
 TOLERANCE = 0.1
