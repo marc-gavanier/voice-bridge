@@ -280,7 +280,7 @@ async def test_an_accepted_tool_has_its_sheet_drawn_up_again_on_request() -> Non
     setup = bench("refused", choices=accepted())
     line = await recheck(CHRONO, setup.ports)
     assert (line, setup.journal) == (
-        "chrono: new version, no new command, still accepted, its sheet is in /sheets/chrono.json (mcp: 1 command)",
+        "chrono: unchanged, still accepted, its sheet is in /sheets/chrono.json (mcp: 1 command)",
         ["probed chrono"],
     )
 

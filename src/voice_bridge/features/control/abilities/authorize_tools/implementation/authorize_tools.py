@@ -91,7 +91,8 @@ async def _again(tool: Tool, accepted: Choice, session: _Session) -> str:
     if not added:
         where = _sheet(draft)
         session.record(tool.alias, acceptance(tool, program, draft.commands))
-        return f"{tool.alias}: new version, no new command, still accepted, {where}"
+        change = "unchanged" if program == accepted.program else "new version, no new command"
+        return f"{tool.alias}: {change}, still accepted, {where}"
     answer = session.ports.consent.ask(Question(tool=tool, commands=added))
     match answer:
         case "accepted":

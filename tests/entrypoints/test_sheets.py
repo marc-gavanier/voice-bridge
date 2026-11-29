@@ -64,8 +64,7 @@ def test_the_sheet_of_an_accepted_tool_is_drawn_up_again(tmp_path: Path, capfd: 
     _ = capfd.readouterr()
     main(arguments, answers=io.StringIO(""))
     assert capfd.readouterr().out == (
-        f"chrono: new version, no new command, still accepted, its sheet is in {tmp_path / 'sheets' / 'chrono.json'} "
-        "(mcp: 1 command)\n"
+        f"chrono: unchanged, still accepted, its sheet is in {tmp_path / 'sheets' / 'chrono.json'} (mcp: 1 command)\n"
     )
 
 
