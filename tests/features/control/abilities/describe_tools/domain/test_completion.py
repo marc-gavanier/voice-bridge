@@ -112,6 +112,7 @@ def test_a_python_script_names_its_interpreter(head: bytes, interpreter: str) ->
         b"\x7fELF",
         b"import sys\n#!/usr/bin/python3\n",
         b"#!python3\n",
+        b"#!\n/usr/bin/python3\n",
     ],
 )
 def test_a_script_without_an_absolute_python_interpreter_names_none(head: bytes) -> None:

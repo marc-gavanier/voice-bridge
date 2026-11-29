@@ -15,7 +15,7 @@ COBRA_BUILT_INS: Final = frozenset({"help", "completion"})
 COBRA_ACTIVE_HELP: Final = "_activeHelp_"
 ARGCOMPLETE_MARK: Final = b"PYTHON_ARGCOMPLETE_OK"
 ARGCOMPLETE_HEAD: Final = 1024
-SHEBANG: Final = re.compile(rb"#!\s*(/\S*/python[\d.]*)(?:\s|$)")
+SHEBANG: Final = re.compile(rb"#![ \t]*(/\S*/python[\d.]*)(?:\s|$)")
 CONSOLE_SCRIPT: Final = re.compile(r"^from ([A-Za-z_][\w.]*) import ([A-Za-z_]\w*)$", re.MULTILINE)
 
 
@@ -52,7 +52,7 @@ def cobra_candidates(output: str) -> tuple[Candidate, ...] | None:
 
 
 def python_interpreter(head: bytes) -> str | None:
-    shebang = SHEBANG.match(head.split(b"\n", 1)[0])
+    shebang = SHEBANG.match(head)
     return None if shebang is None else shebang[1].decode(errors="replace")
 
 
