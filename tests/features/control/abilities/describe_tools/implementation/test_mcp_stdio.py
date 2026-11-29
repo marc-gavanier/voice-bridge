@@ -41,6 +41,7 @@ def lap(label: str) -> str:
 
 server.run()
 """
+NOISY: Final = 'import sys\nprint("starting", file=sys.stderr)\n'
 EMPTY_OBJECT: Final = {"type": "object"}
 
 
@@ -51,7 +52,7 @@ def server(directory: Path, body: str) -> Tool:
 
 
 async def test_an_mcp_server_lists_its_tools_as_commands(tmp_path: Path) -> None:
-    attempt = await McpStdio(timeout=PATIENCE).commands(server(tmp_path, STOPWATCH))
+    attempt = await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(server(tmp_path, STOPWATCH))
     assert tuple((command.name, command.title, command.hints, command.action) for command in attempt.commands) == (
         ("start", "Start the stopwatch", Hints(destructive=False, idempotent=True), McpTool(name="start")),
         ("lap", "lap", Hints(), McpTool(name="lap")),
@@ -59,30 +60,39 @@ async def test_an_mcp_server_lists_its_tools_as_commands(tmp_path: Path) -> None
 
 
 async def test_an_mcp_tool_keeps_its_description_and_input(tmp_path: Path) -> None:
-    attempt = await McpStdio(timeout=PATIENCE).commands(server(tmp_path, STOPWATCH))
+    attempt = await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(server(tmp_path, STOPWATCH))
     lap = attempt.commands[1]
     assert (attempt.commands[0].description, lap.input_schema["required"]) == ("Start counting.", ["label"])
 
 
 async def test_a_server_that_exits_at_once_fails(tmp_path: Path) -> None:
-    attempt = await McpStdio(timeout=PATIENCE).commands(server(tmp_path, "raise SystemExit(1)"))
+    attempt = await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(server(tmp_path, "raise SystemExit(1)"))
     assert attempt == failed("mcp", "server failed: Connection closed")
 
 
 async def test_a_server_that_never_answers_fails_in_time(tmp_path: Path) -> None:
     with anyio.fail_after(PATIENCE):
-        attempt = await McpStdio(timeout=0.3).commands(server(tmp_path, "import sys\nsys.stdin.read()"))
+        attempt = await McpStdio(timeout=0.3, errlog=sys.stderr).commands(
+            server(tmp_path, "import sys\nsys.stdin.read()")
+        )
     assert attempt == failed("mcp", "no answer in time")
+
+
+async def test_what_a_server_writes_on_its_error_output_goes_to_the_given_log(tmp_path: Path) -> None:
+    log = tmp_path / "errors.log"
+    with log.open("w", encoding="utf-8") as errlog:
+        _ = await McpStdio(timeout=PATIENCE, errlog=errlog).commands(server(tmp_path, NOISY))
+    assert log.read_text(encoding="utf-8") == "starting\n"
 
 
 async def test_a_missing_server_fails(tmp_path: Path) -> None:
     tool = Tool(alias="chrono", mcp=McpServer(command=str(tmp_path / "missing")))
-    attempt = await McpStdio(timeout=PATIENCE).commands(tool)
+    attempt = await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(tool)
     assert attempt.outcome.startswith("server failed: ")
 
 
 async def test_a_tool_without_an_mcp_server_is_not_asked() -> None:
-    assert await McpStdio(timeout=PATIENCE).commands(Tool(alias="gh", command="gh")) == failed(
+    assert await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(Tool(alias="gh", command="gh")) == failed(
         "mcp", "no MCP server declared"
     )
 

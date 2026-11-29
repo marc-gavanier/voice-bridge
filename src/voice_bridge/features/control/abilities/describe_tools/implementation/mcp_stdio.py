@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Final, Protocol
 
 import anyio
 from mcp import Client
-from mcp.client.stdio import StdioServerParameters
+from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.shared.exceptions import MCPError
 
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
@@ -19,6 +19,8 @@ from voice_bridge.features.control.abilities.describe_tools.domain.sheet import 
 )
 
 if TYPE_CHECKING:
+    from typing import TextIO
+
     import mcp_types
 
     from voice_bridge.features.control.abilities.describe_tools.domain.tool import Tool
@@ -98,6 +100,7 @@ async def listing(connect: Connect) -> list[mcp_types.Tool] | str:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class McpStdio:
     timeout: float
+    errlog: TextIO
 
     async def commands(self, tool: Tool, /) -> Attempt:
         if tool.mcp is None:
@@ -106,7 +109,7 @@ class McpStdio:
             server = StdioServerParameters(command=tool.mcp.command, args=list(tool.mcp.args), cwd=empty)
             tools: list[mcp_types.Tool] | str = "no answer in time"
             with anyio.move_on_after(self.timeout):
-                tools = await listing(lambda: Client(server))
+                tools = await listing(lambda: Client(stdio_client(server, errlog=self.errlog)))
         if isinstance(tools, str):
             return failed(SOURCE, tools)
         return listed(SOURCE, map(command_of, tools))

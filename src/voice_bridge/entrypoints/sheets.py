@@ -31,7 +31,7 @@ def _tool(declared: ToolSettings) -> Tool:
 
 def _sources(settings: CommandSheetsSettings) -> tuple[CommandSource, ...]:
     built: dict[str, CommandSource] = {
-        "mcp": McpStdio(timeout=settings.mcp.timeout),
+        "mcp": McpStdio(timeout=settings.mcp.timeout, errlog=sys.stderr),
         "dbus": DbusIntrospection(timeout=settings.dbus.timeout, largest=settings.dbus.largest),
         "cobra": Cobra(timeout=settings.cobra.timeout, depth=settings.cobra.depth, largest=settings.cobra.largest),
         "argcomplete": Argcomplete(
