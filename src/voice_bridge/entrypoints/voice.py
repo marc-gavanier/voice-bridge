@@ -217,7 +217,9 @@ async def _transcription(
     settings: Settings, language: LanguagePack, rate: int, echo_filter: RecentSayings | Unfiltered
 ) -> Transcription:
     whisper = settings.speech_recognition.faster_whisper
-    recognizer = await load_whisper(whisper.model, device=whisper.device, compute_type=whisper.compute_type)
+    recognizer = await load_whisper(
+        whisper.model, revision=whisper.revision, device=whisper.device, compute_type=whisper.compute_type
+    )
     hallucinations = Hallucinations(texts=language.hallucinations, prefixes=language.hallucination_prefixes)
     return Transcription(
         recognizer=recognizer,

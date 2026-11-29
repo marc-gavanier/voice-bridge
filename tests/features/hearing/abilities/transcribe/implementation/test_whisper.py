@@ -44,6 +44,7 @@ class SizeEchoingModel:
 
 ONE_SECOND = bytes(48000 * 2)
 SPEECH = Path(__file__).parents[5] / "fixtures" / "speech.wav"
+TINY_REVISION = "d90ca5fe260221311c53c58e660288d3deb8d356"
 
 
 async def test_the_text_of_every_segment_is_joined() -> None:
@@ -81,6 +82,6 @@ def speech() -> bytes:
 
 
 async def test_the_model_named_in_the_settings_is_loaded_to_transcribe() -> None:
-    recognizer = await load_whisper("tiny", device="cpu", compute_type="int8")
+    recognizer = await load_whisper("tiny", revision=TINY_REVISION, device="cpu", compute_type="int8")
     transcript = await recognizer.recognize(speech(), rate=48000, language="en")
     assert transcript.text

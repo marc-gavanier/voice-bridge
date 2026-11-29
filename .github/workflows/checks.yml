@@ -98,10 +98,12 @@ jobs:
       - id: models
         run: |
           revisions=$(uv run --frozen python -c '
+          import runpy
           from voice_bridge.configuration.settings import SileroSettings, SmartTurnSettings, UnderstandingSettings
-          print(UnderstandingSettings().onnx.revision, SmartTurnSettings().revision, SileroSettings().hash.removeprefix("sha256:"), sep="-")
+          whisper = runpy.run_path("tests/features/hearing/abilities/transcribe/implementation/test_whisper.py")
+          print(UnderstandingSettings().onnx.revision, SmartTurnSettings().revision, SileroSettings().hash.removeprefix("sha256:"), whisper["TINY_REVISION"], sep="-")
           ')
-          [[ $revisions =~ ^[0-9a-f]{40}-[0-9a-f]{40}-[0-9a-f]{64}$ ]]
+          [[ $revisions =~ ^[0-9a-f]{40}-[0-9a-f]{40}-[0-9a-f]{64}-[0-9a-f]{40}$ ]]
           echo "revisions=$revisions" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

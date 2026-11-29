@@ -12,7 +12,13 @@ class TranscriptionInfo:
     language: str
 
 class WhisperModel:
-    def __init__(self, model_size_or_path: str, device: str = "auto", compute_type: str = "default") -> None: ...
+    def __init__(
+        self,
+        model_size_or_path: str,
+        device: str = "auto",
+        compute_type: str = "default",
+        revision: str | None = None,
+    ) -> None: ...
     def transcribe(
         self,
         audio: npt.NDArray[np.float32],

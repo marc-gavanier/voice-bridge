@@ -90,6 +90,7 @@ class SpeechSynthesisSettings(Section):
 
 class FasterWhisperSettings(Section):
     model: str = "large-v3-turbo"
+    revision: str | None = None
     device: Literal["auto", "cuda", "cpu"] = "auto"
     compute_type: str = "default"
 

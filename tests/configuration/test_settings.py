@@ -203,6 +203,16 @@ def test_the_speech_recognition_model_comes_from_its_adapters_section(tmp_path: 
     assert load_settings(path).speech_recognition.faster_whisper.model == "large-v3"
 
 
+def test_the_speech_recognition_model_follows_its_latest_revision_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).speech_recognition.faster_whisper.revision is None
+
+
+def test_the_speech_recognition_model_revision_comes_from_its_adapters_section(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + '[speech_recognition.faster_whisper]\nrevision = "v1"\n', encoding="utf-8")
+    assert load_settings(path).speech_recognition.faster_whisper.revision == "v1"
+
+
 def test_an_openai_compatible_server_synthesizes_the_speech_by_default(config_file: Path) -> None:
     assert load_settings(config_file).speech_synthesis.adapter == "openai"
 

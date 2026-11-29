@@ -62,8 +62,8 @@ class FasterWhisper:
         return await anyio.to_thread.run_sync(partial(_transcribe, self.model, pcm, rate, language))
 
 
-async def load_whisper(model: str, *, device: str, compute_type: str) -> FasterWhisper:
+async def load_whisper(model: str, *, revision: str | None, device: str, compute_type: str) -> FasterWhisper:
     loaded = await anyio.to_thread.run_sync(
-        partial(faster_whisper.WhisperModel, model, device=device, compute_type=compute_type)
+        partial(faster_whisper.WhisperModel, model, revision=revision, device=device, compute_type=compute_type)
     )
     return FasterWhisper(loaded)
