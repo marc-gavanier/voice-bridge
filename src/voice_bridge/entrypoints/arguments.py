@@ -31,12 +31,14 @@ class ToolHookOptions(Namespace):
         self.stop_flag: Path = DEFAULT_STOP_FLAG
         self.language: Language = DEFAULT_LANGUAGE
         self.log_file: Path = DEFAULT_LOG_FILE
+        self.servers: list[str] = []
 
 
 class ClaudeSettingsOptions(Options):
     def __init__(self) -> None:
         super().__init__()
         self.project: Path = Path()
+        self.mcp_servers: bool = False
 
 
 class ToolsOptions(Options):
@@ -67,6 +69,12 @@ def tool_hook_options(arguments: list[str]) -> ToolHookOptions:
     parser = _parser("Refuse Claude Code's tools after a stop, and the main agent's working tools.")
     _ = parser.add_argument("--stop-flag", type=Path, help="the file whose presence refuses the tools")
     _ = parser.add_argument("--language", choices=LANGUAGES, help="the language of the refusals")
+    _ = parser.add_argument(
+        "--server",
+        action="append",
+        dest="servers",
+        help="an MCP server of an accepted tool, which the main agent may use; may be repeated",
+    )
     return parser.parse_args(arguments, namespace=ToolHookOptions())
 
 
@@ -74,6 +82,11 @@ def claude_settings_options(arguments: list[str]) -> ClaudeSettingsOptions:
     parser = ArgumentParser(description="Print the Claude Code settings that register the bridge's hooks.")
     _ = parser.add_argument("--config", type=Path, help="the TOML settings file")
     _ = parser.add_argument("--project", type=Path, required=True, help="the checkout the hooks run from")
+    _ = parser.add_argument(
+        "--mcp-servers",
+        action="store_true",
+        help="print the MCP configuration of the accepted tools instead of the settings",
+    )
     return parser.parse_args(arguments, namespace=ClaudeSettingsOptions())
 
 

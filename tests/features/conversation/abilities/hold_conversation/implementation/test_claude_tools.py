@@ -24,7 +24,13 @@ def never_stopped(_tool: str) -> bool:
 
 
 def answer_to(event: str, *, refused: bool = False) -> str | None:
-    return tool_answer(event, refused=stopped if refused else never_stopped, stop="Stop.", delegation="Delegate.")
+    return tool_answer(
+        event,
+        refused=stopped if refused else never_stopped,
+        stop="Stop.",
+        delegation="Delegate.",
+        servers=frozenset({"tool-chrono"}),
+    )
 
 
 def test_a_tool_refused_after_a_stop_is_denied_with_the_reason() -> None:
@@ -53,6 +59,20 @@ def test_a_working_tool_of_the_main_agent_is_denied_with_the_reason() -> None:
 
 def test_an_allowed_tool_of_the_main_agent_runs() -> None:
     assert answer_to(main_agent_call("Agent")) is None
+
+
+def test_a_tool_of_an_accepted_server_runs_for_the_main_agent() -> None:
+    assert answer_to(main_agent_call("mcp__tool-chrono__start")) is None
+
+
+def test_a_tool_of_another_server_is_delegated() -> None:
+    answer = answer_to(main_agent_call("mcp__tool-other__start"))
+    assert json.loads(answer or "{}")["hookSpecificOutput"]["permissionDecisionReason"] == "Delegate."
+
+
+def test_a_tool_of_an_accepted_server_is_refused_after_a_stop() -> None:
+    answer = answer_to(main_agent_call("mcp__tool-chrono__start"), refused=True)
+    assert json.loads(answer or "{}")["hookSpecificOutput"]["permissionDecisionReason"] == "Stop."
 
 
 def test_a_working_tool_of_a_subagent_runs() -> None:

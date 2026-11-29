@@ -21,7 +21,13 @@ def main() -> None:
         event = sys.stdin.read()
         pack = language_pack(options.language)
         stopped = partial(refused, stopped=options.stop_flag.exists(), allowed=AFTER_A_STOP)
-        answer = tool_answer(event, refused=stopped, stop=pack.stop_refusal, delegation=pack.delegation_refusal)
+        answer = tool_answer(
+            event,
+            refused=stopped,
+            stop=pack.stop_refusal,
+            delegation=pack.delegation_refusal,
+            servers=frozenset(options.servers),
+        )
         if answer is not None:
             _ = sys.stdout.write(answer)
     except Exception:

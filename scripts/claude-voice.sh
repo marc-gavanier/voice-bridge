@@ -21,15 +21,16 @@ if [[ -f "$environment_file" ]]; then
       | {(.key): (.value | sub("^\"(?<inner>.*)\"$"; "\(.inner)"))}]
     | add // {}' "$environment_file")"
 fi
+tools="$(uv run --project "$project" --frozen --quiet voice-bridge-claude-settings --project "$project" --mcp-servers)"
 config="${XDG_RUNTIME_DIR:-/tmp}/voice-bridge-mcp.json"
-jq --null-input --arg project "$project" --arg pid "$$" --argjson environment "$environment" '
+jq --null-input --arg project "$project" --arg pid "$$" --argjson environment "$environment" --argjson tools "$tools" '
   ($environment | to_entries | any(
     ((.key | test("^OTEL_EXPORTER_OTLP_(TRACES_|METRICS_|LOGS_)?ENDPOINT$")) and .value != "")
     or ((.key | test("^OTEL_(TRACES|METRICS|LOGS)_EXPORTER$")) and .value != "" and .value != "none")
   )) as $otel
   | (($environment.SENTRY_DSN // "") != "") as $sentry
   | {
-      mcpServers: {
+      mcpServers: ($tools.mcpServers + {
         voice: {
           command: ($project + "/scripts/with-cuda.sh"),
           args: (["uv", "run", "--project", $project, "--frozen", "--quiet", "--extra", "cuda"]
@@ -40,7 +41,7 @@ jq --null-input --arg project "$project" --arg pid "$$" --argjson environment "$
           env: ((if $otel then {OTEL_SERVICE_NAME: "voice-bridge"} else {} end) + $environment + {VOICE_BRIDGE_ASSISTANT__CLAUDE_CODE__CLAUDE_PID: $pid}),
           alwaysLoad: true
         }
-      }
+      })
     }' >"$config"
 settings="${XDG_RUNTIME_DIR:-/tmp}/voice-bridge-settings.json"
 uv run --project "$project" --frozen --quiet voice-bridge-claude-settings --project "$project" >"$settings"

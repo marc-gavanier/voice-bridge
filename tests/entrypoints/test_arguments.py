@@ -40,6 +40,7 @@ def test_the_tool_hook_reads_the_default_stop_flag_in_english_by_default() -> No
         "stop_flag": DEFAULT_STOP_FLAG,
         "language": "en",
         "log_file": DEFAULT_LOG_FILE,
+        "servers": [],
     }
 
 
@@ -49,7 +50,12 @@ def test_the_tool_hook_takes_its_stop_flag_language_and_log_file_on_the_command_
         "stop_flag": Path("/run/stop"),
         "language": "fr",
         "log_file": Path("/var/log/bridge.log"),
+        "servers": [],
     }
+
+
+def test_the_tool_hook_lets_the_main_agent_use_the_servers_it_is_given() -> None:
+    assert tool_hook_options(["--server", "tool-chrono", "--server", "tool-vlc"]).servers == ["tool-chrono", "tool-vlc"]
 
 
 def test_the_tool_hook_refuses_an_unknown_language() -> None:
@@ -59,6 +65,14 @@ def test_the_tool_hook_refuses_an_unknown_language() -> None:
 
 def test_the_claude_settings_name_the_project_they_run_from() -> None:
     assert claude_settings_options(["--project", "/src/voice-bridge"]).project == Path("/src/voice-bridge")
+
+
+def test_the_claude_settings_are_printed_by_default() -> None:
+    assert claude_settings_options(["--project", "/src/voice-bridge"]).mcp_servers is False
+
+
+def test_the_claude_settings_may_print_the_mcp_servers_of_the_accepted_tools_instead() -> None:
+    assert claude_settings_options(["--project", "/src/voice-bridge", "--mcp-servers"]).mcp_servers is True
 
 
 def test_every_declared_tool_is_settled_by_default() -> None:

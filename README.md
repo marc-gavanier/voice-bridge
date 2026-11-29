@@ -13,6 +13,7 @@ flowchart LR
         bridge["voice-bridge<br/>Silero, Whisper, MiniLM"]
         voxtral["Voxtral<br/>vLLM, systemd user unit"]
         hook["voice-bridge-tool-hook<br/>PreToolUse hook"]
+        accepted["Your accepted tools<br/>MCP servers on stdio"]
         flag[("stop flag")]
         activity["voice-bridge-activity-hook<br/>UserPromptSubmit, PreToolUse, Stop, StopFailure,<br/>SessionEnd, SubagentStart, SubagentStop hooks"]
         tools["Any program that plays sound,<br/>such as a music player"]
@@ -24,6 +25,7 @@ flowchart LR
     phone <-->|"voice, Opus over TLS"| server
     server <-->|"voice, Opus over TLS<br/>pinned certificate"| bridge
     claude -->|"starts, MCP over stdio"| bridge
+    claude -->|"starts, MCP over stdio"| accepted
     bridge -->|"channel message"| claude
     claude -->|"reply, board and play tools"| bridge
     bridge -->|"reads a file Claude asks to play"| clips[("clips directories")]
@@ -254,6 +256,7 @@ uv run voice-bridge-authorize --alias chrono
 - At each start, a tool removed from `[[tools]]` loses its sheet and its access. An accepted tool declared another way is asked about again.
 - When the file of an accepted tool's program changes, its sheet is drawn up again and compared with the commands accepted: the same commands, or fewer, ask nothing; a new command, or one whose parameters changed, is asked about, and refusing it refuses the tool. Drawing up the new sheet runs the new version under the earlier acceptance. A console script whose package was upgraded, or a server started through `uvx`, `npx` or an interpreter, keeps the same file: run `voice-bridge-sheets` after upgrading it.
 - The choices are kept in `authorizations.state.json`, next to the sheets: for each tool, accepted or refused, the declaration, the fingerprint of its program and the commands accepted with their parameters, tools with no sheet included.
+- In a voice session, an accepted tool's MCP server is added to the session as `tool-<alias>`, letters and digits between dashes, and allowed whole, so Claude uses it with no prompt and the tool hook lets the main agent call it directly; an accepted `command` made of letters, digits and `._+/-` is allowed to Claude's agents through `Bash`. Nothing is written to your own Claude Code settings: `voice-bridge-claude-settings` generates them for the session.
 
 ### Command sheets
 
@@ -504,7 +507,7 @@ From the folder you want Claude Code to work in:
 ~/path/to/voice-bridge/scripts/claude-voice.sh
 ```
 
-The launcher first asks in the terminal about each declared tool neither accepted nor refused, as [Authorize your tools](#authorize-your-tools) says. It then starts Voxtral when it is not running and waits until it is ready, about two minutes, longer the first time while the model downloads: the console says so, and Claude Code, and with it the bridge, starts only once Voxtral's health answers. If Voxtral is not ready within ten minutes, the launcher stops and points to `scripts/voxtral.sh logs` ([ADR-042](docs/decisions/ADR-042-the-launcher-waits-for-the-voice-before-starting-the-bridge.md)). It then starts Claude Code with the `voice` channel and the hooks, which `voice-bridge-claude-settings` registers with the socket, stop flag, language and log file read from the config at launch, along with the models of `assistant.claude_code.model` and `assistant.claude_code.subagent_model` when they are set: the hooks never read the config themselves, so that editing it under a running session cannot break them, and a change of these settings reaches them at the next launch. Arguments go to Claude Code, so `--resume <session>` works.
+The launcher first asks in the terminal about each declared tool neither accepted nor refused, as [Authorize your tools](#authorize-your-tools) says. It then starts Voxtral when it is not running and waits until it is ready, about two minutes, longer the first time while the model downloads: the console says so, and Claude Code, and with it the bridge, starts only once Voxtral's health answers. If Voxtral is not ready within ten minutes, the launcher stops and points to `scripts/voxtral.sh logs` ([ADR-042](docs/decisions/ADR-042-the-launcher-waits-for-the-voice-before-starting-the-bridge.md)). It then starts Claude Code with the `voice` channel, the MCP servers of the accepted tools and the hooks, which `voice-bridge-claude-settings` registers with the socket, stop flag, language and log file read from the config at launch, along with the models of `assistant.claude_code.model` and `assistant.claude_code.subagent_model` when they are set, and the allow rules of the accepted tools: the hooks never read the config themselves, so that editing it under a running session cannot break them, and a change of these settings reaches them at the next launch. Arguments go to Claude Code, so `--resume <session>` works.
 
 1. **Accept the warning.** Claude Code shows a full-screen warning about development channels at every start: choose *I am using this for local development*. Below the banner, `Channels (experimental) messages from server:voice` confirms the channel is registered.
 2. **Connect from the phone.** Once Whisper is loaded and Voxtral answers, you hear the greeting, one of the presence acknowledgements such as « Je suis là. », and the bridge's user appears in the channel.
@@ -545,6 +548,7 @@ Two more commands help test the voice path without Claude:
 | The wrong acknowledgement, or a stop missed or wrongly taken | Lines `understood '…' as <route> (<score>)`: add the sentence to the right route's examples in the language's TOML file in [`languages/`](src/voice_bridge/configuration/languages), or adjust `understanding.threshold` and the thresholds of the stop, presence and end routes |
 | Claude's tools are refused after a stop | `stop asked` and `stop lifted` in the log: any sentence that does not ask to stop lifts it |
 | Claude says it cannot edit, write or run a command itself | Expected in a session started by `scripts/claude-voice.sh`: `voice-bridge-tool-hook` refuses the main agent its working tools, and Claude should hand the task to a background agent. To run it once by hand: `echo '{"tool_name": "Bash"}' \| uv run voice-bridge-tool-hook` prints the refusal, and the same input with an `"agent_id"` prints nothing |
+| Claude does not know one of your tools, or asks for a permission to use it | The tool is not accepted, or was accepted as declared another way: its `decision` and `declaration` are in `authorizations.state.json`, next to the sheets. `uv run voice-bridge-authorize --alias <alias>` asks about it again; the next launch adds its server, `tool-<alias>`, which `/mcp` lists in the session. A tool with only a `command` has no MCP server, so Claude is not told about it |
 | No acknowledgement after you speak | `acknowledgements ready` in the log: until Voxtral has voiced them, the bridge has none to play |
 | `server:voice · no MCP server configured with that name` | The session was not started with `scripts/claude-voice.sh` |
 | The bridge hears you but Claude never answers | `/mcp` in the session, then the log for `forwarded` lines |
@@ -633,7 +637,7 @@ src/voice_bridge/
     control/       your tools: accepted or refused in the terminal before the session, and their command sheets, drawn up from their MCP server, their D-Bus introspection (dbus-fast), or the completion of cobra and argcomplete programs
   libraries/
     audio/         PCM and WAV with numpy and soxr
-    claude_code/   the input and the refusal of Claude Code's PreToolUse hook, and the settings that register the hooks and choose the models
+    claude_code/   the input and the refusal of Claude Code's PreToolUse hook, the settings that register the hooks, choose the models and allow the accepted tools, and the MCP configuration of their servers
     rotation/      files rotated daily into gzip copies, kept a number of days (logging's TimedRotatingFileHandler)
   configuration/   settings (pydantic-settings), languages, default instructions
   entrypoints/     voice-bridge-channel, voice-bridge-rehearsal, voice-bridge-recorder, voice-bridge-tool-hook, voice-bridge-activity-hook, voice-bridge-claude-settings, voice-bridge-authorize, voice-bridge-sheets
@@ -718,7 +722,7 @@ Only the pull request's branch is force-pushed, with `--force-with-lease` so tha
 - Channels are a Claude Code research preview: the bridge serves them on the MCP handshake protocol, since Claude Code does not deliver channel messages on the 2026-07-28 protocol.
 - A speech server that restarts during a session loses the sentences asked while it was down: the bridge warns once and refuses Claude's new replies until it answers, but it does not keep them to say later ([ADR-042](docs/decisions/ADR-042-the-launcher-waits-for-the-voice-before-starting-the-bridge.md)).
 - Command sheets are drawn up but not used yet: the bridge does not run direct orders, and a sheet comes only from MCP, D-Bus, cobra or argcomplete; OpenAPI, click, clap, other completions, man pages and `--help` are not read.
-- Accepted tools are not yet given to Claude: a session reaches none of them. A new version of an accepted tool is noticed only when its program's own file changes.
+- An accepted tool with only a `command` is allowed to Claude's agents, but nothing tells Claude it exists; one with only a `dbus` name is not reachable by Claude until #129. A new version is noticed only when its program's own file changes.
 - Voxtral's licence, [CC BY-NC 4.0](https://huggingface.co/mistralai/Voxtral-4B-TTS-2603), forbids commercial use.
 
 ## License

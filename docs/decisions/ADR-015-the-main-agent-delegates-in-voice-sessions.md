@@ -1,7 +1,7 @@
 # ADR-015 — The main agent delegates in voice sessions
 
 **Date**: 2026-11-13
-**Status**: accepted
+**Status**: accepted, amended by [ADR-049](ADR-049-each-declared-tool-is-accepted-or-refused-in-the-terminal-before-the-voice-session-opens.md): the main agent also uses the tools of the MCP servers the user accepted
 
 ## Context
 
