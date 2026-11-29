@@ -13,8 +13,11 @@ import pytest
 from voice_bridge.features.speaking.abilities.speak.domain.ports import Pace, Pacing, Synthesis, SynthesisError
 from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import (
     OpenAICompatibleSpeech,
+    SpeechSetup,
     client,
     health_answers,
+    openai_speech,
+    voice_readiness,
 )
 from voice_bridge.libraries.audio.wav import encode
 
@@ -441,3 +444,45 @@ async def test_the_health_route_leaves_the_fingerprint_alone() -> None:
 
 async def test_the_server_reached_leaves_the_fingerprint_alone() -> None:
     assert engine(httpx.MockTransport(refusing)).fingerprint == SPEECH.fingerprint
+
+
+def setup_at(url: str, health: str = "/health") -> SpeechSetup:
+    return SpeechSetup(
+        url=url,
+        timeout=WHOLE_TIMEOUT,
+        connect_timeout=SHORT_TIMEOUT,
+        first_audio_timeout=WHOLE_TIMEOUT,
+        health=health,
+        model="mistralai/Voxtral-4B-TTS-2603",
+        voice="fr_female",
+        gain=1.0,
+        speed=1.0,
+        rate=48000,
+    )
+
+
+async def test_the_engine_opened_from_its_setup_speaks_with_its_model_voice_and_rate() -> None:
+    async with openai_speech(setup_at("http://speech"), unchanged) as speech:
+        assert speech.fingerprint == SPEECH.fingerprint
+
+
+async def test_the_engine_opened_from_its_setup_reaches_its_server_within_its_connect_timeout() -> None:
+    with unreachable() as url, anyio.fail_after(LONG_TIMEOUT), pytest.raises(SynthesisError):
+        async with openai_speech(setup_at(url), unchanged) as speech:
+            _ = await speech.whole("Bonjour.")
+
+
+async def test_the_engine_opened_from_its_setup_asks_its_health_route() -> None:
+    async with openai_speech(setup_at("http://speech", health=""), unchanged) as speech:
+        assert await speech.ready()
+
+
+async def test_the_voice_is_ready_without_a_health_route_to_ask() -> None:
+    async with voice_readiness("http://speech", "") as ready:
+        assert await ready()
+
+
+async def test_the_voice_is_not_ready_while_its_server_is_unreachable() -> None:
+    with unreachable() as url, anyio.fail_after(LONG_TIMEOUT):
+        async with voice_readiness(url, "/health") as ready:
+            assert not await ready()

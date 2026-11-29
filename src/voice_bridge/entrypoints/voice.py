@@ -66,8 +66,7 @@ from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_mus
 from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer
 from voice_bridge.features.speaking.abilities.mix.implementation.player import Channel, Player
 from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file import ClipStream
-from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import OpenAICompatibleSpeech
-from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import client as speech_client
+from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import SpeechSetup, openai_speech
 from voice_bridge.features.speaking.abilities.speak.implementation.speak import (
     sentences_of,
     voice_of,
@@ -309,6 +308,23 @@ class _FollowingStops:
         await self.assistant.close()
 
 
+def _speech_setup(settings: Settings, language: LanguagePack, rate: int) -> SpeechSetup:
+    synthesis = settings.speech_synthesis
+    openai = synthesis.openai
+    return SpeechSetup(
+        url=str(openai.url),
+        timeout=openai.timeout,
+        connect_timeout=openai.connect_timeout,
+        first_audio_timeout=openai.first_audio_timeout,
+        health=openai.health,
+        model=openai.model,
+        voice=openai.voice or language.voice,
+        gain=synthesis.gain,
+        speed=synthesis.speed,
+        rate=rate,
+    )
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AssistantSide:
     assistant: Assistant
@@ -324,8 +340,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
     player = Player(clock=anyio.current_time)
     hold_music = await _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
     understanding = await anyio.to_thread.run_sync(_understanding, settings, language)
-    synthesis = settings.speech_synthesis
-    openai = synthesis.openai
+    openai = settings.speech_synthesis.openai
     telemetry = chosen_telemetry(
         anyio.current_time,
         settings.telemetry.opentelemetry.directory,
@@ -364,20 +379,9 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         frames_out,
         utterances_in,
         utterances_out,
-        speech_client(str(openai.url), timeout=openai.timeout, connect_timeout=openai.connect_timeout) as http,
+        openai_speech(_speech_setup(settings, language, transport.rate), pace) as engine,
         anyio.create_task_group() as tasks,
     ):
-        engine = OpenAICompatibleSpeech(
-            client=http,
-            model=openai.model,
-            voice=openai.voice or language.voice,
-            gain=synthesis.gain,
-            speed=synthesis.speed,
-            pacing=pace,
-            rate=transport.rate,
-            health=openai.health,
-            first_audio_timeout=openai.first_audio_timeout,
-        )
         greeting = secrets.choice(language.greetings)
         clips = Clips(
             draw=secrets.choice,

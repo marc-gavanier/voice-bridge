@@ -1,6 +1,8 @@
 import math
 import wave
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 import anyio
@@ -11,7 +13,7 @@ from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES, boost, resample, resa
 from voice_bridge.libraries.audio.wav import read
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import AsyncGenerator, Awaitable, Callable
 
     from voice_bridge.features.speaking.abilities.speak.domain.ports import Pace, Pacing
     from voice_bridge.libraries.audio.pcm import Resampling, Unresampled
@@ -115,3 +117,39 @@ class OpenAICompatibleSpeech:
 
     async def ready(self) -> bool:
         return await health_answers(self.client, self.health)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpeechSetup:
+    url: str
+    timeout: float
+    connect_timeout: float
+    first_audio_timeout: float
+    health: str
+    model: str
+    voice: str
+    gain: float
+    speed: float
+    rate: int
+
+
+@asynccontextmanager
+async def openai_speech(setup: SpeechSetup, pacing: Pacing) -> AsyncGenerator[OpenAICompatibleSpeech]:
+    async with client(setup.url, timeout=setup.timeout, connect_timeout=setup.connect_timeout) as http:
+        yield OpenAICompatibleSpeech(
+            client=http,
+            model=setup.model,
+            voice=setup.voice,
+            gain=setup.gain,
+            speed=setup.speed,
+            pacing=pacing,
+            rate=setup.rate,
+            health=setup.health,
+            first_audio_timeout=setup.first_audio_timeout,
+        )
+
+
+@asynccontextmanager
+async def voice_readiness(url: str, health: str) -> AsyncGenerator[Callable[[], Awaitable[bool]]]:
+    async with httpx.AsyncClient(base_url=url) as http:
+        yield partial(health_answers, http, health)
