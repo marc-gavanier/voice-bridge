@@ -43,8 +43,9 @@ class SizeEchoingModel:
 
 
 ONE_SECOND = bytes(48000 * 2)
-SPEECH = Path(__file__).parents[5] / "fixtures" / "speech.wav"
-TINY_REVISION = "d90ca5fe260221311c53c58e660288d3deb8d356"
+FIXTURES = Path(__file__).parents[5] / "fixtures"
+SPEECH = FIXTURES / "speech.wav"
+TINY_REVISION = (FIXTURES / "whisper_tiny.revision").read_text(encoding="utf-8").strip()
 
 
 async def test_the_text_of_every_segment_is_joined() -> None:
