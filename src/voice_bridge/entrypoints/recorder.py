@@ -13,6 +13,7 @@ from voice_bridge.entrypoints.logs import configure_logging, run_logged
 from voice_bridge.entrypoints.telemetry import report_errors
 from voice_bridge.entrypoints.transport import Role, build_transport
 from voice_bridge.features.recording.abilities.record.implementation.record import Recorder, record
+from voice_bridge.features.recording.abilities.record.implementation.wav_files import WavFiles
 from voice_bridge.features.transport.abilities.carry.domain.received import Frame
 from voice_bridge.features.transport.abilities.carry.implementation.carry import carry, with_pauses
 
@@ -22,7 +23,9 @@ PATIENCE: Final = 0.5
 async def record_bridge(settings: Settings) -> None:
     frames_in, frames_out = anyio.create_memory_object_stream[Frame](math.inf)
     transport = build_transport(settings.transport, Role.RECORDER, time.time)
-    recorder = Recorder(directory=settings.log_file.parent / "recordings", rate=transport.rate)
+    recorder = Recorder(
+        takes=WavFiles(directory=settings.log_file.parent / "recordings", rate=transport.rate), rate=transport.rate
+    )
 
     def unmeasured(_waited: float) -> None:
         return None
