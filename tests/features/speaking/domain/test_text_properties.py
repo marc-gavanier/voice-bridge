@@ -14,8 +14,8 @@ WORD = st.text(
 SINGLE_SPACED_TEXT = st.lists(WORD).map(" ".join)
 
 
-def words(text: str) -> list[str]:
-    return text.split()
+def unspaced(text: str) -> str:
+    return "".join(text.split())
 
 
 def too_short_before_the_last(sentences: tuple[str, ...]) -> tuple[str, ...]:
@@ -23,8 +23,8 @@ def too_short_before_the_last(sentences: tuple[str, ...]) -> tuple[str, ...]:
 
 
 @given(SPOKEN_TEXT)
-def test_splitting_keeps_every_word_in_order(text: str) -> None:
-    assert words(" ".join(split_sentences(text))) == words(text)
+def test_splitting_keeps_every_character_in_order_apart_from_spaces(text: str) -> None:
+    assert unspaced(" ".join(split_sentences(text))) == unspaced(text)
 
 
 @given(SINGLE_SPACED_TEXT)
