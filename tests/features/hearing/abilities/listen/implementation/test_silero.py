@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
+from voice_bridge.configuration.settings import SileroSettings
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing, is_voiced
 from voice_bridge.features.hearing.abilities.listen.implementation.silero import SileroDetector, load_silero
 from voice_bridge.libraries.audio.pcm import from_float, level
@@ -17,8 +18,12 @@ def packets(pcm: bytes) -> list[bytes]:
     return [pcm[start : start + PACKET_BYTES] for start in range(0, len(pcm) - PACKET_BYTES + 1, PACKET_BYTES)]
 
 
+def silero_model() -> SileroSettings:
+    return SileroSettings()
+
+
 def probabilities(pcm: bytes) -> list[float]:
-    detector = SileroDetector(session=load_silero(), rate=RATE)
+    detector = SileroDetector(session=load_silero(str(silero_model().url), silero_model().hash), rate=RATE)
     return [detector(packet) for packet in packets(pcm)]
 
 

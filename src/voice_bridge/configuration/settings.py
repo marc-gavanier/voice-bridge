@@ -29,6 +29,10 @@ DEFAULT_LANGUAGE: Language = "en"
 DEFAULT_STOP_FLAG = user_runtime_path(APP_NAME) / "stop"
 DEFAULT_LOG_FILE = user_log_path(APP_NAME) / f"{APP_NAME}.log"
 DEFAULT_ACTIVITY_SOCKET = user_runtime_path(APP_NAME) / "activity.sock"
+DEFAULT_SILERO_URL = (
+    "https://raw.githubusercontent.com/snakers4/silero-vad/"
+    "4c00cd14be0ff5b8bd6846a6eec72741aac837f2/src/silero_vad/data/silero_vad.onnx"
+)
 
 type Retention = PositiveInt | Literal["forever"]
 
@@ -95,6 +99,11 @@ class SpeechRecognitionSettings(Section):
     faster_whisper: FasterWhisperSettings = FasterWhisperSettings()
 
 
+class SileroSettings(Section):
+    url: HttpUrl = HttpUrl(DEFAULT_SILERO_URL)
+    hash: str = "sha256:597d30b3ec076608d059477bb14cfeffdf951bf5cae370d38f65d33bbfe82004"
+
+
 class VoiceActivitySettings(Section):
     adapter: Literal["silero"] = "silero"
     volume_threshold: float = 500.0
@@ -104,6 +113,7 @@ class VoiceActivitySettings(Section):
     preroll: float = 0.3
     barge_in: float = 0.5
     barge_window: float = 1.0
+    silero: SileroSettings = SileroSettings()
 
     @model_validator(mode="after")
     def _an_interruption_is_never_dismissed(self) -> Self:
@@ -114,6 +124,9 @@ class VoiceActivitySettings(Section):
 
 
 class SmartTurnSettings(Section):
+    model: str = "pipecat-ai/smart-turn-v3"
+    file: str = "smart-turn-v3.2-cpu.onnx"
+    revision: str = "f766f81d3cfdf7737ac64aad813d91bbfd56bf93"
     short_pause: float = 0.2
     unfinished_silence: float = 2.0
     turn_threshold: float = 0.5

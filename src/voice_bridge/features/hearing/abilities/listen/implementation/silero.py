@@ -17,11 +17,6 @@ SILERO_RATE: Final = 16000
 WINDOW: Final = 512
 CONTEXT: Final = 64
 STATE_SHAPE: Final = (2, 1, 128)
-MODEL_URL: Final = (
-    "https://raw.githubusercontent.com/snakers4/silero-vad/"
-    "4c00cd14be0ff5b8bd6846a6eec72741aac837f2/src/silero_vad/data/silero_vad.onnx"
-)
-MODEL_HASH: Final = "sha256:597d30b3ec076608d059477bb14cfeffdf951bf5cae370d38f65d33bbfe82004"
 _RATE_INPUT: Final = np.array(SILERO_RATE, dtype=np.int64)
 
 
@@ -31,13 +26,13 @@ class Session(Protocol):
     ) -> Sequence[npt.NDArray[np.float32]]: ...
 
 
-def load_silero() -> Session:
+def load_silero(url: str, known_hash: str) -> Session:
     options = ort.SessionOptions()
     options.inter_op_num_threads = 1
     options.intra_op_num_threads = 1
     options.enable_cpu_mem_arena = False
     options.log_severity_level = 4
-    path = pooch.retrieve(MODEL_URL, known_hash=MODEL_HASH, progressbar=False)
+    path = pooch.retrieve(url, known_hash=known_hash, progressbar=False)
     return ort.InferenceSession(path, sess_options=options, providers=["CPUExecutionProvider"])
 
 

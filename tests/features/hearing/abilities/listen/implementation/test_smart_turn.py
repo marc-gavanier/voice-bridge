@@ -5,7 +5,13 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
-from voice_bridge.features.hearing.abilities.listen.implementation.smart_turn import completion, features, load_session
+from voice_bridge.configuration.settings import SmartTurnSettings
+from voice_bridge.features.hearing.abilities.listen.implementation.smart_turn import (
+    Session,
+    completion,
+    features,
+    load_session,
+)
 
 RATE = 48000
 FIXTURES = Path(__file__).parents[5] / "fixtures"
@@ -48,8 +54,13 @@ def test_the_completion_is_the_probability_the_model_gives() -> None:
     assert completion(ThreeQuartersSure(), speech(), RATE) == 0.75
 
 
+def smart_turn_model() -> Session:
+    settings = SmartTurnSettings()
+    return load_session(settings.model, settings.file, settings.revision)
+
+
 def test_a_whole_sentence_is_a_finished_turn() -> None:
-    assert completion(load_session(), speech(), RATE) > 0.5
+    assert completion(smart_turn_model(), speech(), RATE) > 0.5
 
 
 def test_the_features_of_the_recording_match_the_reference() -> None:

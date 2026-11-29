@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from platformdirs import user_state_path
-from pydantic import ValidationError
+from pydantic import HttpUrl, ValidationError
 
 from voice_bridge.configuration.settings import (
     LANGUAGES,
@@ -15,6 +15,7 @@ from voice_bridge.configuration.settings import (
     FolderSourceSettings,
     OnnxEncoderSettings,
     OpenAISpeechSettings,
+    SileroSettings,
     SmartTurnEndOfTurnSettings,
     SmartTurnSettings,
     SpeechSynthesisSettings,
@@ -48,6 +49,11 @@ SMART_TURN = (
 [end_of_turn]
 adapter = "smart_turn"
 """
+)
+
+SILERO_V6 = (
+    "https://raw.githubusercontent.com/snakers4/silero-vad/"
+    "4c00cd14be0ff5b8bd6846a6eec72741aac837f2/src/silero_vad/data/silero_vad.onnx"
 )
 
 HOLD_MUSIC_FILE = """
@@ -355,6 +361,33 @@ def test_the_voice_thresholds_come_from_the_voice_activity_section(tmp_path: Pat
     assert load_settings(path).voice_activity.volume_threshold == 800.0
 
 
+def test_silero_defaults_to_its_model_at_a_pinned_commit_checked_by_its_hash(config_file: Path) -> None:
+    assert load_settings(config_file).voice_activity.silero == SileroSettings(
+        url=HttpUrl(SILERO_V6),
+        hash="sha256:597d30b3ec076608d059477bb14cfeffdf951bf5cae370d38f65d33bbfe82004",
+    )
+
+
+def test_the_silero_model_comes_from_its_adapters_section(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(
+        MINIMAL + '[voice_activity.silero]\nurl = "https://models.example.org/vad.onnx"\nhash = "sha256:00"\n',
+        encoding="utf-8",
+    )
+    assert load_settings(path).voice_activity.silero == SileroSettings(
+        url=HttpUrl("https://models.example.org/vad.onnx"), hash="sha256:00"
+    )
+
+
+def test_the_voice_thresholds_stay_in_the_voice_activity_section_beside_silero(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(
+        MINIMAL + '[voice_activity]\nvolume_threshold = 800.0\n[voice_activity.silero]\nhash = "sha256:00"\n',
+        encoding="utf-8",
+    )
+    assert load_settings(path).voice_activity.volume_threshold == 800.0
+
+
 def test_the_end_of_turn_model_is_off_by_default(config_file: Path) -> None:
     assert load_settings(config_file).end_of_turn.adapter == "silence"
 
@@ -376,6 +409,25 @@ def test_smart_turns_settings_come_from_its_own_section(tmp_path: Path) -> None:
     _ = path.write_text(SMART_TURN + "[end_of_turn.smart_turn]\nturn_threshold = 0.7\n", encoding="utf-8")
     assert load_settings(path).end_of_turn == SmartTurnEndOfTurnSettings(
         smart_turn=SmartTurnSettings(turn_threshold=0.7)
+    )
+
+
+def test_smart_turn_defaults_to_its_model_at_a_pinned_revision() -> None:
+    assert (SmartTurnSettings().model, SmartTurnSettings().file, SmartTurnSettings().revision) == (
+        "pipecat-ai/smart-turn-v3",
+        "smart-turn-v3.2-cpu.onnx",
+        "f766f81d3cfdf7737ac64aad813d91bbfd56bf93",
+    )
+
+
+def test_the_smart_turn_model_comes_from_its_adapters_section(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(
+        SMART_TURN + '[end_of_turn.smart_turn]\nmodel = "example/turn"\nfile = "turn.onnx"\nrevision = "main"\n',
+        encoding="utf-8",
+    )
+    assert load_settings(path).end_of_turn == SmartTurnEndOfTurnSettings(
+        smart_turn=SmartTurnSettings(model="example/turn", file="turn.onnx", revision="main")
     )
 
 

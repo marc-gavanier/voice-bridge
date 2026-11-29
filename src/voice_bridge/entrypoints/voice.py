@@ -147,7 +147,12 @@ def _smart_turn(settings: Settings) -> SmartTurnSettings | None:
 def _turn(smart_turn: SmartTurnSettings | None, rate: int) -> Turn | None:
     if smart_turn is None:
         return None
-    return Turn(judge=_timed(partial(completion, load_session(), rate=rate)), threshold=smart_turn.turn_threshold)
+    return Turn(
+        judge=_timed(
+            partial(completion, load_session(smart_turn.model, smart_turn.file, smart_turn.revision), rate=rate)
+        ),
+        threshold=smart_turn.turn_threshold,
+    )
 
 
 def _log_hearing(each: Dismissed | TurnChecked, silence: float) -> None:
@@ -171,7 +176,9 @@ def _ears(settings: Settings, rate: int) -> Ears:
     voice_activity = settings.voice_activity
     smart_turn = _smart_turn(settings)
     return Ears(
-        detector=SileroDetector(session=load_silero(), rate=rate),
+        detector=SileroDetector(
+            session=load_silero(str(voice_activity.silero.url), voice_activity.silero.hash), rate=rate
+        ),
         voicing=Voicing(volume_threshold=voice_activity.volume_threshold, probability=voice_activity.voice_probability),
         rules=UtteranceRules(
             silence=settings.end_of_turn.silence,

@@ -17,9 +17,6 @@ SMART_TURN_RATE: Final = 16000
 SECONDS: Final = 8
 MEL_BINS: Final = 80
 FRAMES: Final = 800
-REPOSITORY: Final = "pipecat-ai/smart-turn-v3"
-MODEL_FILE: Final = "smart-turn-v3.2-cpu.onnx"
-REVISION: Final = "f766f81d3cfdf7737ac64aad813d91bbfd56bf93"
 NORMALIZATION_FLOOR: Final = 1e-7
 
 _EXTRACTOR: Final = WhisperFeatureExtractor(feature_size=MEL_BINS, sampling_rate=SMART_TURN_RATE, chunk_length=SECONDS)
@@ -31,12 +28,12 @@ class Session(Protocol):
     ) -> Sequence[npt.NDArray[np.float32]]: ...
 
 
-def load_session() -> Session:
+def load_session(repository: str, file: str, revision: str) -> Session:
     options = ort.SessionOptions()
     options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     options.inter_op_num_threads = 1
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    path = hf_hub_download(REPOSITORY, MODEL_FILE, revision=REVISION)
+    path = hf_hub_download(repository, file, revision=revision)
     return ort.InferenceSession(path, sess_options=options, providers=["CPUExecutionProvider"])
 
 
