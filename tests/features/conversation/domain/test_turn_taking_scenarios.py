@@ -20,6 +20,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Event,
     Forward,
     HoldLasted,
+    Interjected,
     Leave,
     Play,
     Recording,
@@ -50,6 +51,7 @@ NO_SILENCE = -1
 RECORDED = b"recorded"
 UNANSWERED = "The assistant waits for a confirmation on its screen."
 FIRST_TICKET = 0
+OVER_THE_ACKNOWLEDGEMENT = SILENT_AT + 1.0
 
 
 @dataclass(frozen=True)
@@ -716,6 +718,11 @@ def the_speaker_approves(turn: Turn, words: str) -> Turn:
     return approving(turn, words, SPEAKING_AT)
 
 
+@when(parsers.parse('the speaker approves with "{words}" over the acknowledgement'), target_fixture="turn")
+def the_speaker_approves_over_the_acknowledgement(turn: Turn, words: str) -> Turn:
+    return approving(turn, words, OVER_THE_ACKNOWLEDGEMENT)
+
+
 @given(parsers.parse('the speaker said "{words}" over the voice'), target_fixture="turn")
 def the_speaker_said_over_the_voice(turn: Turn, words: str) -> Turn:
     return after(turn, Transcribed(text=words, at=SPEAKING_AT))
@@ -724,6 +731,41 @@ def the_speaker_said_over_the_voice(turn: Turn, words: str) -> Turn:
 @when(parsers.parse('the speaker says "{words}" over the voice'), target_fixture="turn")
 def the_speaker_says_over_the_voice(turn: Turn, words: str) -> Turn:
     return after(turn, Transcribed(text=words, at=SPEAKING_AT))
+
+
+@given(parsers.parse('the speaker said "{words}" over the acknowledgement'), target_fixture="turn")
+def the_speaker_said_over_the_acknowledgement(turn: Turn, words: str) -> Turn:
+    return after(turn, Transcribed(text=words, at=OVER_THE_ACKNOWLEDGEMENT))
+
+
+@when(parsers.parse('the speaker says "{words}" over the acknowledgement'), target_fixture="turn")
+def the_speaker_says_over_the_acknowledgement(turn: Turn, words: str) -> Turn:
+    return after(turn, Transcribed(text=words, at=OVER_THE_ACKNOWLEDGEMENT))
+
+
+@when("the speaker's voice is detected over the acknowledgement", target_fixture="turn")
+def the_speakers_voice_is_detected_over_the_acknowledgement(turn: Turn) -> Turn:
+    return after(turn, VoiceDetected(at=OVER_THE_ACKNOWLEDGEMENT))
+
+
+@given(parsers.re(r"the (?:acknowledgement|announcement) played for (?P<duration>[\d.]+) s"), target_fixture="turn")
+def a_clip_played(turn: Turn, duration: str) -> Turn:
+    return after(turn, Interjected(duration=float(duration), at=SILENT_AT))
+
+
+@when(parsers.re(r"the (?:acknowledgement|announcement) plays for (?P<duration>[\d.]+) s"), target_fixture="turn")
+def the_acknowledgement_plays(turn: Turn, duration: str) -> Turn:
+    return after(turn, Interjected(duration=float(duration), at=SILENT_AT))
+
+
+@then("the acknowledgement stops")
+def the_acknowledgement_stops(turn: Turn) -> None:
+    assert StopPlaying(heard_at=OVER_THE_ACKNOWLEDGEMENT) in turn.commands
+
+
+@then("the acknowledgement is not stopped")
+def the_acknowledgement_is_not_stopped(turn: Turn) -> None:
+    assert not any(isinstance(command, StopPlaying) for command in turn.commands)
 
 
 @then("the hold music does not start")

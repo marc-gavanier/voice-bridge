@@ -18,6 +18,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Event,
     Forward,
     HoldLasted,
+    Interjected,
     Leave,
     Play,
     Recording,
@@ -153,37 +154,42 @@ async def _forward(mouth: Mouth, shell: _Shell, command: Forward) -> None:
     await mouth.assistant.prompt(Prompt(text=command.text, interrupted=command.interrupted, acknowledgement=sentence))
 
 
-def _acknowledge(mouth: Mouth, shell: _Shell, order: Acknowledge) -> None:
+def _interject(mouth: Mouth, sentence: str, pcm: bytes) -> Interjected:
+    at = mouth.clock()
+    mouth.speaker.play(pcm)
+    mouth.said_aloud(sentence, at)
+    return Interjected(duration=duration(pcm, mouth.rate), at=at)
+
+
+def _acknowledge(mouth: Mouth, shell: _Shell, order: Acknowledge) -> Interjected | None:
     clip, shell.acknowledgement = shell.acknowledgement, None
     if clip is None:
-        return
+        return None
     sentence, pcm = clip
-    mouth.speaker.play(pcm)
-    mouth.said_aloud(sentence, mouth.clock())
+    interjected = _interject(mouth, sentence, pcm)
     mouth.telemetry(Acknowledged(sentence=sentence, words=order.words, at=mouth.clock()))
     logger.info("acknowledged with %r", sentence)
+    return interjected
 
 
-def _announce(mouth: Mouth, order: Announce) -> None:
+def _announce(mouth: Mouth, order: Announce) -> Interjected | None:
     clip = mouth.announcement(order.at_work)
     if clip is None:
         logger.info("no announcement ready for %d agents at work", order.at_work)
-        return
+        return None
     sentence, pcm = clip
-    mouth.speaker.play(pcm)
-    mouth.said_aloud(sentence, mouth.clock())
     logger.info("announced %r", sentence)
+    return _interject(mouth, sentence, pcm)
 
 
-def _warn_voice_lost(mouth: Mouth) -> None:
+def _warn_voice_lost(mouth: Mouth) -> Interjected | None:
     clip = mouth.voice_lost()
     if clip is None:
         logger.warning("the voice is lost and no warning is ready to say so")
-        return
+        return None
     sentence, pcm = clip
-    mouth.speaker.play(pcm)
-    mouth.said_aloud(sentence, mouth.clock())
     logger.warning("the voice is lost, warned with %r", sentence)
+    return _interject(mouth, sentence, pcm)
 
 
 async def _await_silence(mouth: Mouth, emit: ObjectSendStream[Event], order: AwaitSilence) -> None:
@@ -274,18 +280,18 @@ def _voice(
 
 async def _execute(
     mouth: Mouth, emit: ObjectSendStream[Event], tasks: TaskGroup, shell: _Shell, command: Command
-) -> None:
+) -> Interjected | None:
     match command:
         case Synthesize() | CancelSynthesis() | Play() | Spoken() | StopPlaying():
             _voice(mouth, emit, tasks, shell, command)
         case AwaitSilence() | AwaitHold() | AwaitAnswer() | Leave():
             _ = tasks.start_soon(_later, mouth, emit, command)
         case Acknowledge():
-            _acknowledge(mouth, shell, command)
+            return _acknowledge(mouth, shell, command)
         case Announce():
-            _announce(mouth, command)
+            return _announce(mouth, command)
         case WarnVoiceLost():
-            _warn_voice_lost(mouth)
+            return _warn_voice_lost(mouth)
         case StartHoldMusic():
             await _start_music(mouth, shell, tasks)
         case StopHoldMusic():
@@ -294,6 +300,7 @@ async def _execute(
             await _forward(mouth, shell, command)
         case _:
             assert_never(command)
+    return None
 
 
 def _report(mouth: Mouth, reports: tuple[Report, ...]) -> None:
@@ -304,6 +311,18 @@ def _report(mouth: Mouth, reports: tuple[Report, ...]) -> None:
 def _observe(mouth: Mouth, shell: _Shell, item: Event | Command) -> None:
     shell.trace, reports = observe(shell.trace, mouth.clock(), item)
     _report(mouth, reports)
+
+
+async def _run(
+    mouth: Mouth, emit: ObjectSendStream[Event], tasks: TaskGroup, shell: _Shell, commands: tuple[Command, ...]
+) -> list[Event]:
+    interjections: list[Event] = []
+    for command in commands:
+        _observe(mouth, shell, command)
+        interjected = await _execute(mouth, emit, tasks, shell, command)
+        if interjected is not None:
+            interjections.append(interjected)
+    return interjections
 
 
 async def hold_conversation(mouth: Mouth, events: AsyncIterable[Event], emit: ObjectSendStream[Event]) -> None:
@@ -317,11 +336,12 @@ async def hold_conversation(mouth: Mouth, events: AsyncIterable[Event], emit: Ob
     try:
         async with anyio.create_task_group() as tasks:
             async for event in events:
-                _observe(mouth, shell, event)
-                state, commands = step(state, event)
-                for command in commands:
-                    _observe(mouth, shell, command)
-                    await _execute(mouth, emit, tasks, shell, command)
+                pending: list[Event] = [event]
+                while pending:
+                    taken = pending.pop(0)
+                    _observe(mouth, shell, taken)
+                    state, commands = step(state, taken)
+                    pending.extend(await _run(mouth, emit, tasks, shell, commands))
             tasks.cancel_scope.cancel()
     finally:
         _report(mouth, close(shell.trace))

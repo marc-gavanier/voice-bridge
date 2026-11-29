@@ -103,6 +103,12 @@ class AgentsChanged:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Interjected:
+    duration: float
+    at: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ToolsSounded:
     at: float
 
@@ -123,6 +129,7 @@ type Event = (
     | AssistantBusy
     | AssistantIdle
     | AgentsChanged
+    | Interjected
     | ToolsSounded
 )
 
@@ -275,6 +282,7 @@ class Conversation:
     hold_music_delay: float = 0.0
     unanswered: tuple[Said, ...] = ()
     unanswered_after: float = 0.0
+    interjected_until: float = 0.0
     tools_sounded_at: float = -math.inf
 
 
@@ -288,6 +296,10 @@ def unspoken(state: Conversation) -> tuple[Said, ...]:
 
 def is_talking(state: Conversation, at: float) -> bool:
     return bool(unspoken(state)) or any(scheduled.plays_at(at) for scheduled in state.playing)
+
+
+def _heard_until(state: Conversation, at: float) -> float:
+    return max((at, state.interjected_until, *(scheduled.ends_at for scheduled in state.playing)))
 
 
 def _sounds(state: Conversation, at: float) -> bool:
@@ -316,8 +328,7 @@ def _await_hold(state: Conversation, commands: tuple[Command, ...], after: float
 def _await_hold_after_voice(state: Conversation, commands: tuple[Command, ...], at: float) -> Step:
     if unspoken(state):
         return state, commands
-    voice_left = max((scheduled.ends_at - at for scheduled in state.playing), default=0.0)
-    return _await_hold(state, commands, after=max(0.0, voice_left))
+    return _await_hold(state, commands, after=_heard_until(state, at) - at)
 
 
 def _tools_quiet_at(state: Conversation) -> float:
@@ -379,7 +390,7 @@ def _cancelled(state: Conversation) -> tuple[Command, ...]:
 def _start_playing(state: Conversation, synthesis: Synthesis, event: Voiced) -> Step:
     if state.hearing:
         return replace(state, synthesizing=None, waiting=(synthesis.sentence, *state.waiting)), _cancelled(state)
-    last_end = max((event.at, *(scheduled.ends_at for scheduled in state.playing)))
+    last_end = _heard_until(state, event.at)
     still_playing = tuple(each for each in state.playing if each.plays_at(event.at))
     started = replace(synthesis, ends_at=last_end + event.duration)
     playing = replace(state, synthesizing=started, playing=still_playing, reply_heard=True)
@@ -452,6 +463,7 @@ def _interrupt(state: Conversation, at: float) -> Step:
         interrupted=True,
         hearing=True,
         awaiting_hold=None,
+        interjected_until=at,
     )
     return replace(silenced, paused=(*(state.paused or ()), *stopped)), (
         *_cancelled(state),
@@ -493,9 +505,13 @@ def _cuts(state: Conversation, event: Transcribed) -> bool:
 
 def _cut(state: Conversation, event: Transcribed) -> Step:
     if _cuts(state, event):
-        silenced = replace(state, waiting=(), synthesizing=None, playing=(), interrupted=True)
+        silenced = replace(
+            state, waiting=(), synthesizing=None, playing=(), interrupted=True, interjected_until=event.at
+        )
         return silenced, (*_cancelled(state), StopPlaying(heard_at=event.at))
-    return state, ()
+    if event.approving or state.interjected_until <= event.at:
+        return state, ()
+    return replace(state, interjected_until=event.at), (StopPlaying(heard_at=event.at),)
 
 
 def _cut_all(state: Conversation, event: Transcribed) -> Step:
@@ -622,16 +638,25 @@ def _on_agents(state: Conversation, event: AgentsChanged) -> Step:
     return _announce(replace(state, announcing=Announce(at_work=event.at_work)))
 
 
+def _interject(state: Conversation, event: Interjected) -> Step:
+    interjected = replace(state, interjected_until=_heard_until(state, event.at) + event.duration)
+    if state.awaiting_hold is None:
+        return interjected, ()
+    return _await_hold(interjected, (), after=interjected.interjected_until - event.at)
+
+
 def _give_way(state: Conversation) -> Step:
     if not state.holding:
         return state, ()
     return _await_hold(*_stop_holding(state), after=TOOLS_QUIET_AFTER)
 
 
-def _on_bridge(state: Conversation, event: AgentsChanged | ToolsSounded) -> Step:
+def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSounded) -> Step:
     match event:
         case AgentsChanged():
             return _on_agents(state, event)
+        case Interjected():
+            return _interject(state, event)
         case ToolsSounded(at=at):
             return _give_way(replace(state, tools_sounded_at=at))
         case _:
@@ -648,7 +673,7 @@ def step(state: Conversation, event: Event) -> Step:
             return _on_wait(state, event)
         case AssistantBusy() | AssistantIdle():
             return _on_activity(state, event)
-        case AgentsChanged() | ToolsSounded():
+        case AgentsChanged() | Interjected() | ToolsSounded():
             return _on_bridge(state, event)
         case _:
             assert_never(event)

@@ -22,6 +22,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Event,
     Forward,
     HoldLasted,
+    Interjected,
     Play,
     SilenceLasted,
     SoundDismissed,
@@ -65,6 +66,7 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(HoldLasted, ticket=TICKETS, at=MOMENTS),
     st.builds(AnswerLasted, ticket=TICKETS),
     st.builds(AgentsChanged, at_work=st.integers(min_value=0, max_value=8)),
+    st.builds(Interjected, duration=st.floats(min_value=0.0, max_value=5.0), at=MOMENTS),
     st.builds(ToolsSounded, at=MOMENTS),
 )
 START = Conversation(unanswered=("Claude Code does not answer.",))

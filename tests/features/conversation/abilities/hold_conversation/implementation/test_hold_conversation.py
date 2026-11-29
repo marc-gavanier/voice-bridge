@@ -282,6 +282,35 @@ async def test_the_warning_that_the_voice_is_lost_is_said_aloud() -> None:
     assert said == ("The voice is lost.", 0.0)
 
 
+CLIP_DURATION = 0.01
+
+
+async def test_a_reply_after_an_acknowledgement_is_said_aloud_from_its_end() -> None:
+    async with talking() as talk:
+        await talk.say.send(Transcribed(text="Le dépôt est propre.", at=LATER))
+        _ = await talk.said.receive()
+        await talk.say.send(Asked(sentences=("Bonjour.",)))
+        said = await talk.said.receive()
+    assert said == ("Bonjour.", CLIP_DURATION)
+
+
+async def test_a_reply_after_an_announcement_is_said_aloud_from_its_end() -> None:
+    async with talking() as talk:
+        await talk.say.send(AgentsChanged(at_work=2))
+        _ = await talk.said.receive()
+        await talk.say.send(Asked(sentences=("Bonjour.",)))
+        said = await talk.said.receive()
+    assert said == ("Bonjour.", CLIP_DURATION)
+
+
+async def test_a_sentence_after_the_warning_that_the_voice_is_lost_is_said_aloud_from_its_end() -> None:
+    async with talking(voices=WARNED) as talk:
+        await talk.say.send(Asked(sentences=("Silent sentence.", "Spoken sentence.")))
+        _ = await talk.said.receive()
+        said = await talk.said.receive()
+    assert said == ("Spoken sentence.", CLIP_DURATION)
+
+
 async def test_a_recording_is_played_as_its_file_is_read() -> None:
     async with talking() as talk:
         await talk.say.send(Asked(sentences=(Recording(name="Silent sample.wav", path="/clips/Silent sample.wav"),)))

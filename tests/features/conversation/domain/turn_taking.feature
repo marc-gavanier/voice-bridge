@@ -865,6 +865,139 @@ Feature: Turn taking
       When an agent starts and 2 are at work
       Then nothing happens
 
+  Rule: The acknowledgements and announcements the bridge plays count in what it plays
+    The bridge plays its acknowledgements, announcements and warnings itself, from clips voiced at startup,
+    then tells turn taking how long each one lasts. The reply plays after them, the hold music waits for
+    their end, and the speaker's words cut them. The voice alone does not: without headphones, a clip
+    comes back to the microphone as voice before it is transcribed, and would cut itself; its words
+    come back as the bridge's own and are dropped as noise.
+
+    Scenario: A reply after an acknowledgement plays after it
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      And the speaker stayed silent
+      And the acknowledgement played for 2.0 s
+      And the assistant replied "I found three of them."
+      When the assistant's voice for "I found three of them." is ready
+      Then the bridge tells it says "I found three of them." from 7.0 s
+
+    Scenario: A reply after an announcement plays after it
+      Given the assistant is silent
+      And an agent started and 2 are at work
+      And the announcement played for 2.0 s
+      And the assistant replied "I found three of them."
+      When the assistant's voice for "I found three of them." is ready
+      Then the bridge tells it says "I found three of them." from 7.0 s
+
+    Scenario: An announcement after the assistant's voice plays after it
+      Given the assistant is silent
+      And the assistant is saying "I found three of them."
+      And the announcement played for 2.0 s
+      And the assistant replied "Shall I open them?"
+      When the assistant's voice for "Shall I open them?" is ready
+      Then the bridge tells it says "Shall I open them?" from 8.0 s
+
+    Scenario: The hold music waits for the end of the acknowledgement
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      And the speaker stayed silent
+      When the acknowledgement plays for 2.0 s
+      Then the bridge waits for the hold music for 2.0 s
+
+    Scenario: An acknowledgement while no hold music is awaited brings none
+      Given the assistant is silent
+      And the speaker said "Can you hear me?", which its acknowledgement answers
+      And the speaker stayed silent
+      When the acknowledgement plays for 2.0 s
+      Then nothing happens
+
+    Scenario: Words said over an acknowledgement cut it
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      And the speaker stayed silent
+      And the acknowledgement played for 2.0 s
+      When the speaker says "No." over the acknowledgement
+      Then the acknowledgement stops
+
+    Scenario: Words that cut an acknowledgement reach the assistant plainly
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      And the speaker stayed silent
+      And the acknowledgement played for 2.0 s
+      And the speaker said "No." over the acknowledgement
+      When the speaker stays silent
+      Then the assistant hears "No."
+
+    Scenario: A word of approval said over an acknowledgement does not cut it
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      And the speaker stayed silent
+      And the acknowledgement played for 2.0 s
+      When the speaker approves with "Yes." over the acknowledgement
+      Then the acknowledgement is not stopped
+
+    Scenario: Words said as an acknowledgement ends cut nothing
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      And the speaker stayed silent
+      And the acknowledgement played for 1.0 s
+      When the speaker says "No." over the acknowledgement
+      Then the acknowledgement is not stopped
+
+    Scenario: The voice alone does not cut an acknowledgement, which its own echo would do
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      And the speaker stayed silent
+      And the acknowledgement played for 2.0 s
+      When the speaker's voice is detected over the acknowledgement
+      Then the acknowledgement is not stopped
+
+    Scenario: Cutting the assistant's voice also drops an announcement queued after it
+      Given the assistant is silent
+      And the assistant is saying "I found three of them."
+      And the announcement played for 2.0 s
+      And the speaker cut the assistant off
+      And the speaker said "Wait."
+      And the speaker stayed silent
+      And the assistant replied "Shall I open them?"
+      When the assistant's voice for "Shall I open them?" is ready
+      Then the bridge tells it says "Shall I open them?" from 5.0 s
+
+    Scenario: A word that cuts the assistant's voice also drops an announcement queued after it
+      Given the assistant is silent
+      And the assistant is saying "I found three of them."
+      And the announcement played for 2.0 s
+      And the speaker said "No." over the voice
+      And the speaker stayed silent
+      And the assistant replied "Shall I open them?"
+      When the assistant's voice for "Shall I open them?" is ready
+      Then the bridge tells it says "Shall I open them?" from 5.0 s
+
+    Scenario: A reply resumed after a noise does not wait for an announcement the cut dropped
+      Given the assistant is silent
+      And the assistant is saying "I found three of them."
+      And the announcement played for 2.0 s
+      And the speaker cut the assistant off
+      And the speaker only made a noise
+      When the assistant's voice for "I found three of them." is ready
+      Then the bridge tells it says "I found three of them." from 5.0 s
+
+    Scenario: A reply after words that cut an acknowledgement does not wait for its end
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      And the speaker stayed silent
+      And the acknowledgement played for 2.0 s
+      And the speaker said "No." over the acknowledgement
+      And the speaker stayed silent
+      And the assistant replied "I found three of them."
+      When the assistant's voice for "I found three of them." is ready
+      Then the bridge tells it says "I found three of them." from 6.0 s
+
+    Scenario: An announcement over the hold music brings no new wait for it
+      Given the hold music plays
+      When the announcement plays for 2.0 s
+      Then nothing happens
+
   Rule: A goodbye ends the session once the speaker has heard it
 
     Scenario: The goodbye ends the session when its voice ends
