@@ -1,15 +1,13 @@
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 import pytest
-import stamina
 
 from voice_bridge.features.speaking.abilities.speak.domain.ports import SynthesisError
 from voice_bridge.features.speaking.abilities.speak.implementation.speak import (
     sentences_of,
     voice_of,
     voice_streamed,
-    wait_until_ready,
 )
 
 SAMPLES = b"\x10\x00\xf0\xff"
@@ -32,8 +30,8 @@ class Voiced:
     async def stream(self, _sentence: str, hear: Callable[[bytes], Awaitable[None]]) -> None:
         await hear(SAMPLES)
 
-    async def ready(self) -> bool:
-        return True
+    async def wait_until_ready(self) -> None:
+        pass
 
 
 @dataclass(frozen=True)
@@ -46,23 +44,8 @@ class Voiceless:
     async def stream(self, sentence: str, _hear: Callable[[bytes], Awaitable[None]]) -> None:
         raise SynthesisError(sentence)
 
-    async def ready(self) -> bool:
-        return True
-
-
-@dataclass(frozen=True)
-class ReadyLater:
-    answers: Iterator[bool]
-    fingerprint: str = "ready later"
-
-    async def whole(self, _sentence: str) -> bytes:
-        return SAMPLES
-
-    async def stream(self, _sentence: str, hear: Callable[[bytes], Awaitable[None]]) -> None:
-        await hear(SAMPLES)
-
-    async def ready(self) -> bool:
-        return next(self.answers)
+    async def wait_until_ready(self) -> None:
+        pass
 
 
 @dataclass
@@ -108,14 +91,3 @@ async def test_a_streamed_sentence_without_voice_is_logged(caplog: pytest.LogCap
 @pytest.mark.anyio
 async def test_a_streamed_sentence_tells_its_voice_came_whole() -> None:
     assert await voice_streamed(Voiced(), "Hello.", ignored)
-
-
-@pytest.mark.anyio
-async def test_waiting_for_a_ready_synthesis_returns_at_once() -> None:
-    assert await wait_until_ready(ReadyLater(answers=iter([True]))) is None
-
-
-@pytest.mark.anyio
-async def test_waiting_asks_again_until_the_synthesis_is_ready() -> None:
-    with stamina.set_testing(True, attempts=2):
-        assert await wait_until_ready(ReadyLater(answers=iter([False, True]))) is None

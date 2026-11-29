@@ -84,7 +84,6 @@ from voice_bridge.features.speaking.abilities.speak.implementation.speak import 
     sentences_of,
     voice_of,
     voice_streamed,
-    wait_until_ready,
 )
 from voice_bridge.features.speaking.implementation.audio_file import AudioFile
 from voice_bridge.features.speaking.implementation.audio_folder import AudioFolder
@@ -510,7 +509,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             )
 
         async def greet() -> None:
-            await wait_until_ready(engine)
+            await engine.wait_until_ready()
             await events_in.send(Asked(sentences=sentences_of(greeting)))
             acknowledging = cached("acknowledgements")
             await record_acknowledgements(

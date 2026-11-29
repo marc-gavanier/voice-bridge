@@ -9,6 +9,7 @@ import anyio
 import httpx
 import numpy as np
 import pytest
+import stamina
 
 from voice_bridge.features.speaking.abilities.speak.domain.ports import Pace, Pacing, Synthesis, SynthesisError
 from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import (
@@ -403,6 +404,20 @@ async def test_the_health_route_can_be_set_for_another_engine() -> None:
 
 async def test_an_engine_without_a_health_route_is_ready_at_once() -> None:
     assert await engine(httpx.MockTransport(refusing), health="").ready()
+
+
+def healthy_after(*statuses: int) -> httpx.MockTransport:
+    answers = iter(statuses)
+    return httpx.MockTransport(lambda _request: httpx.Response(next(answers)))
+
+
+async def test_waiting_for_a_ready_server_returns_at_once() -> None:
+    assert await engine(healthy_after(200)).wait_until_ready() is None
+
+
+async def test_waiting_asks_the_health_again_until_the_server_is_ready() -> None:
+    with stamina.set_testing(True, attempts=2):
+        assert await engine(healthy_after(503, 200)).wait_until_ready() is None
 
 
 async def test_the_openai_compatible_client_is_a_synthesis() -> None:

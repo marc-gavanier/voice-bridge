@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Final
 
 import anyio
 import httpx
+import stamina
 
 from voice_bridge.features.speaking.abilities.speak.domain.ports import SynthesisError
 from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES, boost, resample, resampling
@@ -23,6 +24,11 @@ RATE_HEADER: Final = "X-Audio-Sample-Rate"
 PCM_RATE: Final = 24000
 SPEECH_ROUTE: Final = "/v1/audio/speech"
 ADAPTER: Final = "openai-compatible"
+LONGEST_WAIT_FOR_READINESS: Final = 0.5
+
+
+class _NotReadyError(Exception):
+    pass
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -117,6 +123,14 @@ class OpenAICompatibleSpeech:
 
     async def ready(self) -> bool:
         return await health_answers(self.client, self.health)
+
+    async def wait_until_ready(self) -> None:
+        async for attempt in stamina.retry_context(
+            on=_NotReadyError, attempts=None, timeout=None, wait_max=LONGEST_WAIT_FOR_READINESS
+        ):
+            with attempt:
+                if not await self.ready():
+                    raise _NotReadyError
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
