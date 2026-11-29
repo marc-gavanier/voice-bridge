@@ -26,6 +26,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SilenceLasted,
     SoundDismissed,
     SpeechStarted,
+    Spoken,
     StartHoldMusic,
     StopHoldMusic,
     StopPlaying,
@@ -469,6 +470,16 @@ def claudes_voice_stops_when_the_stop_is_understood(turn: Turn) -> None:
 @then("the assistant's voice is not stopped")
 def claudes_voice_is_not_stopped(turn: Turn) -> None:
     assert not any(isinstance(command, StopPlaying) for command in turn.commands)
+
+
+@then(parsers.parse('the bridge tells it says "{sentence}" from {at:f} s'))
+def the_bridge_tells_it_says(turn: Turn, sentence: str, at: float) -> None:
+    assert Spoken(sentence=sentence, at=at) in turn.commands
+
+
+@then("the bridge tells nothing it says")
+def the_bridge_tells_nothing_it_says(turn: Turn) -> None:
+    assert not any(isinstance(command, Spoken) for command in turn.commands)
 
 
 @then("nothing happens")

@@ -822,6 +822,42 @@ Feature: Turn taking
       When the assistant's voice for "Let me look at your notes." fails
       Then the assistant starts saying "I found three of them."
 
+  Rule: The bridge tells which sentence of its voice is heard from when
+    Without headphones, the speaker's microphone picks up the bridge's own voice, which comes
+    back as words. Telling each sentence and when it begins to play lets the hearing side
+    recognise those words as the bridge's own.
+
+    Scenario: A sentence is told from when its voice starts to play
+      Given the assistant is silent
+      And the assistant replied "I found three of them."
+      When the assistant's voice for "I found three of them." is ready
+      Then the bridge tells it says "I found three of them." from 5.0 s
+
+    Scenario: A sentence is told from the end of the voice before it
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      When the first piece of the assistant's voice for "I found three of them." is ready
+      Then the bridge tells it says "I found three of them." from 3.0 s
+
+    Scenario: A later piece of a sentence does not tell it again
+      Given the assistant is silent
+      And the assistant replied "I found three of them."
+      And the first piece of the assistant's voice for "I found three of them." was ready
+      When the rest of the assistant's voice for "I found three of them." arrives
+      Then the bridge tells nothing it says
+
+    Scenario: A voice held while the speaker talks is not told
+      Given the assistant is silent
+      And the assistant replied "I found three of them."
+      And the speaker started talking
+      When the assistant's voice for "I found three of them." is ready
+      Then the bridge tells nothing it says
+
+    Scenario: A recording is not told as words
+      Given the assistant is silent
+      And the assistant played the recording "sample.wav"
+      When the recording "sample.wav" is ready
+      Then the bridge tells nothing it says
+
   Rule: The bridge warns once when the assistant's voice cannot be made
     A speech server that restarts during a session fails every sentence until it is back, and
     the speaker would only hear silence. The first failure warns them with a sentence recorded

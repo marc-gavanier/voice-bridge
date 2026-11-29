@@ -27,6 +27,9 @@ adapter = "faster_whisper"
 model = "large-v3-turbo"
 device = "auto"
 
+[echo_filter]
+adapter = "rapidfuzz"
+
 [understanding]
 adapter = "onnx"
 

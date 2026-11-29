@@ -23,6 +23,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Recording,
     Said,
     SilenceLasted,
+    Spoken,
     StartHoldMusic,
     StopHoldMusic,
     StopPlaying,
@@ -48,6 +49,7 @@ if TYPE_CHECKING:
         HoldMusic,
         Interpreter,
         Recordings,
+        SaidAloud,
         Speaker,
         Telemetry,
         Voice,
@@ -76,6 +78,7 @@ class Mouth:
     unanswered: tuple[str, ...]
     unanswered_after: float
     telemetry: Telemetry
+    said_aloud: SaidAloud
 
 
 @dataclass(slots=True)
@@ -156,6 +159,7 @@ def _acknowledge(mouth: Mouth, shell: _Shell, order: Acknowledge) -> None:
         return
     sentence, pcm = clip
     mouth.speaker.play(pcm)
+    mouth.said_aloud(sentence, mouth.clock())
     mouth.telemetry(Acknowledged(sentence=sentence, words=order.words, at=mouth.clock()))
     logger.info("acknowledged with %r", sentence)
 
@@ -167,6 +171,7 @@ def _announce(mouth: Mouth, order: Announce) -> None:
         return
     sentence, pcm = clip
     mouth.speaker.play(pcm)
+    mouth.said_aloud(sentence, mouth.clock())
     logger.info("announced %r", sentence)
 
 
@@ -177,6 +182,7 @@ def _warn_voice_lost(mouth: Mouth) -> None:
         return
     sentence, pcm = clip
     mouth.speaker.play(pcm)
+    mouth.said_aloud(sentence, mouth.clock())
     logger.warning("the voice is lost, warned with %r", sentence)
 
 
@@ -246,7 +252,7 @@ def _voice(
     emit: ObjectSendStream[Event],
     tasks: TaskGroup,
     shell: _Shell,
-    command: Synthesize | CancelSynthesis | Play | StopPlaying,
+    command: Synthesize | CancelSynthesis | Play | Spoken | StopPlaying,
 ) -> None:
     match command:
         case Synthesize():
@@ -255,6 +261,8 @@ def _voice(
             _cancel_synthesis(shell, command)
         case Play(pcm=pcm):
             mouth.speaker.play(pcm)
+        case Spoken(sentence=sentence, at=at):
+            mouth.said_aloud(sentence, at)
         case StopPlaying(heard_at=heard_at):
             mouth.speaker.stop()
             logger.info(
@@ -268,7 +276,7 @@ async def _execute(
     mouth: Mouth, emit: ObjectSendStream[Event], tasks: TaskGroup, shell: _Shell, command: Command
 ) -> None:
     match command:
-        case Synthesize() | CancelSynthesis() | Play() | StopPlaying():
+        case Synthesize() | CancelSynthesis() | Play() | Spoken() | StopPlaying():
             _voice(mouth, emit, tasks, shell, command)
         case AwaitSilence() | AwaitHold() | AwaitAnswer() | Leave():
             _ = tasks.start_soon(_later, mouth, emit, command)

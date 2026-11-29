@@ -65,6 +65,14 @@ class StreamedSpeaker:
 
 
 @dataclass(frozen=True)
+class Diary:
+    said: MemoryObjectSendStream[tuple[str, float]]
+
+    def __call__(self, sentence: str, at: float, /) -> None:
+        self.said.send_nowait((sentence, at))
+
+
+@dataclass(frozen=True)
 class FakeMusic:
     played: MemoryObjectSendStream[bytes]
 
@@ -177,6 +185,7 @@ class Talk:
     forwarded: ObjectReceiveStream[Prompt]
     left: ObjectReceiveStream[float]
     reports: list[Report]
+    said: ObjectReceiveStream[tuple[str, float]]
 
 
 @asynccontextmanager
@@ -192,6 +201,7 @@ async def talking(
     played_in, played_out = anyio.create_memory_object_stream[bytes](100)
     forwarded_in, forwarded_out = anyio.create_memory_object_stream[Prompt](100)
     left_in, left_out = anyio.create_memory_object_stream[float](100)
+    said_in, said_out = anyio.create_memory_object_stream[tuple[str, float]](100)
     reports: list[Report] = []
     assistant = FakeAssistant(prompts=forwarded_in, closed=left_in, started=anyio.current_time())
     hold_music = FakeMusic(played=played_in)
@@ -213,6 +223,7 @@ async def talking(
         unanswered=unanswered,
         unanswered_after=0.0,
         telemetry=reports.append,
+        said_aloud=Diary(said_in),
     )
     emit = say.clone()
     async with (
@@ -225,10 +236,12 @@ async def talking(
         forwarded_out,
         left_in,
         left_out,
+        said_in,
+        said_out,
         anyio.create_task_group() as tasks,
     ):
         _ = tasks.start_soon(hold_conversation, mouth, events, emit)
-        yield Talk(say=say, played=played_out, forwarded=forwarded_out, left=left_out, reports=reports)
+        yield Talk(say=say, played=played_out, forwarded=forwarded_out, left=left_out, reports=reports, said=said_out)
         tasks.cancel_scope.cancel()
 
 
@@ -237,6 +250,34 @@ async def test_an_asked_sentence_is_played() -> None:
         await talk.say.send(Asked(sentences=("Bonjour.",)))
         played = await talk.played.receive()
     assert played == SOUND
+
+
+async def test_a_sentence_is_said_aloud_from_when_its_voice_plays() -> None:
+    async with talking() as talk:
+        await talk.say.send(Asked(sentences=("Bonjour.",)))
+        said = await talk.said.receive()
+    assert said == ("Bonjour.", 0.0)
+
+
+async def test_the_acknowledgement_played_is_said_aloud() -> None:
+    async with talking() as talk:
+        await talk.say.send(Transcribed(text="Le dépôt est propre."))
+        said = await talk.said.receive()
+    assert said == ("D'accord.", 0.0)
+
+
+async def test_the_announcement_played_is_said_aloud() -> None:
+    async with talking() as talk:
+        await talk.say.send(AgentsChanged(at_work=2))
+        said = await talk.said.receive()
+    assert said == ("Two at work.", 0.0)
+
+
+async def test_the_warning_that_the_voice_is_lost_is_said_aloud() -> None:
+    async with talking(voices=WARNED) as talk:
+        await talk.say.send(Asked(sentences=("Silent sentence.",)))
+        said = await talk.said.receive()
+    assert said == ("The voice is lost.", 0.0)
 
 
 async def test_a_recording_is_played_as_its_file_is_read() -> None:

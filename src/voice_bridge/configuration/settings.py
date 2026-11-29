@@ -174,6 +174,31 @@ type EndOfTurnSettings = Annotated[
 ]
 
 
+class NoEchoFilterSettings(Section):
+    adapter: Literal["none"] = "none"
+
+
+class RapidfuzzEchoFilterSettings(Section):
+    adapter: Literal["rapidfuzz"] = "rapidfuzz"
+    window: PositiveFloat = 20.0
+    fewest_words: PositiveInt = 4
+    likeness: Annotated[float, Field(gt=0.0, le=1.0)] = 0.75
+
+
+def _echo_filter_adapter(value: object) -> object:
+    match value:
+        case {"adapter": object() as adapter}:
+            return adapter
+        case _:
+            return getattr(value, "adapter", "rapidfuzz")
+
+
+type EchoFilterSettings = Annotated[
+    Annotated[NoEchoFilterSettings, Tag("none")] | Annotated[RapidfuzzEchoFilterSettings, Tag("rapidfuzz")],
+    Discriminator(_echo_filter_adapter),
+]
+
+
 class FileSettings(Section):
     path: Path
 
@@ -281,6 +306,7 @@ class Settings(BaseSettings):
     speech_recognition: SpeechRecognitionSettings = SpeechRecognitionSettings()
     voice_activity: VoiceActivitySettings = VoiceActivitySettings()
     end_of_turn: EndOfTurnSettings = SilenceEndOfTurnSettings()
+    echo_filter: EchoFilterSettings = RapidfuzzEchoFilterSettings()
     hold_music: HoldMusicSettings = HoldMusicSettings()
     clips: ClipsSettings = ClipsSettings()
     understanding: UnderstandingSettings = UnderstandingSettings()

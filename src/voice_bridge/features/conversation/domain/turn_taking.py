@@ -133,6 +133,12 @@ class Play:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Spoken:
+    sentence: str
+    at: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class StopPlaying:
     heard_at: float
 
@@ -198,6 +204,7 @@ type Command = (
     Synthesize
     | CancelSynthesis
     | Play
+    | Spoken
     | StopPlaying
     | Forward
     | Acknowledge
@@ -346,7 +353,8 @@ def _start_playing(state: Conversation, synthesis: Synthesis, event: Voiced) -> 
     still_playing = tuple(each for each in state.playing if each.plays_at(event.at))
     started = replace(synthesis, ends_at=last_end + event.duration)
     playing = replace(state, synthesizing=started, playing=still_playing, reply_heard=True)
-    return _stop_holding(playing, (Play(pcm=event.pcm),))
+    spoken = (Spoken(sentence=synthesis.sentence, at=last_end),) if isinstance(synthesis.sentence, str) else ()
+    return _stop_holding(playing, (Play(pcm=event.pcm), *spoken))
 
 
 def _play(state: Conversation, event: Voiced) -> Step:

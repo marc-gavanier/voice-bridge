@@ -8,10 +8,10 @@ class Hallucinations:
     prefixes: tuple[str, ...]
 
 
-def _normalize(text: str) -> str:
+def normalized(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s'-]", " ", text).split()).strip("- ").lower()
 
 
 def is_noise(text: str, hallucinations: Hallucinations) -> bool:
-    normalized = _normalize(text)
-    return normalized in hallucinations.texts or normalized.startswith(hallucinations.prefixes)
+    heard = normalized(text)
+    return heard in hallucinations.texts or heard.startswith(hallucinations.prefixes)

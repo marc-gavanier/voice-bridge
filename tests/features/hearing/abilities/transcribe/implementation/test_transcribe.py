@@ -5,7 +5,7 @@ import anyio
 import pytest
 from anyio.abc import ObjectSendStream
 
-from voice_bridge.features.hearing.abilities.transcribe.domain.ports import Report, SpeechRecognizer
+from voice_bridge.features.hearing.abilities.transcribe.domain.ports import OwnWords, Report, SpeechRecognizer
 from voice_bridge.features.hearing.abilities.transcribe.domain.transcript import Transcript
 from voice_bridge.features.hearing.abilities.transcribe.implementation.transcribe import (
     Transcription,
@@ -30,16 +30,25 @@ class EchoingRecognizer:
         return Transcript(text=f"{len(pcm)} {rate} {language}", scores="")
 
 
-def transcription(words: str) -> Transcription:
-    return transcription_by(SayingRecognizer(words))
+def none_said(_text: str, /) -> bool:
+    return False
 
 
-def transcription_by(recognizer: SpeechRecognizer) -> Transcription:
+def said_by_the_bridge(text: str, /) -> bool:
+    return text == "Je regarde dans tes notes."
+
+
+def transcription(words: str, own_words: OwnWords = none_said) -> Transcription:
+    return transcription_by(SayingRecognizer(words), own_words)
+
+
+def transcription_by(recognizer: SpeechRecognizer, own_words: OwnWords = none_said) -> Transcription:
     return Transcription(
         recognizer=recognizer,
         rate=48000,
         language="fr",
         hallucinations=Hallucinations(texts=frozenset({"merci"}), prefixes=()),
+        own_words=own_words,
     )
 
 
@@ -75,3 +84,20 @@ async def test_a_hallucination_is_reported_as_noise() -> None:
 
 async def test_the_recognizer_hears_the_utterance_at_its_rate_in_the_language() -> None:
     assert await reported_by(transcription_by(EchoingRecognizer())) == ("96000 48000 fr", False)
+
+
+async def test_the_bridges_own_words_heard_back_are_reported_as_noise() -> None:
+    assert await reported_by(transcription("Je regarde dans tes notes.", said_by_the_bridge)) == (
+        "Je regarde dans tes notes.",
+        True,
+    )
+
+
+async def test_the_speakers_words_are_not_taken_for_the_bridges_own() -> None:
+    assert await reported_by(transcription("Tu en es où ?", said_by_the_bridge)) == ("Tu en es où ?", False)
+
+
+async def test_the_bridges_own_words_heard_back_are_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    _ = await reported_by(transcription("Je regarde dans tes notes.", said_by_the_bridge))
+    assert "dropped 'Je regarde dans tes notes.', the bridge's own words heard back" in caplog.text

@@ -12,6 +12,8 @@ from voice_bridge.configuration.log_config import kept_days
 from voice_bridge.configuration.settings import (
     FileSourceSettings,
     FolderSourceSettings,
+    NoEchoFilterSettings,
+    RapidfuzzEchoFilterSettings,
     SilenceEndOfTurnSettings,
     SmartTurnEndOfTurnSettings,
 )
@@ -44,10 +46,14 @@ from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicin
 from voice_bridge.features.hearing.abilities.listen.implementation.listen import Ears, listen
 from voice_bridge.features.hearing.abilities.listen.implementation.silero import SileroDetector, load_silero
 from voice_bridge.features.hearing.abilities.listen.implementation.smart_turn import completion, load_session
+from voice_bridge.features.hearing.abilities.transcribe.domain.own_words import EchoRules
+from voice_bridge.features.hearing.abilities.transcribe.implementation.rapidfuzz_likeness import RapidfuzzLikeness
+from voice_bridge.features.hearing.abilities.transcribe.implementation.recent_sayings import RecentSayings
 from voice_bridge.features.hearing.abilities.transcribe.implementation.transcribe import (
     Transcription,
     transcribe_utterances,
 )
+from voice_bridge.features.hearing.abilities.transcribe.implementation.unfiltered import Unfiltered
 from voice_bridge.features.hearing.abilities.transcribe.implementation.whisper import load_whisper
 from voice_bridge.features.hearing.domain.noise import Hallucinations
 from voice_bridge.features.hearing.domain.utterance import Dismissed, UtteranceRules
@@ -193,11 +199,33 @@ def _ears(settings: Settings, rate: int) -> Ears:
     )
 
 
-async def _transcription(settings: Settings, language: LanguagePack, rate: int) -> Transcription:
+def _echo_filter(settings: Settings) -> RecentSayings | Unfiltered:
+    match settings.echo_filter:
+        case RapidfuzzEchoFilterSettings(window=window, fewest_words=fewest_words, likeness=likeness):
+            return RecentSayings(
+                likeness=RapidfuzzLikeness(),
+                rules=EchoRules(window=window, fewest_words=fewest_words, likeness=likeness),
+                clock=anyio.current_time,
+            )
+        case NoEchoFilterSettings():
+            return Unfiltered()
+        case _:
+            assert_never(settings.echo_filter)
+
+
+async def _transcription(
+    settings: Settings, language: LanguagePack, rate: int, echo_filter: RecentSayings | Unfiltered
+) -> Transcription:
     whisper = settings.speech_recognition.faster_whisper
     recognizer = await load_whisper(whisper.model, device=whisper.device, compute_type=whisper.compute_type)
     hallucinations = Hallucinations(texts=language.hallucinations, prefixes=language.hallucination_prefixes)
-    return Transcription(recognizer=recognizer, rate=rate, language=language.code, hallucinations=hallucinations)
+    return Transcription(
+        recognizer=recognizer,
+        rate=rate,
+        language=language.code,
+        hallucinations=hallucinations,
+        own_words=echo_filter,
+    )
 
 
 async def _route(
@@ -336,7 +364,8 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
     events_in, events_out = anyio.create_memory_object_stream[Event](math.inf)
     frames_in, frames_out = anyio.create_memory_object_stream[Frame](math.inf)
     utterances_in, utterances_out = anyio.create_memory_object_stream[bytes](math.inf)
-    transcription = await _transcription(settings, language, transport.rate)
+    echo_filter = _echo_filter(settings)
+    transcription = await _transcription(settings, language, transport.rate, echo_filter)
     player = Player(clock=anyio.current_time)
     hold_music = await _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
     understanding = await anyio.to_thread.run_sync(_understanding, settings, language)
@@ -414,6 +443,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             unanswered=sentences_of(language.unanswered),
             unanswered_after=settings.assistant.claude_code.unanswered_after,
             telemetry=telemetry,
+            said_aloud=echo_filter.said,
         )
 
         def cached(directory: str) -> CachedVoice:

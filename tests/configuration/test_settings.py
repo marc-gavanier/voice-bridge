@@ -9,12 +9,15 @@ from pydantic import HttpUrl, ValidationError
 from voice_bridge.configuration.settings import (
     LANGUAGES,
     ClaudeCodeSettings,
+    EchoFilterSettings,
     FileSettings,
     FileSourceSettings,
     FolderSettings,
     FolderSourceSettings,
+    NoEchoFilterSettings,
     OnnxEncoderSettings,
     OpenAISpeechSettings,
+    RapidfuzzEchoFilterSettings,
     SileroSettings,
     SmartTurnEndOfTurnSettings,
     SmartTurnSettings,
@@ -655,3 +658,64 @@ def test_the_routing_threshold_stays_in_the_understanding_section(tmp_path: Path
     path = tmp_path / "config.toml"
     _ = path.write_text(MINIMAL + "[understanding]\nthreshold = 0.65\n", encoding="utf-8")
     assert load_settings(path).understanding.threshold == 0.65
+
+
+def echo_filter_of(tmp_path: Path, section: str) -> EchoFilterSettings:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[echo_filter]\n" + section, encoding="utf-8")
+    return load_settings(path).echo_filter
+
+
+def test_the_bridge_drops_its_own_words_heard_back_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).echo_filter == RapidfuzzEchoFilterSettings()
+
+
+def test_the_echo_filter_keeps_sentences_twenty_seconds_by_default() -> None:
+    assert RapidfuzzEchoFilterSettings().window == 20.0
+
+
+def test_the_echo_filter_compares_four_words_or_more_as_a_fragment_by_default() -> None:
+    assert RapidfuzzEchoFilterSettings().fewest_words == 4
+
+
+def test_the_echo_filter_takes_words_three_quarters_alike_for_an_echo_by_default() -> None:
+    assert RapidfuzzEchoFilterSettings().likeness == 0.75
+
+
+def test_the_echo_filter_is_turned_off_in_its_section(tmp_path: Path) -> None:
+    assert echo_filter_of(tmp_path, 'adapter = "none"\n') == NoEchoFilterSettings()
+
+
+def test_the_echo_filters_rules_come_from_its_section(tmp_path: Path) -> None:
+    assert echo_filter_of(tmp_path, "window = 10.0\nfewest_words = 3\nlikeness = 0.9\n") == (
+        RapidfuzzEchoFilterSettings(window=10.0, fewest_words=3, likeness=0.9)
+    )
+
+
+def test_the_echo_filters_rules_with_the_filter_off_stop_the_start(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="window"):
+        _ = echo_filter_of(tmp_path, 'adapter = "none"\nwindow = 10.0\n')
+
+
+def test_an_unknown_echo_filter_stops_the_start(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="webrtc"):
+        _ = echo_filter_of(tmp_path, 'adapter = "webrtc"\n')
+
+
+def test_a_likeness_above_one_stops_the_start() -> None:
+    with pytest.raises(ValidationError, match="likeness"):
+        _ = RapidfuzzEchoFilterSettings(likeness=1.1)
+
+
+def test_a_likeness_of_zero_stops_the_start() -> None:
+    with pytest.raises(ValidationError, match="likeness"):
+        _ = RapidfuzzEchoFilterSettings(likeness=0.0)
+
+
+def test_a_likeness_of_one_is_accepted() -> None:
+    assert RapidfuzzEchoFilterSettings(likeness=1.0).likeness == 1.0
+
+
+def test_the_echo_filter_is_turned_off_from_the_environment(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VOICE_BRIDGE_ECHO_FILTER__ADAPTER", "none")
+    assert load_settings(config_file).echo_filter == NoEchoFilterSettings()

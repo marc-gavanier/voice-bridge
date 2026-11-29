@@ -28,6 +28,7 @@ dependencies = [
     "pydantic>=2.14.2",
     "pydantic-settings>=2.16.2",
     "pymumble-rev==0.1.0",
+    "rapidfuzz>=3.14.6",
     "soxr>=1.1.0",
     "stamina>=26.1.0",
     "tokenizers>=0.23.3",
