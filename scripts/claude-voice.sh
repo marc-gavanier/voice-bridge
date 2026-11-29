@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project="$(cd "$(dirname "$0")/.." && pwd)"
+uv run --project "$project" --frozen --quiet voice-bridge-authorize
 voxtral="${VOICE_BRIDGE_SPEECH_SYNTHESIS__OPENAI__URL:-http://127.0.0.1:8123}"
 if ! curl --silent --fail --max-time 2 "$voxtral/health" >/dev/null; then
   echo "Waiting for Voxtral to be ready, it takes about two minutes; the voice session starts right after." >&2

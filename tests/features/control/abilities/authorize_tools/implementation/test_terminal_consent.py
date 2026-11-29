@@ -1,0 +1,72 @@
+import io
+
+from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import Question, signature
+from voice_bridge.features.control.abilities.authorize_tools.implementation.terminal_consent import TerminalConsent
+from voice_bridge.features.control.domain.tool import McpServer, Tool
+
+CHRONO = Tool(
+    alias="chrono", command="chrono", mcp=McpServer(command="chrono", args=("mcp",)), dbus="org.example.Chrono"
+)
+FIRST = Question(tool=CHRONO, commands=())
+AGAIN = Question(tool=Tool(alias="chrono", command="chrono"), commands=(signature("lap", {}), signature("stop", {})))
+
+
+def answered(text: str) -> tuple[TerminalConsent, io.StringIO]:
+    shown = io.StringIO()
+    return TerminalConsent(incoming=io.StringIO(text), outgoing=shown), shown
+
+
+def test_yes_accepts_the_tool() -> None:
+    consent, _ = answered("yes\n")
+    assert consent.ask(FIRST) == "accepted"
+
+
+def test_y_in_any_case_accepts_the_tool() -> None:
+    consent, _ = answered(" Y \n")
+    assert consent.ask(FIRST) == "accepted"
+
+
+def test_no_refuses_the_tool() -> None:
+    consent, _ = answered("no\n")
+    assert consent.ask(FIRST) == "refused"
+
+
+def test_n_refuses_the_tool() -> None:
+    consent, _ = answered("n\n")
+    assert consent.ask(FIRST) == "refused"
+
+
+def test_any_other_answer_asks_again_until_the_user_chooses() -> None:
+    consent, _ = answered("\nmaybe\nn\n")
+    assert consent.ask(FIRST) == "refused"
+
+
+def test_an_answer_not_understood_says_what_to_answer() -> None:
+    consent, shown = answered("maybe\n")
+    _ = consent.ask(FIRST)
+    assert shown.getvalue().endswith("[y/n] Answer yes or no: ")
+
+
+def test_the_end_of_the_input_leaves_the_tool_unanswered() -> None:
+    consent, _ = answered("maybe\n")
+    assert consent.ask(FIRST) is None
+
+
+def test_a_first_question_says_how_the_tool_is_declared_and_what_accepting_does() -> None:
+    consent, shown = answered("y\n")
+    _ = consent.ask(FIRST)
+    assert shown.getvalue() == (
+        "chrono is declared with the command chrono, the MCP server chrono mcp, the D-Bus name org.example.Chrono.\n"
+        "Accepting it lets the assistant and the bridge run it, and draws up its command sheet by running it.\n"
+        "Accept chrono? [y/n] "
+    )
+
+
+def test_a_new_version_lists_its_new_or_changed_commands() -> None:
+    consent, shown = answered("y\n")
+    _ = consent.ask(AGAIN)
+    assert shown.getvalue() == (
+        "A new version of chrono brings new or changed commands: lap, stop.\n"
+        "Refusing them refuses chrono, which then can no longer be run.\n"
+        "Accept chrono with these commands? [y/n] "
+    )

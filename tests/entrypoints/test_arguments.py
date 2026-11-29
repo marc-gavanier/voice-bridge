@@ -10,6 +10,7 @@ from voice_bridge.configuration.settings import (
 )
 from voice_bridge.entrypoints.arguments import (
     activity_hook_options,
+    authorize_options,
     claude_settings_options,
     config_file,
     sheets_options,
@@ -58,6 +59,15 @@ def test_the_tool_hook_refuses_an_unknown_language() -> None:
 
 def test_the_claude_settings_name_the_project_they_run_from() -> None:
     assert claude_settings_options(["--project", "/src/voice-bridge"]).project == Path("/src/voice-bridge")
+
+
+def test_every_declared_tool_is_settled_by_default() -> None:
+    assert vars(authorize_options([])) == {"config": default_config_file(), "aliases": []}
+
+
+def test_some_tools_may_be_asked_about_again() -> None:
+    options = authorize_options(["--config", "/etc/vb.toml", "--alias", "VLC", "--alias", "chrono"])
+    assert vars(options) == {"config": Path("/etc/vb.toml"), "aliases": ["VLC", "chrono"]}
 
 
 def test_the_sheets_of_every_declared_tool_are_drawn_up_by_default() -> None:

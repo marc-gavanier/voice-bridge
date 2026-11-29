@@ -1,0 +1,114 @@
+import sys
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
+
+from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import signature
+from voice_bridge.features.control.abilities.authorize_tools.implementation.authorize_tools import Authorization
+from voice_bridge.features.control.abilities.authorize_tools.implementation.ledger_file import LedgerFile
+from voice_bridge.features.control.abilities.authorize_tools.implementation.program_files import ProgramFiles
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import sheet_of
+from voice_bridge.features.control.abilities.describe_tools.implementation.argcomplete import Argcomplete
+from voice_bridge.features.control.abilities.describe_tools.implementation.cobra import Cobra
+from voice_bridge.features.control.abilities.describe_tools.implementation.dbus_introspection import (
+    DbusIntrospection,
+)
+from voice_bridge.features.control.abilities.describe_tools.implementation.describe_tools import attempts_for, tried
+from voice_bridge.features.control.abilities.describe_tools.implementation.mcp_stdio import McpStdio
+from voice_bridge.features.control.abilities.describe_tools.implementation.sheet_directory import SheetDirectory
+from voice_bridge.features.control.domain.tool import McpServer, Tool
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from voice_bridge.configuration.settings import CommandSheetsSettings, Settings, ToolSettings
+    from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import Signature
+    from voice_bridge.features.control.abilities.authorize_tools.domain.ports import Consent
+    from voice_bridge.features.control.abilities.describe_tools.domain.ports import CommandSource
+    from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Attempt, Sheet
+
+STATE_FILE: Final = "authorizations.state.json"
+
+
+def _tool(declared: ToolSettings) -> Tool:
+    mcp = declared.mcp
+    return Tool(
+        alias=declared.alias,
+        command=declared.command,
+        mcp=None if mcp is None else McpServer(command=mcp.command, args=mcp.args),
+        dbus=declared.dbus,
+    )
+
+
+def declared_tools(settings: Settings) -> tuple[Tool, ...]:
+    return tuple(map(_tool, settings.tools))
+
+
+def chosen_tools(settings: Settings, aliases: Sequence[str]) -> tuple[Tool, ...]:
+    declared = {tool.alias: tool for tool in declared_tools(settings)}
+    unknown = [alias for alias in aliases if alias not in declared]
+    if unknown:
+        sys.exit(f"not declared in [[tools]]: {', '.join(unknown)}")
+    return tuple(declared[alias] for alias in aliases)
+
+
+def ledger(settings: CommandSheetsSettings) -> LedgerFile:
+    return LedgerFile(settings.directory / STATE_FILE)
+
+
+def _sources(settings: CommandSheetsSettings) -> tuple[CommandSource, ...]:
+    built: dict[str, CommandSource] = {
+        "mcp": McpStdio(timeout=settings.mcp.timeout, errlog=sys.stderr),
+        "dbus": DbusIntrospection(timeout=settings.dbus.timeout, largest=settings.dbus.largest),
+        "cobra": Cobra(timeout=settings.cobra.timeout, depth=settings.cobra.depth, largest=settings.cobra.largest),
+        "argcomplete": Argcomplete(
+            timeout=settings.argcomplete.timeout,
+            depth=settings.argcomplete.depth,
+            largest=settings.argcomplete.largest,
+        ),
+    }
+    return tuple(built[name] for name in settings.sources)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DrawnSheet:
+    alias: str
+    sheet: Sheet | None
+    attempts: tuple[Attempt, ...]
+    shelf: SheetDirectory
+
+    @property
+    def commands(self) -> tuple[Signature, ...]:
+        listed = () if self.sheet is None else self.sheet.commands
+        return tuple(signature(command.name, command.input_schema) for command in listed)
+
+    @property
+    def tried(self) -> str:
+        return tried(self.attempts)
+
+    def keep(self) -> str | None:
+        if self.sheet is None:
+            self.shelf.remove(self.alias)
+            return None
+        return self.shelf.put(self.sheet)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SourcedSheets:
+    sources: tuple[CommandSource, ...]
+    shelf: SheetDirectory
+
+    async def draw_up(self, tool: Tool, /) -> DrawnSheet:
+        attempts = await attempts_for(tool, self.sources)
+        return DrawnSheet(alias=tool.alias, sheet=sheet_of(tool.alias, attempts), attempts=attempts, shelf=self.shelf)
+
+    def remove(self, alias: str, /) -> None:
+        self.shelf.remove(alias)
+
+
+def authorization(settings: CommandSheetsSettings, consent: Consent) -> Authorization:
+    return Authorization(
+        consent=consent,
+        sheets=SourcedSheets(sources=_sources(settings), shelf=SheetDirectory(settings.directory)),
+        ledger=ledger(settings),
+        programs=ProgramFiles(),
+    )

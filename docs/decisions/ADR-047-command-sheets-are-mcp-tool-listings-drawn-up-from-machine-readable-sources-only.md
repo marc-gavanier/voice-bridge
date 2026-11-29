@@ -1,7 +1,7 @@
 # ADR-047 — Command sheets are MCP tool listings drawn up from machine-readable sources only
 
 **Date**: 2026-11-29
-**Status**: proposed
+**Status**: proposed, amended by [ADR-049](ADR-049-each-declared-tool-is-accepted-or-refused-in-the-terminal-before-the-voice-session-opens.md): a sheet is drawn up only for an accepted tool, and `voice-bridge-sheets` draws up again only those
 
 ## Context
 
