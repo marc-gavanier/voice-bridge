@@ -55,24 +55,25 @@ class _Place:
     interface: str
 
 
-def _input(names: Sequence[str], schemas: Sequence[Json]) -> Mapping[str, Json]:
+def _input(properties: Mapping[str, Json]) -> Mapping[str, Json]:
     return {
         "type": "object",
-        "properties": dict(zip(names, schemas, strict=True)),
-        "required": list(names),
+        "properties": properties,
+        "required": list(properties),
         "additionalProperties": False,
     }
 
 
 def _method(place: _Place, method: Method) -> Command | None:
-    names = [argument.name or f"arg{index}" for index, argument in enumerate(method.arguments)]
-    schemas = [schema_of(argument.signature) for argument in method.arguments]
-    if None in schemas:
+    properties = {
+        argument.name or f"arg{index}": schema_of(argument.signature) for index, argument in enumerate(method.arguments)
+    }
+    if None in properties.values():
         return None
     return Command(
         name=f"{place.interface}.{method.name}",
         title=method.name,
-        input_schema=_input(names, schemas),
+        input_schema=_input(properties),
         action=DbusMethod(
             destination=place.destination,
             path=place.path,
@@ -109,7 +110,7 @@ def _property(place: _Place, prop: Property) -> Iterator[Command]:
         yield Command(
             name=f"{place.interface}.{prop.name}.Set",
             title=prop.name,
-            input_schema=_input(["value"], [schema]),
+            input_schema=_input({"value": schema}),
             action=action("set"),
         )
 
