@@ -255,7 +255,8 @@ async def test_an_asked_sentence_is_played() -> None:
 async def test_a_sentence_is_said_aloud_from_when_its_voice_plays() -> None:
     async with talking() as talk:
         await talk.say.send(Asked(sentences=("Bonjour.",)))
-        said = await talk.said.receive()
+        with anyio.fail_after(1):
+            said = await talk.said.receive()
     assert said == ("Bonjour.", 0.0)
 
 

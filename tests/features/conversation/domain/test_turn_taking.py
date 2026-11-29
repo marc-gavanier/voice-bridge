@@ -649,3 +649,18 @@ def test_a_claude_code_that_never_answered_is_no_longer_working() -> None:
         ].working
         is False
     )
+
+
+def test_a_voice_coming_after_a_lost_one_is_no_longer_lost() -> None:
+    assert (
+        state_after(Asked(sentences=(FIRST, SECOND)), SynthesisFailed(ticket=0), piece(1, at=10.0)).voice_lost is False
+    )
+
+
+def test_noise_after_an_interruption_leaves_the_bridge_no_longer_hearing() -> None:
+    assert (
+        state_after(
+            Asked(sentences=(FIRST,)), *HEARD, VoiceDetected(at=1.0), Transcribed(text="Merci.", noise=True)
+        ).hearing
+        is False
+    )

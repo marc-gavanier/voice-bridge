@@ -29,6 +29,18 @@ class Scored:
         return self.part
 
 
+@dataclass(frozen=True)
+class OnlyBetween:
+    heard: str
+    said: str
+
+    def of(self, heard: str, said: str, /) -> float:
+        return float((heard, said) == (self.heard, self.said))
+
+    def inside(self, _heard: str, _said: str, /) -> float:
+        return 0.0
+
+
 SAME = SameWords()
 
 
@@ -94,6 +106,11 @@ def test_words_fewer_than_the_fewest_are_only_compared_whole() -> None:
 
 def test_words_heard_longer_than_all_that_was_said_are_compared_whole() -> None:
     assert not echo("Go on, and look at the household budget.", said("Go on."))
+
+
+def test_words_heard_longer_than_all_that_was_said_are_compared_whole_with_it() -> None:
+    likeness = OnlyBetween(heard="go on and look at the household budget", said="go on")
+    assert echo("Go on, and look at the household budget.", said("Go on."), likeness=likeness)
 
 
 def test_words_heard_as_long_as_what_was_said_are_compared_as_a_fragment() -> None:
