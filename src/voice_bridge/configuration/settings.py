@@ -59,9 +59,23 @@ class MumbleSettings(Section):
     speaker_certificate_hash: str
 
 
-class TransportSettings(Section):
+class MumbleTransportSettings(Section):
     adapter: Literal["mumble"] = "mumble"
     mumble: MumbleSettings
+
+
+def _transport_adapter(value: object) -> object:
+    match value:
+        case {"adapter": object() as adapter}:
+            return adapter
+        case _:
+            return getattr(value, "adapter", "mumble")
+
+
+type TransportSettings = Annotated[
+    Annotated[MumbleTransportSettings, Tag("mumble")],
+    Discriminator(_transport_adapter),
+]
 
 
 class OpenAISpeechSettings(Section):

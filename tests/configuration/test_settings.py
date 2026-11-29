@@ -17,6 +17,7 @@ from voice_bridge.configuration.settings import (
     FolderSettings,
     FolderSourceSettings,
     McpServerSettings,
+    MumbleTransportSettings,
     NoEchoFilterSettings,
     NoToolSoundSettings,
     OnnxEncoderSettings,
@@ -132,6 +133,12 @@ def test_an_adapters_secret_is_read_from_the_environment(config_file: Path, monk
 
 def test_mumble_carries_the_voice_by_default(config_file: Path) -> None:
     assert load_settings(config_file).transport.adapter == "mumble"
+
+
+def test_the_transport_named_in_the_settings_brings_its_adapters_settings(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text('[transport]\nadapter = "mumble"\n' + MINIMAL, encoding="utf-8")
+    assert isinstance(load_settings(path).transport, MumbleTransportSettings)
 
 
 def test_an_unknown_transport_stops_the_start(tmp_path: Path) -> None:
