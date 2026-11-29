@@ -556,6 +556,39 @@ Feature: Turn taking
       When the wait goes on
       Then the hold music starts
 
+    Scenario: Speaking over a reply drops the wait for the hold music after it
+      Given the assistant is working on "Where are we?"
+      And the assistant replied "Let me look at your notes."
+      And the assistant's voice for "Let me look at your notes." was ready
+      And the speaker cut the assistant off
+      When the wait goes on
+      Then nothing happens
+
+    Scenario: The hold music does not start while the speaker begins some words
+      Given the assistant is working on "Where are we?"
+      And the speaker began some words
+      When the wait goes on
+      Then the hold music does not start
+
+    Scenario: The wait for the hold music starts again once it could not start for the speaker
+      Given the assistant is working on "Where are we?"
+      And the speaker began some words
+      When the wait goes on
+      Then the bridge waits for the hold music from now on
+
+    Scenario: The hold music does not start while the speaker's words wait
+      Given the assistant is working on "Where are we?"
+      And the speaker said "And the logs too."
+      When the wait goes on
+      Then the hold music does not start
+
+    Scenario: The hold music already playing does not start twice
+      Given the hold music plays
+      And the speaker approved with "Yes."
+      And the speaker stayed silent
+      When the wait goes on
+      Then the hold music does not start
+
   Rule: The bridge says that the assistant does not answer when it never has
     The assistant may wait on its screen, before its first turn, for a confirmation nobody can
     give without a screen, such as Claude Code's warning about development channels. It then never

@@ -313,7 +313,12 @@ def _await_hold_after_voice(state: Conversation, commands: tuple[Command, ...], 
 def _hold(state: Conversation, ticket: int) -> Step:
     if state.awaiting_hold != ticket:
         return state, ()
-    return replace(state, awaiting_hold=None, holding=True), (StartHoldMusic(),)
+    waited = replace(state, awaiting_hold=None)
+    if state.holding:
+        return waited, ()
+    if state.hearing or state.utterances:
+        return _await_hold(waited, (), after=0.0)
+    return replace(waited, holding=True), (StartHoldMusic(),)
 
 
 def _await_answer(state: Conversation, commands: tuple[Command, ...]) -> Step:
@@ -425,7 +430,15 @@ def _interrupt(state: Conversation, at: float) -> Step:
         return _stop_holding(replace(state, hearing=True, awaiting_hold=None))
     unfinished = tuple(scheduled.sentence for scheduled in state.playing if scheduled.plays_at(at))
     stopped = (*unfinished, *unspoken(state))
-    silenced = replace(state, waiting=(), synthesizing=None, playing=(), interrupted=True, hearing=True)
+    silenced = replace(
+        state,
+        waiting=(),
+        synthesizing=None,
+        playing=(),
+        interrupted=True,
+        hearing=True,
+        awaiting_hold=None,
+    )
     return replace(silenced, paused=(*(state.paused or ()), *stopped)), (
         *_cancelled(state),
         StopPlaying(heard_at=at),

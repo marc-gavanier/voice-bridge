@@ -27,6 +27,8 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SoundDismissed,
     SpeechEnded,
     SpeechStarted,
+    StartHoldMusic,
+    StopHoldMusic,
     SynthesisFailed,
     Synthesize,
     Synthesized,
@@ -210,3 +212,29 @@ def dropped_without_cancel(events: list[Event]) -> list[int]:
 @given(st.lists(EVENTS, max_size=50))
 def test_a_synthesis_dropped_before_its_voice_ended_is_cancelled(events: list[Event]) -> None:
     assert dropped_without_cancel(events) == []
+
+
+def music_changes(commands: tuple[Command, ...]) -> str:
+    return "".join(
+        "+" if isinstance(command, StartHoldMusic) else "-"
+        for command in commands
+        if isinstance(command, StartHoldMusic | StopHoldMusic)
+    )
+
+
+@given(st.lists(EVENTS, max_size=50))
+def test_the_hold_music_never_starts_twice_without_a_stop_between(events: list[Event]) -> None:
+    assert "++" not in music_changes(commands_of(events))
+
+
+def hold_music_starts_over_the_speaker(states: list[Conversation], events: list[Event]) -> list[Conversation]:
+    return [
+        before
+        for before, event in zip(states, events, strict=False)
+        if StartHoldMusic() in step(before, event)[1] and (before.hearing or before.utterances)
+    ]
+
+
+@given(st.lists(EVENTS, max_size=50))
+def test_the_hold_music_never_starts_while_the_speaker_is_heard(events: list[Event]) -> None:
+    assert hold_music_starts_over_the_speaker(states_of(events), events) == []

@@ -723,3 +723,8 @@ def the_speaker_said_over_the_voice(turn: Turn, words: str) -> Turn:
 @when(parsers.parse('the speaker says "{words}" over the voice'), target_fixture="turn")
 def the_speaker_says_over_the_voice(turn: Turn, words: str) -> Turn:
     return after(turn, Transcribed(text=words, at=SPEAKING_AT))
+
+
+@then("the hold music does not start")
+def the_hold_music_does_not_start(turn: Turn) -> None:
+    assert StartHoldMusic() not in turn.commands
