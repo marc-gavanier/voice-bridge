@@ -8,13 +8,15 @@ class SynthesisError(Exception):
     pass
 
 
-class Pace(Protocol):
+class Effect(Protocol):
     def push(self, pcm: bytes, /) -> bytes: ...
     def end(self) -> bytes: ...
 
 
-class Pacing(Protocol):
-    def __call__(self, rate: int, factor: float, /) -> Pace: ...
+class PostProcessing(Protocol):
+    @property
+    def fingerprint(self) -> str: ...
+    def __call__(self, rate: int, /) -> Effect: ...
 
 
 class Synthesis(Protocol):

@@ -80,7 +80,7 @@ from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file
 from voice_bridge.features.speaking.abilities.relay_tools.implementation.pipewire import PipeWireCapture
 from voice_bridge.features.speaking.abilities.relay_tools.implementation.relay_tools import relay_tools
 from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import METHOD as PACE_METHOD
-from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import pace
+from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import FfmpegEffects
 from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import SpeechSetup, openai_speech
 from voice_bridge.features.speaking.abilities.speak.implementation.speak import (
     sentences_of,
@@ -400,7 +400,6 @@ def _speech_setup(settings: Settings, language: LanguagePack, rate: int) -> Spee
         model=openai.model,
         voice=openai.voice or language.voice,
         gain=synthesis.gain,
-        speed=synthesis.speed,
         rate=rate,
     )
 
@@ -463,7 +462,9 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         frames_out,
         utterances_in,
         utterances_out,
-        openai_speech(_speech_setup(settings, language, transport.rate), pace) as engine,
+        openai_speech(
+            _speech_setup(settings, language, transport.rate), FfmpegEffects(speed=settings.post_processing.speed)
+        ) as engine,
         anyio.create_task_group() as tasks,
     ):
         greeting = secrets.choice(language.greetings)
@@ -505,7 +506,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             return CachedVoice(
                 voice=partial(voice_of, engine),
                 directory=settings.cache_directory / directory,
-                key=f"{engine.fingerprint} {PACE_METHOD}",
+                key=engine.fingerprint,
             )
 
         async def greet() -> None:

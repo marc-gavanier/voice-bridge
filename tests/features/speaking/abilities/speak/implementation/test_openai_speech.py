@@ -11,7 +11,12 @@ import numpy as np
 import pytest
 import stamina
 
-from voice_bridge.features.speaking.abilities.speak.domain.ports import Pace, Pacing, Synthesis, SynthesisError
+from voice_bridge.features.speaking.abilities.speak.domain.ports import (
+    Effect,
+    PostProcessing,
+    Synthesis,
+    SynthesisError,
+)
 from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import (
     OpenAICompatibleSpeech,
     SpeechSetup,
@@ -35,7 +40,7 @@ LONG_TIMEOUT = 10.0
 
 
 @dataclass(frozen=True)
-class KeptPace:
+class KeptEffect:
     def push(self, pcm: bytes) -> bytes:
         return pcm
 
@@ -44,7 +49,7 @@ class KeptPace:
 
 
 @dataclass(frozen=True)
-class HalvedPace:
+class HalvedEffect:
     def push(self, pcm: bytes) -> bytes:
         return pcm[: len(pcm) // 2]
 
@@ -53,7 +58,7 @@ class HalvedPace:
 
 
 @dataclass(frozen=True)
-class TailedPace:
+class TailedEffect:
     def push(self, pcm: bytes) -> bytes:
         return pcm
 
@@ -61,41 +66,41 @@ class TailedPace:
         return SAMPLES
 
 
-def unchanged(_rate: int, _factor: float) -> Pace:
-    return KeptPace()
-
-
-def halved(_rate: int, _factor: float) -> Pace:
-    return HalvedPace()
-
-
-def tailed(_rate: int, _factor: float) -> Pace:
-    return TailedPace()
-
-
 @dataclass
-class WatchedPacing:
-    asked: list[tuple[int, float]] = field(default_factory=list)
+class Processing:
+    effect: Effect = field(default_factory=KeptEffect)
+    fingerprint: str = "kept"
+    asked: list[int] = field(default_factory=list)
 
-    def __call__(self, rate: int, factor: float) -> Pace:
-        self.asked.append((rate, factor))
-        return KeptPace()
+    def __call__(self, rate: int) -> Effect:
+        self.asked.append(rate)
+        return self.effect
+
+
+def unchanged() -> Processing:
+    return Processing()
+
+
+def halved() -> Processing:
+    return Processing(effect=HalvedEffect())
+
+
+def tailed() -> Processing:
+    return Processing(effect=TailedEffect())
 
 
 def engine(
     handler: httpx.MockTransport,
     gain: float = 1.0,
     health: str = "/health",
-    speed: float = 1.0,
-    pacing: Pacing = unchanged,
+    post_processing: PostProcessing | None = None,
 ) -> OpenAICompatibleSpeech:
     return OpenAICompatibleSpeech(
         client=httpx.AsyncClient(transport=handler, base_url="http://speech"),
         model="mistralai/Voxtral-4B-TTS-2603",
         voice="fr_female",
         gain=gain,
-        speed=speed,
-        pacing=pacing,
+        post_processing=unchanged() if post_processing is None else post_processing,
         rate=48000,
         health=health,
         first_audio_timeout=WHOLE_TIMEOUT,
@@ -147,19 +152,14 @@ async def test_synthesis_asks_the_openai_compatible_speech_endpoint() -> None:
     assert await engine(httpx.MockTransport(answering_only_the_speech_request)).whole("Bonjour.") == SAMPLES
 
 
-async def test_synthesis_leaves_the_pace_to_the_bridge_instead_of_the_server() -> None:
-    faster = engine(httpx.MockTransport(answering_only_the_speech_request), speed=1.2)
-    assert await faster.whole("Bonjour.") == SAMPLES
+async def test_synthesis_post_processes_the_audio_at_the_rate_of_the_server() -> None:
+    processing = Processing()
+    _ = await engine(httpx.MockTransport(answering_at_24_khz), post_processing=processing).whole("Bonjour.")
+    assert processing.asked == [24000]
 
 
-async def test_synthesis_stretches_the_audio_at_the_rate_of_the_server_by_the_speed() -> None:
-    pacing = WatchedPacing()
-    _ = await engine(httpx.MockTransport(answering_at_24_khz), speed=1.2, pacing=pacing).whole("Bonjour.")
-    assert pacing.asked == [(24000, 1.2)]
-
-
-async def test_synthesis_resamples_the_stretched_audio_to_the_rate_of_the_engine() -> None:
-    pcm = await engine(httpx.MockTransport(answering_at_24_khz), pacing=halved).whole("Bonjour.")
+async def test_synthesis_resamples_the_post_processed_audio_to_the_rate_of_the_engine() -> None:
+    pcm = await engine(httpx.MockTransport(answering_at_24_khz), post_processing=halved()).whole("Bonjour.")
     assert len(pcm) == len(TENTH_OF_A_SECOND_AT_24_KHZ)
 
 
@@ -173,8 +173,8 @@ async def test_an_unreachable_server_is_a_synthesis_error() -> None:
         _ = await engine(httpx.MockTransport(refusing)).whole("Bonjour.")
 
 
-async def test_synthesis_keeps_the_audio_the_pace_gives_back_at_its_end() -> None:
-    assert await engine(httpx.MockTransport(answering_wav), pacing=tailed).whole("Bonjour.") == SAMPLES * 2
+async def test_synthesis_keeps_the_audio_the_post_processing_gives_back_at_its_end() -> None:
+    assert await engine(httpx.MockTransport(answering_wav), post_processing=tailed()).whole("Bonjour.") == SAMPLES * 2
 
 
 async def pieces(*chunks: bytes) -> AsyncIterator[bytes]:
@@ -233,20 +233,20 @@ async def test_the_streamed_voice_gets_the_gain() -> None:
     assert await heard_from(engine(streaming(SAMPLES), gain=2.0)) != [SAMPLES]
 
 
-async def test_the_audio_the_pace_gives_back_at_the_end_is_heard_last() -> None:
-    assert await heard_from(engine(streaming(OTHER_SAMPLES), pacing=tailed)) == [OTHER_SAMPLES, SAMPLES]
+async def test_the_audio_the_post_processing_gives_back_at_the_end_is_heard_last() -> None:
+    assert await heard_from(engine(streaming(OTHER_SAMPLES), post_processing=tailed())) == [OTHER_SAMPLES, SAMPLES]
 
 
-async def test_the_streamed_voice_is_paced_at_the_rate_the_server_names_by_the_speed() -> None:
-    pacing = WatchedPacing()
-    _ = await heard_from(engine(streaming(SAMPLES, rate="24000"), speed=1.2, pacing=pacing))
-    assert pacing.asked == [(24000, 1.2)]
+async def test_the_streamed_voice_is_post_processed_at_the_rate_the_server_names() -> None:
+    processing = Processing()
+    _ = await heard_from(engine(streaming(SAMPLES, rate="24000"), post_processing=processing))
+    assert processing.asked == [24000]
 
 
 async def test_a_server_naming_no_rate_streams_at_24_khz() -> None:
-    pacing = WatchedPacing()
-    _ = await heard_from(engine(streaming(SAMPLES, rate=None), pacing=pacing))
-    assert pacing.asked == [(24000, 1.0)]
+    processing = Processing()
+    _ = await heard_from(engine(streaming(SAMPLES, rate=None), post_processing=processing))
+    assert processing.asked == [24000]
 
 
 async def test_the_streamed_voice_is_resampled_to_the_rate_of_the_engine() -> None:
@@ -445,8 +445,8 @@ async def test_another_gain_changes_the_fingerprint() -> None:
     assert replace(SPEECH, gain=2.0).fingerprint != SPEECH.fingerprint
 
 
-async def test_another_speed_changes_the_fingerprint() -> None:
-    assert replace(SPEECH, speed=1.2).fingerprint != SPEECH.fingerprint
+async def test_another_post_processing_changes_the_fingerprint() -> None:
+    assert replace(SPEECH, post_processing=Processing(fingerprint="faster")).fingerprint != SPEECH.fingerprint
 
 
 async def test_another_rate_changes_the_fingerprint() -> None:
@@ -471,24 +471,23 @@ def setup_at(url: str, health: str = "/health") -> SpeechSetup:
         model="mistralai/Voxtral-4B-TTS-2603",
         voice="fr_female",
         gain=1.0,
-        speed=1.0,
         rate=48000,
     )
 
 
 async def test_the_engine_opened_from_its_setup_speaks_with_its_model_voice_and_rate() -> None:
-    async with openai_speech(setup_at("http://speech"), unchanged) as speech:
+    async with openai_speech(setup_at("http://speech"), unchanged()) as speech:
         assert speech.fingerprint == SPEECH.fingerprint
 
 
 async def test_the_engine_opened_from_its_setup_reaches_its_server_within_its_connect_timeout() -> None:
     with unreachable() as url, anyio.fail_after(LONG_TIMEOUT), pytest.raises(SynthesisError):
-        async with openai_speech(setup_at(url), unchanged) as speech:
+        async with openai_speech(setup_at(url), unchanged()) as speech:
             _ = await speech.whole("Bonjour.")
 
 
 async def test_the_engine_opened_from_its_setup_asks_its_health_route() -> None:
-    async with openai_speech(setup_at("http://speech", health=""), unchanged) as speech:
+    async with openai_speech(setup_at("http://speech", health=""), unchanged()) as speech:
         assert await speech.ready()
 
 

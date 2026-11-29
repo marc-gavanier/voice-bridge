@@ -16,7 +16,7 @@ from voice_bridge.libraries.audio.wav import read
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable
 
-    from voice_bridge.features.speaking.abilities.speak.domain.ports import Pace, Pacing
+    from voice_bridge.features.speaking.abilities.speak.domain.ports import Effect, PostProcessing
     from voice_bridge.libraries.audio.pcm import Resampling, Unresampled
 
 HEALTH_TIMEOUT: Final = 2.0
@@ -33,15 +33,15 @@ class _NotReadyError(Exception):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _Shaping:
-    pace: Pace
+    effect: Effect
     resampling: Resampling | Unresampled
     gain: float
 
     def push(self, pcm: bytes) -> bytes:
-        return boost(self.resampling.push(self.pace.push(pcm)), self.gain)
+        return boost(self.resampling.push(self.effect.push(pcm)), self.gain)
 
     def end(self) -> bytes:
-        return boost(self.resampling.push(self.pace.end()) + self.resampling.end(), self.gain)
+        return boost(self.resampling.push(self.effect.end()) + self.resampling.end(), self.gain)
 
 
 def _whole_samples(pcm: bytes) -> tuple[bytes, bytes]:
@@ -79,29 +79,28 @@ class OpenAICompatibleSpeech:
     model: str
     voice: str
     gain: float
-    speed: float
-    pacing: Pacing
+    post_processing: PostProcessing
     rate: int
     health: str
     first_audio_timeout: float
 
     @property
     def fingerprint(self) -> str:
-        return f"{ADAPTER} {self.model} {self.voice} {self.gain} {self.speed} {self.rate}"
+        return f"{ADAPTER} {self.model} {self.voice} {self.gain} {self.rate} {self.post_processing.fingerprint}"
 
     def _payload(self, sentence: str, response_format: str) -> dict[str, str | bool]:
         return {"model": self.model, "input": sentence, "voice": self.voice, "response_format": response_format}
 
     def _shaping(self, rate: int) -> _Shaping:
-        return _Shaping(pace=self.pacing(rate, self.speed), resampling=resampling(rate, self.rate), gain=self.gain)
+        return _Shaping(effect=self.post_processing(rate), resampling=resampling(rate, self.rate), gain=self.gain)
 
     async def whole(self, sentence: str) -> bytes:
         try:
             response = (await self.client.post(SPEECH_ROUTE, json=self._payload(sentence, "wav"))).raise_for_status()
             pcm, rate = read(response.content)
-            pace = self.pacing(rate, self.speed)
-            paced = pace.push(pcm) + pace.end()
-            return boost(resample(paced, from_rate=rate, to_rate=self.rate), self.gain)
+            effect = self.post_processing(rate)
+            processed = effect.push(pcm) + effect.end()
+            return boost(resample(processed, from_rate=rate, to_rate=self.rate), self.gain)
         except (httpx.HTTPError, wave.Error, ValueError) as error:
             raise SynthesisError(sentence) from error
 
@@ -143,20 +142,18 @@ class SpeechSetup:
     model: str
     voice: str
     gain: float
-    speed: float
     rate: int
 
 
 @asynccontextmanager
-async def openai_speech(setup: SpeechSetup, pacing: Pacing) -> AsyncGenerator[OpenAICompatibleSpeech]:
+async def openai_speech(setup: SpeechSetup, post_processing: PostProcessing) -> AsyncGenerator[OpenAICompatibleSpeech]:
     async with client(setup.url, timeout=setup.timeout, connect_timeout=setup.connect_timeout) as http:
         yield OpenAICompatibleSpeech(
             client=http,
             model=setup.model,
             voice=setup.voice,
             gain=setup.gain,
-            speed=setup.speed,
-            pacing=pacing,
+            post_processing=post_processing,
             rate=setup.rate,
             health=setup.health,
             first_audio_timeout=setup.first_audio_timeout,

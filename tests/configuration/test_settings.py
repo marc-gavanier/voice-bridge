@@ -24,11 +24,11 @@ from voice_bridge.configuration.settings import (
     OpenAISpeechSettings,
     PipeWireSettings,
     PipeWireToolSoundSettings,
+    PostProcessingSettings,
     RapidfuzzEchoFilterSettings,
     SileroSettings,
     SmartTurnEndOfTurnSettings,
     SmartTurnSettings,
-    SpeechSynthesisSettings,
     ToolSettings,
     ToolSoundSettings,
     VoiceActivitySettings,
@@ -249,27 +249,38 @@ def test_the_gain_is_neutral_by_default(config_file: Path) -> None:
 
 
 def test_the_speech_keeps_its_natural_speed_by_default(config_file: Path) -> None:
-    assert load_settings(config_file).speech_synthesis.speed == 1.0
+    assert load_settings(config_file).post_processing.speed == 1.0
 
 
 def test_the_speed_of_the_speech_comes_from_the_config_file(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
-    _ = path.write_text(MINIMAL + "[speech_synthesis]\nspeed = 1.2\n", encoding="utf-8")
-    assert load_settings(path).speech_synthesis.speed == 1.2
+    _ = path.write_text(MINIMAL + "[post_processing]\nspeed = 1.2\n", encoding="utf-8")
+    assert load_settings(path).post_processing.speed == 1.2
 
 
 def test_a_speed_below_half_stops_the_start() -> None:
     with pytest.raises(ValidationError, match="speed"):
-        _ = SpeechSynthesisSettings(speed=0.49)
+        _ = PostProcessingSettings(speed=0.49)
 
 
 def test_a_speed_above_double_stops_the_start() -> None:
     with pytest.raises(ValidationError, match="speed"):
-        _ = SpeechSynthesisSettings(speed=2.01)
+        _ = PostProcessingSettings(speed=2.01)
 
 
 def test_the_extreme_speeds_are_accepted() -> None:
-    assert (SpeechSynthesisSettings(speed=0.5).speed, SpeechSynthesisSettings(speed=2.0).speed) == (0.5, 2.0)
+    assert (PostProcessingSettings(speed=0.5).speed, PostProcessingSettings(speed=2.0).speed) == (0.5, 2.0)
+
+
+def test_the_voice_is_post_processed_with_ffmpeg_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).post_processing.adapter == "ffmpeg"
+
+
+def test_the_former_speed_of_the_speech_synthesis_says_what_replaced_it(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[speech_synthesis]\nspeed = 1.2\n", encoding="utf-8")
+    with pytest.raises(ValidationError, match=r"speech_synthesis\.speed became speed in \[post_processing\]"):
+        _ = load_settings(path)
 
 
 def test_the_speech_server_gets_five_seconds_to_accept_the_connection_by_default() -> None:

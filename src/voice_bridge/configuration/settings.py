@@ -46,6 +46,17 @@ type Retention = PositiveInt | Literal["forever"]
 type ClaudeModel = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9.-]*(\[1m\])?$")]
 
 
+def _keys_of(data: object) -> set[str]:
+    return {str(key) for key in cast("dict[object, object]", data)} if isinstance(data, dict) else set()
+
+
+def _refused_if_removed(data: object, removed_keys: dict[str, str]) -> object:
+    removed = sorted(removed_keys.keys() & _keys_of(data))
+    if removed:
+        raise ValueError("; ".join(removed_keys[key] for key in removed))
+    return data
+
+
 class Section(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True)
 
@@ -102,11 +113,25 @@ class OpenAISpeechSettings(Section):
         return self
 
 
+REMOVED_SPEECH_SYNTHESIS_KEYS: dict[str, str] = {
+    "speed": "speech_synthesis.speed became speed in [post_processing]",
+}
+
+
 class SpeechSynthesisSettings(Section):
     adapter: Literal["openai"] = "openai"
     gain: float = 1.0
-    speed: Annotated[float, Field(ge=0.5, le=2.0)] = 1.0
     openai: OpenAISpeechSettings = OpenAISpeechSettings()
+
+    @model_validator(mode="before")
+    @classmethod
+    def _removed_keys_say_what_replaced_them(cls, data: object) -> object:
+        return _refused_if_removed(data, REMOVED_SPEECH_SYNTHESIS_KEYS)
+
+
+class PostProcessingSettings(Section):
+    adapter: Literal["ffmpeg"] = "ffmpeg"
+    speed: Annotated[float, Field(ge=0.5, le=2.0)] = 1.0
 
 
 class FasterWhisperSettings(Section):
@@ -293,10 +318,6 @@ type ToolSoundSettings = Annotated[
 ]
 
 
-def _keys_of(data: object) -> set[str]:
-    return {str(key) for key in cast("dict[object, object]", data)} if isinstance(data, dict) else set()
-
-
 REMOVED_CLIP_KEYS: dict[str, str] = {
     "directory": (
         'clips.directory became directories in [clips.source.folder], a list: directories = ["/path/to/clips"]'
@@ -315,10 +336,7 @@ class ClipsSettings(Section):
     @model_validator(mode="before")
     @classmethod
     def _removed_keys_say_what_replaced_them(cls, data: object) -> object:
-        removed = sorted(REMOVED_CLIP_KEYS.keys() & _keys_of(data))
-        if removed:
-            raise ValueError("; ".join(REMOVED_CLIP_KEYS[key] for key in removed))
-        return data
+        return _refused_if_removed(data, REMOVED_CLIP_KEYS)
 
 
 class ClaudeCodeSettings(Section):
@@ -422,6 +440,7 @@ class Settings(BaseSettings):
     language: Language = DEFAULT_LANGUAGE
     transport: TransportSettings
     speech_synthesis: SpeechSynthesisSettings = SpeechSynthesisSettings()
+    post_processing: PostProcessingSettings = PostProcessingSettings()
     speech_recognition: SpeechRecognitionSettings = SpeechRecognitionSettings()
     voice_activity: VoiceActivitySettings = VoiceActivitySettings()
     end_of_turn: EndOfTurnSettings = SilenceEndOfTurnSettings()

@@ -72,3 +72,15 @@ def pace(rate: int, factor: float) -> Tempo | Unchanged:
 def stretch(pcm: bytes, rate: int, factor: float) -> bytes:
     paced = pace(rate, factor)
     return paced.push(pcm) + paced.end()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FfmpegEffects:
+    speed: float
+
+    @property
+    def fingerprint(self) -> str:
+        return f"{METHOD} {self.speed}"
+
+    def __call__(self, rate: int) -> Tempo | Unchanged:
+        return pace(rate, self.speed)

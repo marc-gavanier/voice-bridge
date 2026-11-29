@@ -44,13 +44,16 @@ adapter = "claude_code"
 [speech_synthesis]
 adapter = "openai"
 gain = 1.0
-speed = 1.0
 
 [speech_synthesis.openai]
 url = "http://127.0.0.1:8123"
 timeout = 120.0
 connect_timeout = 5.0
 first_audio_timeout = 10.0
+
+[post_processing]
+adapter = "ffmpeg"
+speed = 1.0
 
 [clips.source]
 adapter = "folder"

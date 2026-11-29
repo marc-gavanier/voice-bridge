@@ -1,7 +1,7 @@
 # ADR-027 — The bridge sets the pace of the speech with FFmpeg's atempo
 
 **Date**: 2026-11-15
-**Status**: accepted, supersedes [ADR-018](ADR-018-the-speech-server-sets-the-pace-of-the-speech.md)
+**Status**: accepted, supersedes [ADR-018](ADR-018-the-speech-server-sets-the-pace-of-the-speech.md); amended by [ADR-050](ADR-050-the-voice-goes-through-a-post-processing-port-and-its-speed-is-one-of-its-effects.md) for where the speed is set and who applies `atempo`
 
 ## Context
 

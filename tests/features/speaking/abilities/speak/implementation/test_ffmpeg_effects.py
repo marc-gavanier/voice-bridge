@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import pace, stretch
+from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import FfmpegEffects, pace, stretch
 from voice_bridge.libraries.audio.pcm import duration
 
 RATE = 24000
@@ -61,3 +61,21 @@ def test_the_natural_pace_lets_each_piece_through_as_it_is() -> None:
 
 def test_a_pace_fed_no_audio_gives_no_audio() -> None:
     assert paced_in_pieces(b"", 1.2, 0.4) == [b""]
+
+
+def test_the_post_processing_paces_the_voice_by_its_speed() -> None:
+    effect = FfmpegEffects(speed=1.2)(RATE)
+    assert duration(effect.push(tone(440, 1.2)) + effect.end(), RATE) == pytest.approx(1.0, abs=0.05)
+
+
+def test_the_post_processing_at_the_natural_speed_keeps_the_voice_as_it_is() -> None:
+    effect = FfmpegEffects(speed=1.0)(RATE)
+    assert effect.push(tone(440, 1.0)) + effect.end() == tone(440, 1.0)
+
+
+def test_the_fingerprint_names_atempo_so_another_tool_never_shares_its_clips() -> None:
+    assert FfmpegEffects(speed=1.0).fingerprint.startswith("atempo ")
+
+
+def test_another_speed_changes_the_fingerprint() -> None:
+    assert FfmpegEffects(speed=1.2).fingerprint != FfmpegEffects(speed=1.0).fingerprint

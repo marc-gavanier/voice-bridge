@@ -44,7 +44,7 @@ def run_attributes(settings: Settings, *, voice: str, pace: str) -> dict[str, st
         "voice_bridge.whisper.model": settings.speech_recognition.faster_whisper.model,
         "voice_bridge.speech.model": settings.speech_synthesis.openai.model,
         "voice_bridge.speech.voice": voice,
-        "voice_bridge.speech.speed": settings.speech_synthesis.speed,
+        "voice_bridge.speech.speed": settings.post_processing.speed,
         "voice_bridge.speech.pace": pace,
         "voice_bridge.claude.model": claude_code.model or "default",
         "voice_bridge.claude.subagent_model": claude_code.subagent_model or "default",
