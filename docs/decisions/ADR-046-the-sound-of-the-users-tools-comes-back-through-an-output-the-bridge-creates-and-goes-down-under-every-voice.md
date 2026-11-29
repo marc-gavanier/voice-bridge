@@ -1,7 +1,7 @@
 # ADR-046 — The sound of the user's tools comes back through an output the bridge creates, and goes down under every voice
 
 **Date**: 2026-11-29
-**Status**: proposed, amends [ADR-038](ADR-038-the-transport-pulls-what-it-sends-from-one-player.md) for how the layers meet and what stopping drops
+**Status**: proposed, amends [ADR-038](ADR-038-the-transport-pulls-what-it-sends-from-one-player.md) for how the layers meet and what stopping drops; amended by [ADR-048](ADR-048-a-short-word-cuts-what-the-bridge-plays-unless-it-approves.md) for the hold music over the tools' sound
 
 ## Context
 
