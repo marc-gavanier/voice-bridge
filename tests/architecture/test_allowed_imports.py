@@ -101,5 +101,7 @@ def test_an_ability_implementation_imports_only_its_ability_its_feature_librarie
     assert not forbidden, forbidden
 
 
-def test_faster_whisper_is_imported_only_where_the_speech_recognizer_is_built(graph: grimp.ImportGraph) -> None:
-    assert graph.find_modules_that_directly_import("faster_whisper") == {f"{ROOT}.entrypoints.voice"}
+def test_faster_whisper_is_imported_only_by_its_adapter(graph: grimp.ImportGraph) -> None:
+    assert graph.find_modules_that_directly_import("faster_whisper") == {
+        f"{FEATURES}.hearing.abilities.transcribe.implementation.whisper"
+    }

@@ -1,12 +1,14 @@
+import wave
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import numpy.typing as npt
 import pytest
 
 from voice_bridge.features.hearing.abilities.transcribe.domain.transcript import Transcript
-from voice_bridge.features.hearing.abilities.transcribe.implementation.whisper import FasterWhisper
+from voice_bridge.features.hearing.abilities.transcribe.implementation.whisper import FasterWhisper, load_whisper
 
 pytestmark = pytest.mark.anyio
 
@@ -41,6 +43,7 @@ class SizeEchoingModel:
 
 
 ONE_SECOND = bytes(48000 * 2)
+SPEECH = Path(__file__).parents[5] / "fixtures" / "speech.wav"
 
 
 async def test_the_text_of_every_segment_is_joined() -> None:
@@ -70,3 +73,14 @@ async def test_whisper_hears_the_language_asked() -> None:
 async def test_whisper_hears_the_audio_at_its_own_rate() -> None:
     transcript = await FasterWhisper(SizeEchoingModel()).recognize(ONE_SECOND, rate=48000, language="fr")
     assert transcript.text == "16000"
+
+
+def speech() -> bytes:
+    with wave.open(str(SPEECH), "rb") as recording:
+        return recording.readframes(recording.getnframes())
+
+
+async def test_the_model_named_in_the_settings_is_loaded_to_transcribe() -> None:
+    recognizer = await load_whisper("tiny", device="cpu", compute_type="int8")
+    transcript = await recognizer.recognize(speech(), rate=48000, language="en")
+    assert transcript.text

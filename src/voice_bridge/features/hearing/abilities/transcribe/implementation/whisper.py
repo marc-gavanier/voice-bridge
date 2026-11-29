@@ -3,6 +3,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Final, Protocol
 
 import anyio
+import faster_whisper
 
 from voice_bridge.features.hearing.abilities.transcribe.domain.transcript import Transcript
 from voice_bridge.libraries.audio.pcm import resample, to_float
@@ -59,3 +60,10 @@ class FasterWhisper:
 
     async def recognize(self, pcm: bytes, *, rate: int, language: str) -> Transcript:
         return await anyio.to_thread.run_sync(partial(_transcribe, self.model, pcm, rate, language))
+
+
+async def load_whisper(model: str, *, device: str, compute_type: str) -> FasterWhisper:
+    loaded = await anyio.to_thread.run_sync(
+        partial(faster_whisper.WhisperModel, model, device=device, compute_type=compute_type)
+    )
+    return FasterWhisper(loaded)

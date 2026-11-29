@@ -7,7 +7,6 @@ from functools import partial
 from typing import TYPE_CHECKING, Final, assert_never
 
 import anyio
-from faster_whisper import WhisperModel
 
 from voice_bridge.configuration.log_config import kept_days
 from voice_bridge.configuration.settings import (
@@ -49,7 +48,7 @@ from voice_bridge.features.hearing.abilities.transcribe.implementation.transcrib
     Transcription,
     transcribe_utterances,
 )
-from voice_bridge.features.hearing.abilities.transcribe.implementation.whisper import FasterWhisper
+from voice_bridge.features.hearing.abilities.transcribe.implementation.whisper import load_whisper
 from voice_bridge.features.hearing.domain.noise import Hallucinations
 from voice_bridge.features.hearing.domain.utterance import Dismissed, UtteranceRules
 from voice_bridge.features.speaking.abilities.acknowledge.domain.candidates import fallback, pool_of
@@ -197,13 +196,9 @@ def _ears(settings: Settings, rate: int) -> Ears:
 
 async def _transcription(settings: Settings, language: LanguagePack, rate: int) -> Transcription:
     whisper = settings.speech_recognition.faster_whisper
-    model = await anyio.to_thread.run_sync(
-        partial(WhisperModel, whisper.model, device=whisper.device, compute_type=whisper.compute_type)
-    )
+    recognizer = await load_whisper(whisper.model, device=whisper.device, compute_type=whisper.compute_type)
     hallucinations = Hallucinations(texts=language.hallucinations, prefixes=language.hallucination_prefixes)
-    return Transcription(
-        recognizer=FasterWhisper(model), rate=rate, language=language.code, hallucinations=hallucinations
-    )
+    return Transcription(recognizer=recognizer, rate=rate, language=language.code, hallucinations=hallucinations)
 
 
 async def _route(
