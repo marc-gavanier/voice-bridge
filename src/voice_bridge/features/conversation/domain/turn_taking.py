@@ -46,9 +46,11 @@ class VoiceDetected:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Transcribed:
     text: str
+    at: float
     noise: bool = False
-    stop_at: float | None = None
+    stops: bool = False
     answered: bool = False
+    approving: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -278,6 +280,15 @@ def is_talking(state: Conversation, at: float) -> bool:
     return bool(unspoken(state)) or any(scheduled.plays_at(at) for scheduled in state.playing)
 
 
+def _sounds(state: Conversation, at: float) -> bool:
+    streaming = state.synthesizing is not None and state.synthesizing.ends_at is not None
+    return streaming or any(scheduled.plays_at(at) for scheduled in state.playing)
+
+
+def _cuts_reply(state: Conversation, at: float) -> bool:
+    return state.reply_heard and is_talking(state, at) and (_sounds(state, at) or not state.hearing)
+
+
 def _stop_holding(state: Conversation, commands: tuple[Command, ...] = ()) -> Step:
     if not state.holding:
         return state, commands
@@ -410,9 +421,7 @@ def _fail(state: Conversation, ticket: int) -> Step:
 
 
 def _interrupt(state: Conversation, at: float) -> Step:
-    if state.hearing:
-        return state, ()
-    if not is_talking(state, at) or not state.reply_heard:
+    if not _cuts_reply(state, at):
         return _stop_holding(replace(state, hearing=True, awaiting_hold=None))
     unfinished = tuple(scheduled.sentence for scheduled in state.playing if scheduled.plays_at(at))
     stopped = (*unfinished, *unspoken(state))
@@ -449,17 +458,28 @@ def _transcribed(state: Conversation) -> Conversation:
     return replace(state, utterances=max(0, state.utterances - 1))
 
 
-def _cut(state: Conversation, at: float | None) -> Step:
-    if at is None or not is_talking(state, at):
-        return state, ()
-    return replace(state, waiting=(), synthesizing=None, playing=(), interrupted=True), (
-        *_cancelled(state),
-        StopPlaying(heard_at=at),
-    )
+def _cuts(state: Conversation, event: Transcribed) -> bool:
+    if event.stops:
+        return is_talking(state, event.at)
+    return not event.approving and _cuts_reply(state, event.at)
+
+
+def _cut(state: Conversation, event: Transcribed) -> Step:
+    if _cuts(state, event):
+        silenced = replace(state, waiting=(), synthesizing=None, playing=(), interrupted=True)
+        return silenced, (*_cancelled(state), StopPlaying(heard_at=event.at))
+    return state, ()
+
+
+def _cut_all(state: Conversation, event: Transcribed) -> Step:
+    cut, commands = _cut(state, event)
+    if event.approving:
+        return cut, commands
+    return _stop_holding(cut, commands)
 
 
 def _hear(state: Conversation, event: Transcribed) -> Step:
-    cut, commands = _cut(state, event.stop_at)
+    cut, commands = _cut_all(state, event)
     heard = replace(
         _transcribed(cut),
         heard=(*cut.heard, event.text),

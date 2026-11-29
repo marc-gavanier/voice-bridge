@@ -4,6 +4,7 @@ import pytest
 
 from voice_bridge.configuration.language import language_pack
 from voice_bridge.configuration.settings import Language
+from voice_bridge.features.hearing.domain.approval import approves
 from voice_bridge.features.hearing.domain.noise import Hallucinations, is_noise
 
 type RouteOf = Callable[[Language, str], str]
@@ -198,3 +199,13 @@ def test_french_describes_the_board_tool_in_french() -> None:
 
 def test_french_describes_the_play_tool_in_french() -> None:
     assert language_pack("fr").play_tool_description.startswith("Faire écouter un fichier audio")
+
+
+@pytest.mark.parametrize("words", ["Oui.", "Ouais, ouais.", "Hm.", "Mmh.", "D'accord.", "Ah oui !", "OK.", "C'est ça."])
+def test_french_words_of_approval_approve(words: str) -> None:
+    assert approves(words, language_pack("fr").approvals)
+
+
+@pytest.mark.parametrize("words", ["Non.", "Attends.", "Ou alors…", "Stop.", "Oui, mais non.", "Vas-y."])
+def test_french_words_that_say_more_do_not_approve(words: str) -> None:
+    assert not approves(words, language_pack("fr").approvals)

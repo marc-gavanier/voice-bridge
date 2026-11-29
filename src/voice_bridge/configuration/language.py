@@ -50,6 +50,7 @@ class LanguagePack(_Strict):
     play_label_description: str
     hallucinations: frozenset[str]
     hallucination_prefixes: tuple[str, ...]
+    approvals: frozenset[str]
     instructions: str
 
     @property

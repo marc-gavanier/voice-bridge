@@ -42,6 +42,7 @@ from voice_bridge.features.conversation.domain.turn_trace import (
 
 pytestmark = pytest.mark.anyio
 
+LATER = 100.0
 SOUND = b"\x01\x00" * 4800
 QUESTION_CLIP = b"\x02\x00" * 480
 STATEMENT_CLIP = b"\x03\x00" * 480
@@ -262,7 +263,7 @@ async def test_a_sentence_is_said_aloud_from_when_its_voice_plays() -> None:
 
 async def test_the_acknowledgement_played_is_said_aloud() -> None:
     async with talking() as talk:
-        await talk.say.send(Transcribed(text="Le dépôt est propre."))
+        await talk.say.send(Transcribed(text="Le dépôt est propre.", at=LATER))
         said = await talk.said.receive()
     assert said == ("D'accord.", 0.0)
 
@@ -332,14 +333,14 @@ async def test_a_lost_voice_without_a_warning_ready_is_logged(caplog: pytest.Log
 
 async def test_a_transcript_is_prompted_to_the_assistant() -> None:
     async with talking() as talk:
-        await talk.say.send(Transcribed(text="Tu en es où ?"))
+        await talk.say.send(Transcribed(text="Tu en es où ?", at=LATER))
         forwarded = await talk.forwarded.receive()
     assert forwarded == Prompt(text="Tu en es où ?", interrupted=False, acknowledgement="Voyons.")
 
 
 async def test_the_assistant_learns_the_acknowledgement_that_is_played_after_its_words() -> None:
     async with talking() as talk:
-        await talk.say.send(Transcribed(text="Le dépôt est propre."))
+        await talk.say.send(Transcribed(text="Le dépôt est propre.", at=LATER))
         announced = (await talk.forwarded.receive()).acknowledgement
         played = await talk.played.receive()
     assert (announced, played) == ("D'accord.", STATEMENT_CLIP)
@@ -347,25 +348,25 @@ async def test_the_assistant_learns_the_acknowledgement_that_is_played_after_its
 
 async def test_the_assistant_learns_nothing_when_no_clip_is_ready() -> None:
     async with talking(NOT_READY) as talk:
-        await talk.say.send(Transcribed(text="Tu en es où ?"))
+        await talk.say.send(Transcribed(text="Tu en es où ?", at=LATER))
         forwarded = await talk.forwarded.receive()
     assert forwarded == Prompt(text="Tu en es où ?", interrupted=False)
 
 
 async def test_the_assistant_learns_nothing_for_words_that_will_not_be_acknowledged() -> None:
     async with talking() as talk:
-        await talk.say.send(Transcribed(text="Le dépôt est propre."))
+        await talk.say.send(Transcribed(text="Le dépôt est propre.", at=LATER))
         _ = await talk.forwarded.receive()
         _ = await talk.played.receive()
-        await talk.say.send(Transcribed(text="Et les logs."))
+        await talk.say.send(Transcribed(text="Et les logs.", at=LATER))
         forwarded = await talk.forwarded.receive()
     assert forwarded == Prompt(text="Et les logs.", interrupted=False)
 
 
 async def test_words_said_in_pieces_reach_the_assistant_as_one_prompt() -> None:
     async with talking() as talk:
-        talk.say.send_nowait(Transcribed(text="Je voudrais..."))
-        talk.say.send_nowait(Transcribed(text="un ticket."))
+        talk.say.send_nowait(Transcribed(text="Je voudrais...", at=LATER))
+        talk.say.send_nowait(Transcribed(text="un ticket.", at=LATER))
         forwarded = await talk.forwarded.receive()
     assert forwarded == Prompt(text="Je voudrais... un ticket.", interrupted=False, acknowledgement="D'accord.")
 
@@ -373,8 +374,8 @@ async def test_words_said_in_pieces_reach_the_assistant_as_one_prompt() -> None:
 async def test_words_joined_from_pieces_are_logged(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
     async with talking() as talk:
-        talk.say.send_nowait(Transcribed(text="Je voudrais..."))
-        talk.say.send_nowait(Transcribed(text="un ticket."))
+        talk.say.send_nowait(Transcribed(text="Je voudrais...", at=LATER))
+        talk.say.send_nowait(Transcribed(text="un ticket.", at=LATER))
         _ = await talk.forwarded.receive()
     assert "joined 2 pieces said with pauses" in caplog.text
 
@@ -390,21 +391,21 @@ async def test_an_interruption_stops_the_speaker() -> None:
 
 async def test_a_question_is_acknowledged_with_a_question_clip() -> None:
     async with talking() as talk:
-        await talk.say.send(Transcribed(text="Tu en es où ?"))
+        await talk.say.send(Transcribed(text="Tu en es où ?", at=LATER))
         played = await talk.played.receive()
     assert played == QUESTION_CLIP
 
 
 async def test_a_statement_is_acknowledged_with_a_statement_clip() -> None:
     async with talking() as talk:
-        await talk.say.send(Transcribed(text="Le dépôt est propre."))
+        await talk.say.send(Transcribed(text="Le dépôt est propre.", at=LATER))
         played = await talk.played.receive()
     assert played == STATEMENT_CLIP
 
 
 async def test_nothing_is_played_before_the_clips_are_ready() -> None:
     async with talking(NOT_READY) as talk:
-        await talk.say.send(Transcribed(text="Tu en es où ?"))
+        await talk.say.send(Transcribed(text="Tu en es où ?", at=LATER))
         await talk.say.send(SilenceLasted(ticket=0, at=0.0))
         await talk.say.send(Asked(sentences=("Bonjour.",)))
         played = await talk.played.receive()
@@ -431,7 +432,7 @@ async def test_the_reply_stops_the_hold_music_before_it_plays() -> None:
 
 async def test_words_claude_code_never_answered_are_told_it_does_not_answer() -> None:
     async with talking(NOT_READY, music=False, unanswered=("Claude Code ne répond pas.",)) as talk:
-        await talk.say.send(Transcribed(text="Tu en es où ?"))
+        await talk.say.send(Transcribed(text="Tu en es où ?", at=LATER))
         await talk.say.send(SilenceLasted(ticket=0, at=0.0))
         played = await talk.played.receive()
     assert played == SOUND
@@ -492,7 +493,7 @@ async def test_a_goodbye_closes_the_session_once_its_voice_has_played() -> None:
 async def test_the_silence_already_kept_since_the_end_of_the_voice_is_not_waited_again() -> None:
     async with talking(settle=60.0) as talk:
         await talk.say.send(SpeechEnded(at=-60.0))
-        await talk.say.send(Transcribed(text="Bonjour."))
+        await talk.say.send(Transcribed(text="Bonjour.", at=LATER))
         with anyio.fail_after(1):
             forwarded = await talk.forwarded.receive()
     assert forwarded.text == "Bonjour."
@@ -519,20 +520,20 @@ def finished_reports(reports: list[Report]) -> list[Report]:
 
 
 async def test_a_forwarded_utterance_is_reported_with_what_was_understood_and_its_acknowledgement() -> None:
-    reports = await reported_after(SpeechEnded(at=0.0), Transcribed(text="Où en est-on ?"))
+    reports = await reported_after(SpeechEnded(at=0.0), Transcribed(text="Où en est-on ?", at=LATER))
     assert forwarded_reports(reports)[0] == Forwarded(
         text="Où en est-on ?", interrupted=False, understood=QUESTION, acknowledgement="Voyons.", voice_end=0.0, at=0.0
     )
 
 
 async def test_the_acknowledgement_played_is_reported_with_the_words_it_answers() -> None:
-    reports = await reported_after(SpeechEnded(at=0.0), Transcribed(text="Où en est-on ?"))
+    reports = await reported_after(SpeechEnded(at=0.0), Transcribed(text="Où en est-on ?", at=LATER))
     assert forwarded_reports(reports)[1:] == [Acknowledged(sentence="Voyons.", words="Où en est-on ?", at=0.0)]
 
 
 async def test_an_utterance_without_a_clip_ready_is_reported_without_acknowledgement() -> None:
     async with talking(NOT_READY) as talk:
-        await talk.say.send(Transcribed(text="Le dépôt est propre."))
+        await talk.say.send(Transcribed(text="Le dépôt est propre.", at=LATER))
         _ = await talk.forwarded.receive()
     assert forwarded_reports(talk.reports) == [
         Forwarded(
@@ -547,7 +548,9 @@ async def test_an_utterance_without_a_clip_ready_is_reported_without_acknowledge
 
 
 async def test_the_turn_under_way_is_reported_when_the_conversation_ends() -> None:
-    reports = await reported_after(SpeechEnded(at=0.0), Transcribed(text="Bonjour."), SilenceLasted(ticket=0, at=0.0))
+    reports = await reported_after(
+        SpeechEnded(at=0.0), Transcribed(text="Bonjour.", at=LATER), SilenceLasted(ticket=0, at=0.0)
+    )
     assert finished_reports(reports) == [
         FinishedTurn(
             start=0.0,

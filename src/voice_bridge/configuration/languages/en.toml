@@ -21,6 +21,33 @@ hallucinations = [
 hallucination_prefixes = [
   "subtitles by",
 ]
+approvals = [
+  "yes",
+  "yeah",
+  "yep",
+  "yup",
+  "uh-huh",
+  "mhm",
+  "mm-hmm",
+  "hm",
+  "hmm",
+  "mm",
+  "okay",
+  "ok",
+  "right",
+  "sure",
+  "i see",
+  "got it",
+  "exactly",
+  "alright",
+  "all right",
+  "indeed",
+  "of course",
+  "true",
+  "good",
+  "great",
+  "cool",
+]
 neutral_acknowledgements = [
   "Got it.",
   "Got that.",

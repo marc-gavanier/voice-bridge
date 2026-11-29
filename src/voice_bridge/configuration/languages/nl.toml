@@ -20,6 +20,27 @@ hallucination_prefixes = [
   "ondertiteld door",
   "ondertiteling",
 ]
+approvals = [
+  "ja",
+  "jawel",
+  "hm",
+  "hmm",
+  "mhm",
+  "mm",
+  "oké",
+  "ok",
+  "okay",
+  "goed",
+  "prima",
+  "precies",
+  "klopt",
+  "inderdaad",
+  "zeker",
+  "duidelijk",
+  "akkoord",
+  "aha",
+  "ik snap het",
+]
 neutral_acknowledgements = [
   "Ontvangen.",
   "Goed ontvangen.",

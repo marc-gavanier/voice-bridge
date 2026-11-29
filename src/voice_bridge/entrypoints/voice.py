@@ -57,6 +57,7 @@ from voice_bridge.features.hearing.abilities.transcribe.implementation.transcrib
 )
 from voice_bridge.features.hearing.abilities.transcribe.implementation.unfiltered import Unfiltered
 from voice_bridge.features.hearing.abilities.transcribe.implementation.whisper import load_whisper
+from voice_bridge.features.hearing.domain.approval import approves
 from voice_bridge.features.hearing.domain.noise import Hallucinations
 from voice_bridge.features.hearing.domain.utterance import Dismissed, UtteranceRules
 from voice_bridge.features.speaking.abilities.acknowledge.domain.candidates import fallback, pool_of
@@ -430,8 +431,11 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         meaning = None if noise else understanding(text)
         stops = meaning is not None and meaning.stops
         answered = meaning is not None and meaning.answers
+        approving = not noise and approves(text, language.approvals)
         await events_in.send(
-            Transcribed(text=text, noise=noise, stop_at=anyio.current_time() if stops else None, answered=answered)
+            Transcribed(
+                text=text, at=anyio.current_time(), noise=noise, stops=stops, answered=answered, approving=approving
+            )
         )
 
     async def relay_updates() -> None:

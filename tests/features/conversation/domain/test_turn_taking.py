@@ -32,6 +32,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     unspoken,
 )
 
+LATER = 100.0
 FIRST = "Première phrase assez longue."
 SECOND = "Deuxième phrase assez longue."
 SOUND = b"\x01\x00" * 48000
@@ -93,7 +94,7 @@ def test_a_failed_synthesis_moves_on_to_the_next_sentence() -> None:
 
 def test_noise_after_an_interruption_only_resumes_speaking() -> None:
     assert last_commands(
-        Asked(sentences=(FIRST,)), *HEARD, VoiceDetected(at=1.0), Transcribed(text="Merci.", noise=True)
+        Asked(sentences=(FIRST,)), *HEARD, VoiceDetected(at=1.0), Transcribed(text="Merci.", at=LATER, noise=True)
     ) == (Synthesize(ticket=1, sentence=FIRST),)
 
 
@@ -104,7 +105,7 @@ def test_repeated_interruptions_keep_the_first_saved_sentences() -> None:
             *HEARD,
             VoiceDetected(at=1.0),
             VoiceDetected(at=1.1),
-            Transcribed(text="Merci.", noise=True),
+            Transcribed(text="Merci.", at=LATER, noise=True),
         )
     ) == (FIRST,)
 
@@ -115,7 +116,7 @@ def test_interrupting_mid_playback_resumes_the_sentence_being_played() -> None:
             Asked(sentences=(FIRST,)),
             *voice(ticket=0, pcm=SOUND, duration=2.0, at=100.0),
             VoiceDetected(at=101.0),
-            Transcribed(text="", noise=True),
+            Transcribed(text="", at=LATER, noise=True),
         )
     ) == (FIRST,)
 
@@ -127,7 +128,7 @@ def test_finished_sentences_are_not_resumed() -> None:
                 Asked(sentences=(FIRST,)),
                 *voice(ticket=0, pcm=SOUND, duration=1.0, at=100.0),
                 VoiceDetected(at=105.0),
-                Transcribed(text="", noise=True),
+                Transcribed(text="", at=LATER, noise=True),
             )
         )
         == ()
@@ -142,7 +143,7 @@ def test_a_reply_asked_during_an_interruption_waits_behind_the_reply_it_cut() ->
             VoiceDetected(at=1.0),
             Asked(sentences=(SECOND,)),
             VoiceDetected(at=1.5),
-            Transcribed(text="Merci.", noise=True),
+            Transcribed(text="Merci.", at=LATER, noise=True),
         )
     ) == (FIRST, SECOND)
 
@@ -154,7 +155,7 @@ def test_repeated_interruptions_do_not_duplicate_the_sentence_being_synthesized(
             *HEARD,
             VoiceDetected(at=1.0),
             VoiceDetected(at=1.1),
-            Transcribed(text="", noise=True),
+            Transcribed(text="", at=LATER, noise=True),
         )
     ) == (FIRST,)
 
@@ -190,7 +191,7 @@ def test_a_late_synthesis_is_not_played_while_another_one_is_under_way() -> None
             Asked(sentences=(FIRST,)),
             *HEARD,
             VoiceDetected(at=1.0),
-            Transcribed(text="", noise=True),
+            Transcribed(text="", at=LATER, noise=True),
             Voiced(ticket=0, pcm=SOUND, duration=1.0, at=2.0),
         )
         == ()
@@ -203,7 +204,7 @@ def test_a_sentence_ending_exactly_at_an_interruption_is_not_saved() -> None:
             Asked(sentences=(FIRST, SECOND)),
             *voice(ticket=0, pcm=SOUND, duration=1.0, at=100.0),
             VoiceDetected(at=101.0),
-            Transcribed(text="", noise=True),
+            Transcribed(text="", at=LATER, noise=True),
         )
     ) == (SECOND,)
 
@@ -215,7 +216,7 @@ def test_a_sentence_playing_at_an_interruption_is_saved_only_once() -> None:
             *voice(ticket=0, pcm=SOUND, duration=2.0, at=100.0),
             VoiceDetected(at=101.0),
             VoiceDetected(at=101.5),
-            Transcribed(text="", noise=True),
+            Transcribed(text="", at=LATER, noise=True),
         )
     ) == (FIRST,)
 
@@ -237,8 +238,8 @@ def test_speech_after_a_resumed_reply_is_not_marked_as_an_interruption() -> None
         Asked(sentences=(FIRST,)),
         *HEARD,
         VoiceDetected(at=1.0),
-        Transcribed(text="", noise=True),
-        Transcribed(text="Bonjour."),
+        Transcribed(text="", at=LATER, noise=True),
+        Transcribed(text="Oui.", at=LATER, approving=True),
         SilenceLasted(ticket=0, at=2.0),
     ) == [False]
 
@@ -249,8 +250,8 @@ def test_a_resumed_reply_is_not_resumed_twice() -> None:
             Asked(sentences=(FIRST,)),
             *HEARD,
             VoiceDetected(at=1.0),
-            Transcribed(text="", noise=True),
-            Transcribed(text="", noise=True),
+            Transcribed(text="", at=LATER, noise=True),
+            Transcribed(text="", at=LATER, noise=True),
         )
     ) == (FIRST,)
 
@@ -260,17 +261,17 @@ def test_words_after_a_forwarded_interruption_are_not_marked_as_an_interruption(
         Asked(sentences=(FIRST,)),
         *HEARD,
         VoiceDetected(at=1.0),
-        Transcribed(text="Attends."),
+        Transcribed(text="Attends.", at=LATER),
         SilenceLasted(ticket=0, at=2.0),
-        Transcribed(text="Encore."),
+        Transcribed(text="Encore.", at=LATER),
         SilenceLasted(ticket=2, at=3.0),
     ) == [True, False]
 
 
 def test_a_forward_counts_the_pieces_it_joins() -> None:
     assert pieces(
-        Transcribed(text="Je voudrais..."),
-        Transcribed(text="un ticket."),
+        Transcribed(text="Je voudrais...", at=LATER),
+        Transcribed(text="un ticket.", at=LATER),
         SilenceLasted(ticket=1, at=2.0),
     ) == [2]
 
@@ -278,10 +279,10 @@ def test_a_forward_counts_the_pieces_it_joins() -> None:
 def test_a_transcript_without_its_start_does_not_hide_words_still_being_said() -> None:
     assert (
         forwarded(
-            Transcribed(text="Je voudrais..."),
+            Transcribed(text="Je voudrais...", at=LATER),
             SpeechStarted(at=1.0),
             SpeechStarted(at=2.0),
-            Transcribed(text="un ticket."),
+            Transcribed(text="un ticket.", at=LATER),
             SilenceLasted(ticket=1, at=3.0),
         )
         == ()
@@ -295,8 +296,8 @@ def test_a_reply_dropped_by_speech_never_comes_back() -> None:
                 Asked(sentences=(FIRST,)),
                 *HEARD,
                 VoiceDetected(at=1.0),
-                Transcribed(text="Attends."),
-                Transcribed(text="", noise=True),
+                Transcribed(text="Attends.", at=LATER),
+                Transcribed(text="", at=LATER, noise=True),
             )
         )
         == ()
@@ -310,10 +311,10 @@ def test_a_reply_dropped_by_speech_does_not_come_back_after_a_later_noise() -> N
                 Asked(sentences=(FIRST,)),
                 *HEARD,
                 VoiceDetected(at=1.0),
-                Transcribed(text="Attends."),
+                Transcribed(text="Attends.", at=LATER),
                 SilenceLasted(ticket=0, at=2.0),
                 VoiceDetected(at=3.0),
-                Transcribed(text="", noise=True),
+                Transcribed(text="", at=LATER, noise=True),
             )
         )
         == ()
@@ -324,7 +325,7 @@ def test_a_silence_heard_twice_forwards_the_words_once() -> None:
     assert (
         len(
             forwarded(
-                Transcribed(text="Bonjour."),
+                Transcribed(text="Bonjour.", at=LATER),
                 SilenceLasted(ticket=0, at=2.0),
                 SilenceLasted(ticket=0, at=2.0),
             )
@@ -334,7 +335,7 @@ def test_a_silence_heard_twice_forwards_the_words_once() -> None:
 
 
 def test_the_silence_is_counted_from_the_end_of_the_voice() -> None:
-    assert last_commands(SpeechStarted(at=1.0), SpeechEnded(at=3.0), Transcribed(text="Bonjour.")) == (
+    assert last_commands(SpeechStarted(at=1.0), SpeechEnded(at=3.0), Transcribed(text="Bonjour.", at=LATER)) == (
         AwaitSilence(ticket=0, until=3.0),
     )
 
@@ -343,7 +344,7 @@ def test_a_dismissed_sound_does_not_move_the_end_of_the_voice() -> None:
     assert last_commands(
         SpeechStarted(at=1.0),
         SpeechEnded(at=3.0),
-        Transcribed(text="Bonjour."),
+        Transcribed(text="Bonjour.", at=LATER),
         SpeechStarted(at=3.5),
         SoundDismissed(),
     ) == (AwaitSilence(ticket=1, until=3.0),)
@@ -379,7 +380,7 @@ def test_the_hold_music_starts_only_once_for_a_wait() -> None:
 
 def test_words_forwarded_while_claude_works_bring_the_hold_music_back_at_once() -> None:
     assert AwaitHold(ticket=2, after=0.0) in last_commands(
-        *announced(Transcribed(text="Et les journaux aussi."), SilenceLasted(ticket=1, at=2.0))
+        *announced(Transcribed(text="Et les journaux aussi.", at=LATER), SilenceLasted(ticket=1, at=2.0))
     )
 
 
@@ -392,7 +393,7 @@ def test_words_before_the_goodbye_is_voiced_keep_the_session_going() -> None:
         isinstance(command, Leave)
         for command in last_commands(
             Asked(sentences=("Au revoir.",), ending=True),
-            Transcribed(text="Attends."),
+            Transcribed(text="Attends.", at=LATER),
             SilenceLasted(ticket=0, at=1.0),
             *voice(ticket=0, pcm=SOUND, duration=1.0, at=2.0),
         )
@@ -406,7 +407,7 @@ def test_words_drop_every_sentence_of_the_reply_they_cut() -> None:
                 Asked(sentences=(FIRST, SECOND, THIRD)),
                 *HEARD,
                 VoiceDetected(at=1.0),
-                Transcribed(text="Attends."),
+                Transcribed(text="Attends.", at=LATER),
             )
         )
         == ()
@@ -418,7 +419,7 @@ def test_a_reply_after_an_interruption_is_scheduled_after_its_own_start() -> Non
         Asked(sentences=(FIRST,)),
         *HEARD,
         VoiceDetected(at=1.0),
-        Transcribed(text="Attends."),
+        Transcribed(text="Attends.", at=LATER),
         SilenceLasted(ticket=0, at=2.0),
         Asked(sentences=("Je regarde.",)),
         *voice(ticket=1, pcm=SOUND, duration=1.0, at=1.25),
@@ -433,7 +434,7 @@ def test_a_reply_heard_before_the_speakers_words_does_not_make_the_next_one_cutt
     assert StopPlaying(heard_at=3.0) not in last_commands(
         Asked(sentences=(FIRST,)),
         *HEARD,
-        Transcribed(text="Et ensuite ?"),
+        Transcribed(text="Et ensuite ?", at=LATER),
         SilenceLasted(ticket=0, at=2.0),
         Asked(sentences=(SECOND,)),
         VoiceDetected(at=3.0),
@@ -455,7 +456,7 @@ def test_stopping_the_hold_music_leaves_it_off() -> None:
 
 def test_forwarding_the_words_leaves_the_bridge_no_longer_hearing_and_the_next_reply_unheard() -> None:
     state = state_after(
-        Asked(sentences=(FIRST,)), *HEARD, Transcribed(text="Bonjour."), SilenceLasted(ticket=0, at=2.0)
+        Asked(sentences=(FIRST,)), *HEARD, Transcribed(text="Bonjour.", at=LATER), SilenceLasted(ticket=0, at=2.0)
     )
     assert (state.hearing, state.reply_heard) == (False, False)
 
@@ -468,13 +469,15 @@ def patient_commands(*events: Event) -> tuple[Command, ...]:
 
 
 def test_the_silence_lasts_the_settle_after_the_end_of_the_voice() -> None:
-    assert patient_commands(SpeechStarted(at=1.0), SpeechEnded(at=3.0), Transcribed(text="Bonjour."))[-1] == (
+    assert patient_commands(SpeechStarted(at=1.0), SpeechEnded(at=3.0), Transcribed(text="Bonjour.", at=LATER))[-1] == (
         AwaitSilence(ticket=0, until=4.25, lasting=1.25)
     )
 
 
 def test_the_whole_settle_is_awaited_when_the_end_of_the_voice_is_unknown() -> None:
-    assert patient_commands(Transcribed(text="Bonjour.")) == (AwaitSilence(ticket=0, until=None, lasting=1.25),)
+    assert patient_commands(Transcribed(text="Bonjour.", at=LATER)) == (
+        AwaitSilence(ticket=0, until=None, lasting=1.25),
+    )
 
 
 def test_the_hold_music_waits_its_delay_after_the_reply() -> None:
@@ -488,7 +491,9 @@ def test_the_hold_music_waits_its_delay_after_the_reply() -> None:
 def test_a_stop_drops_the_sentences_still_waiting_for_their_voice() -> None:
     assert (
         unspoken(
-            state_after(Asked(sentences=(FIRST, SECOND, "Troisième.")), *HEARD, Transcribed(text="Stop.", stop_at=1.0))
+            state_after(
+                Asked(sentences=(FIRST, SECOND, "Troisième.")), *HEARD, Transcribed(text="Stop.", at=1.0, stops=True)
+            )
         )
         == ()
     )
@@ -496,7 +501,7 @@ def test_a_stop_drops_the_sentences_still_waiting_for_their_voice() -> None:
 
 def test_words_given_to_a_silent_claude_bring_the_music_after_its_delay_alone() -> None:
     assert AwaitHold(ticket=1, after=0.0) in last_commands(
-        Transcribed(text="Où en est-on ?"), SilenceLasted(ticket=0, at=2.0)
+        Transcribed(text="Où en est-on ?", at=LATER), SilenceLasted(ticket=0, at=2.0)
     )
 
 
@@ -504,7 +509,7 @@ def test_words_given_after_claude_s_voice_ended_bring_the_music_after_its_delay_
     assert AwaitHold(ticket=1, after=0.0) in last_commands(
         Asked(sentences=(FIRST,)),
         *voice(ticket=0, pcm=SOUND, duration=1.0, at=0.0),
-        Transcribed(text="Et ensuite ?"),
+        Transcribed(text="Et ensuite ?", at=LATER),
         SilenceLasted(ticket=0, at=5.0),
     )
 
@@ -572,14 +577,17 @@ def test_an_interruption_cancels_a_voice_still_arriving() -> None:
 def test_an_interruption_saves_the_sentence_whose_voice_was_still_arriving() -> None:
     assert unspoken(
         state_after(
-            Asked(sentences=(FIRST, SECOND)), piece(0, at=0.5), VoiceDetected(at=1.0), Transcribed(text="", noise=True)
+            Asked(sentences=(FIRST, SECOND)),
+            piece(0, at=0.5),
+            VoiceDetected(at=1.0),
+            Transcribed(text="", at=LATER, noise=True),
         )
     ) == (FIRST, SECOND)
 
 
 def test_a_stop_cancels_the_synthesis_under_way() -> None:
     assert CancelSynthesis(ticket=0) in last_commands(
-        Asked(sentences=(FIRST,)), piece(0, at=0.5), Transcribed(text="Stop.", stop_at=1.0)
+        Asked(sentences=(FIRST,)), piece(0, at=0.5), Transcribed(text="Stop.", at=1.0, stops=True)
     )
 
 
@@ -589,10 +597,13 @@ def test_a_first_piece_ready_while_the_speaker_talks_cancels_its_synthesis() -> 
     )
 
 
-def test_a_later_piece_plays_while_words_heard_over_it_are_transcribed() -> None:
-    assert last_commands(Asked(sentences=(FIRST,)), piece(0, at=0.0), Transcribed(text="Oui."), piece(0, at=0.5)) == (
-        Play(pcm=SOUND),
-    )
+def test_a_later_piece_plays_while_words_of_approval_heard_over_it_are_transcribed() -> None:
+    assert last_commands(
+        Asked(sentences=(FIRST,)),
+        piece(0, at=0.0),
+        Transcribed(text="Oui.", at=LATER, approving=True),
+        piece(0, at=0.5),
+    ) == (Play(pcm=SOUND),)
 
 
 def test_a_goodbye_failing_partway_leaves_once_what_was_voiced_has_played() -> None:
@@ -631,22 +642,24 @@ def unanswered_history(*events: Event) -> History:
 
 
 def test_the_wait_for_an_answer_takes_the_ticket_after_the_hold_music() -> None:
-    assert unanswered_history(Transcribed(text="Où en est-on ?"), SilenceLasted(ticket=0, at=2.0))[1][-1] == (
+    assert unanswered_history(Transcribed(text="Où en est-on ?", at=LATER), SilenceLasted(ticket=0, at=2.0))[1][-1] == (
         AwaitAnswer(ticket=2, after=10.0)
     )
 
 
 def test_words_said_after_a_wait_for_an_answer_take_the_next_ticket() -> None:
     assert unanswered_history(
-        Transcribed(text="Où en est-on ?"), SilenceLasted(ticket=0, at=2.0), Transcribed(text="Et les logs.")
+        Transcribed(text="Où en est-on ?", at=LATER),
+        SilenceLasted(ticket=0, at=2.0),
+        Transcribed(text="Et les logs.", at=LATER),
     )[1][-1] == AwaitSilence(ticket=3, until=None, lasting=0.0)
 
 
 def test_a_claude_code_that_never_answered_is_no_longer_working() -> None:
     assert (
-        unanswered_history(Transcribed(text="Où en est-on ?"), SilenceLasted(ticket=0, at=2.0), AnswerLasted(ticket=2))[
-            0
-        ].working
+        unanswered_history(
+            Transcribed(text="Où en est-on ?", at=LATER), SilenceLasted(ticket=0, at=2.0), AnswerLasted(ticket=2)
+        )[0].working
         is False
     )
 
@@ -660,7 +673,16 @@ def test_a_voice_coming_after_a_lost_one_is_no_longer_lost() -> None:
 def test_noise_after_an_interruption_leaves_the_bridge_no_longer_hearing() -> None:
     assert (
         state_after(
-            Asked(sentences=(FIRST,)), *HEARD, VoiceDetected(at=1.0), Transcribed(text="Merci.", noise=True)
+            Asked(sentences=(FIRST,)), *HEARD, VoiceDetected(at=1.0), Transcribed(text="Merci.", at=LATER, noise=True)
         ).hearing
         is False
+    )
+
+
+def test_speaking_after_a_word_of_approval_cuts_a_voice_still_arriving() -> None:
+    assert StopPlaying(heard_at=LATER) in last_commands(
+        Asked(sentences=(FIRST,)),
+        piece(0, at=0.0),
+        Transcribed(text="Oui.", at=0.5, approving=True),
+        VoiceDetected(at=LATER),
     )

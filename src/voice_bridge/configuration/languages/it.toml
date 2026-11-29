@@ -20,6 +20,28 @@ hallucination_prefixes = [
   "sottotitoli creati dalla comunità",
   "sottotitoli a cura di",
 ]
+approvals = [
+  "sì",
+  "si",
+  "certo",
+  "esatto",
+  "va bene",
+  "ok",
+  "okay",
+  "hm",
+  "hmm",
+  "mhm",
+  "mm",
+  "d'accordo",
+  "giusto",
+  "capito",
+  "perfetto",
+  "bene",
+  "già",
+  "appunto",
+  "sicuro",
+  "ah sì",
+]
 neutral_acknowledgements = [
   "Ricevuto.",
   "Messaggio ricevuto.",

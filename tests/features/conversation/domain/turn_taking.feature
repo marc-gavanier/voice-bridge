@@ -193,6 +193,84 @@ Feature: Turn taking
       When the speaker stays silent
       Then the assistant hears "Stop."
 
+  Rule: A short word of approval said over the bridge does not cut it, any other word does
+    A word shorter than the voice needed to cut the assistant off is known only once transcribed.
+    While the bridge talks or plays its hold music, a word of approval from the list of the language,
+    such as « oui », « hm » or « d'accord », lets it go on; any other word cuts it then, and drops the
+    rest of the reply as words do. A longer sentence cuts the voice as soon as it is detected, whatever it says.
+
+    Scenario: A word of approval said over the assistant's voice does not cut it
+      Given the assistant is silent
+      And the assistant is saying "I found three of them."
+      When the speaker approves with "Yes."
+      Then the assistant's voice is not stopped
+
+    Scenario: A word of approval said over the hold music leaves it playing
+      Given the hold music plays
+      When the speaker approves with "Yes."
+      Then the hold music is not stopped again
+
+    Scenario: Another short word said over the assistant's voice cuts it once transcribed
+      Given the assistant is silent
+      And the assistant is saying "I found three of them."
+      When the speaker says "No." over the voice
+      Then the assistant's voice stops
+
+    Scenario: Another short word said over the assistant's voice drops the rest of the reply
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      When the speaker says "No." over the voice
+      Then the assistant has nothing left to say
+
+    Scenario: Another short word that cut the assistant's voice reaches it as an interruption
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      And the speaker said "No." over the voice
+      When the speaker stays silent
+      Then the assistant hears "No." as an interruption
+
+    Scenario: Another short word said over the hold music stops it
+      Given the hold music plays
+      When the speaker says "No." over the voice
+      Then the hold music stops
+
+    Scenario: A short word said over a reply the speaker has not heard does not cut it
+      Given the assistant is silent
+      And the assistant replied "I found three of them."
+      When the speaker says "No." over the voice
+      Then the assistant's voice is not stopped
+
+  Rule: Speaking cuts what plays even after a first short word
+    A first short word is transcribed while the bridge still plays: the voice detected after it
+    still cuts the assistant's voice and the hold music.
+
+    Scenario: Speaking after a word of approval cuts the assistant's voice
+      Given the assistant is silent
+      And the assistant is saying "I found three of them."
+      And the speaker approved with "Yes."
+      When the speaker starts talking
+      Then the assistant's voice stops
+
+    Scenario: Speaking after a word of approval stops the hold music
+      Given the hold music plays
+      And the speaker approved with "Yes."
+      When the speaker starts talking
+      Then the hold music stops
+
+    Scenario: Words of approval followed by a voice that cut the reply reach the assistant as an interruption
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      And the speaker approved with "Yes."
+      And the speaker started talking
+      And the speaker only made a noise
+      When the speaker stays silent
+      Then the assistant hears "Yes." as an interruption
+
+    Scenario: Speaking again after a cut does not cut a reply that arrived since
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      And the speaker cut the assistant off
+      And the speaker said "Wait."
+      And the assistant replied "Shall I open them?"
+      When the speaker starts talking
+      Then the assistant's voice is not stopped
+
   Rule: Words reach the assistant once the speaker stays silent, joined into one message
     A speaker who thinks aloud pauses mid-sentence: words wait for a silence long enough
     that the speaker has finished, so that the assistant neither hears nor answers half a thought.
@@ -337,10 +415,10 @@ Feature: Turn taking
       When the speaker stays silent
       Then the bridge acknowledges nothing
 
-    Scenario: Words said while the assistant talks are not acknowledged
+    Scenario: Words of approval said while the assistant talks are not acknowledged
       Given the assistant is silent
       And the assistant is saying "Let me look at your notes."
-      And the speaker said "And the logs too."
+      And the speaker approved with "Yes."
       When the speaker stays silent
       Then the bridge acknowledges nothing
 
@@ -374,13 +452,6 @@ Feature: Turn taking
       When the speaker stays silent
       Then the bridge waits for the hold music
 
-    Scenario: Words the acknowledgement would answer, said while the assistant talks, bring the hold music
-      Given the assistant is silent
-      And the assistant is saying "I found three of them."
-      And the speaker said "Can you hear me?", which its acknowledgement answers
-      When the speaker stays silent
-      Then the hold music waits for the end of that voice
-
     Scenario: Words the acknowledgement answers, said over the assistant, bring the hold music
       Given the assistant is replying "Let me look at your notes." then "I found three of them."
       And the speaker cut the assistant off
@@ -395,10 +466,10 @@ Feature: Turn taking
       When the speaker stays silent
       Then the bridge waits for the hold music
 
-    Scenario: Words given while the assistant still talks wait for the end of its voice
+    Scenario: Words of approval given while the assistant still talks wait for the end of its voice
       Given the assistant is silent
       And the assistant is saying "I found three of them."
-      And the speaker said "And the logs too."
+      And the speaker approved with "Yes."
       When the speaker stays silent
       Then the hold music waits for the end of that voice
 

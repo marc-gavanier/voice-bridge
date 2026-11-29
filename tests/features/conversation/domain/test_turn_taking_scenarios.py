@@ -114,7 +114,7 @@ def claude_code_has_not_answered() -> Turn:
 
 
 def unanswered_words(state: Conversation) -> Turn:
-    said = after(Turn(state=state), Transcribed(text="Where are we?"))
+    said = after(Turn(state=state), Transcribed(text="Where are we?", at=SILENT_AT))
     return after(said, SilenceLasted(ticket=latest_silence(said), at=SILENT_AT))
 
 
@@ -199,7 +199,7 @@ def claude_is_saying(turn: Turn, sentence: str) -> Turn:
 
 
 def working_on(words: str) -> Turn:
-    said = after(Turn(state=Conversation()), Transcribed(text=words))
+    said = after(Turn(state=Conversation()), Transcribed(text=words, at=SILENT_AT))
     return after(said, SilenceLasted(ticket=latest_silence(said), at=SILENT_AT))
 
 
@@ -246,7 +246,7 @@ def claude_is_saying_goodbye(turn: Turn, sentence: str) -> Turn:
 
 @given("the speaker only made a noise", target_fixture="turn")
 def the_speaker_made_a_noise(turn: Turn) -> Turn:
-    return after(turn, Transcribed(text="", noise=True))
+    return after(turn, Transcribed(text="", at=SILENT_AT, noise=True))
 
 
 @given("the speaker made a sound too short to be heard", target_fixture="turn")
@@ -369,12 +369,12 @@ def the_warning_comes_before(turn: Turn, sentence: str) -> None:
 
 @given(parsers.parse('the speaker said "{words}"'), target_fixture="turn")
 def the_speaker_said(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words))
+    return after(turn, Transcribed(text=words, at=SILENT_AT))
 
 
 @given(parsers.parse('the speaker said "{words}", which its acknowledgement answers'), target_fixture="turn")
 def the_speaker_said_words_the_acknowledgement_answers(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, answered=True))
+    return after(turn, Transcribed(text=words, at=SILENT_AT, answered=True))
 
 
 @given(parsers.parse('the speaker asked to stop with "{words}"'), target_fixture="turn")
@@ -384,7 +384,7 @@ def the_speaker_asked_to_stop(turn: Turn, words: str) -> Turn:
 
 @when(parsers.parse('the speaker asks to stop with "{words}"'), target_fixture="turn")
 def the_speaker_asks_to_stop(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, stop_at=SILENT_AT))
+    return after(turn, Transcribed(text=words, at=SILENT_AT, stops=True))
 
 
 @given("the speaker stayed silent", target_fixture="turn")
@@ -419,12 +419,12 @@ def the_speaker_starts_talking(turn: Turn) -> Turn:
 
 @when("the speaker only makes a noise", target_fixture="turn")
 def the_speaker_makes_a_noise(turn: Turn) -> Turn:
-    return after(turn, Transcribed(text="", noise=True))
+    return after(turn, Transcribed(text="", at=SILENT_AT, noise=True))
 
 
 @when(parsers.parse('the speaker says "{words}"'), target_fixture="turn")
 def the_speaker_says(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words))
+    return after(turn, Transcribed(text=words, at=SILENT_AT))
 
 
 @when("the speaker stays silent", target_fixture="turn")
@@ -699,3 +699,27 @@ def claude_starts_saying_the_recording(turn: Turn, name: str) -> None:
 @then(parsers.parse('the assistant still has to say "{first}" and "{second}" before the recording "{name}"'))
 def claude_still_has_to_say_then_the_recording(turn: Turn, first: str, second: str, name: str) -> None:
     assert unspoken(turn.state) == (first, second, recording(name))
+
+
+def approving(turn: Turn, words: str, at: float) -> Turn:
+    return after(turn, Transcribed(text=words, at=at, approving=True))
+
+
+@given(parsers.parse('the speaker approved with "{words}"'), target_fixture="turn")
+def the_speaker_approved(turn: Turn, words: str) -> Turn:
+    return approving(turn, words, SPEAKING_AT)
+
+
+@when(parsers.parse('the speaker approves with "{words}"'), target_fixture="turn")
+def the_speaker_approves(turn: Turn, words: str) -> Turn:
+    return approving(turn, words, SPEAKING_AT)
+
+
+@given(parsers.parse('the speaker said "{words}" over the voice'), target_fixture="turn")
+def the_speaker_said_over_the_voice(turn: Turn, words: str) -> Turn:
+    return after(turn, Transcribed(text=words, at=SPEAKING_AT))
+
+
+@when(parsers.parse('the speaker says "{words}" over the voice'), target_fixture="turn")
+def the_speaker_says_over_the_voice(turn: Turn, words: str) -> Turn:
+    return after(turn, Transcribed(text=words, at=SPEAKING_AT))

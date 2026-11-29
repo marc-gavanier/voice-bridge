@@ -20,6 +20,28 @@ hallucination_prefixes = [
   "legendas pela comunidade",
   "legendas por",
 ]
+approvals = [
+  "sim",
+  "é",
+  "isso",
+  "hm",
+  "hmm",
+  "mhm",
+  "mm",
+  "uhum",
+  "ok",
+  "okay",
+  "certo",
+  "claro",
+  "exato",
+  "exatamente",
+  "tá",
+  "está bem",
+  "beleza",
+  "perfeito",
+  "entendi",
+  "com certeza",
+]
 neutral_acknowledgements = [
   "Recebido.",
   "Mensagem recebida.",

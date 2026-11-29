@@ -219,6 +219,7 @@ play_path_description = "Path in {directory}"
 play_label_description = "Label"
 hallucinations = ["", "you"]
 hallucination_prefixes = ["subtitles by"]
+approvals = ["yes", "mm-hmm"]
 neutral_acknowledgements = ["Okay."]
 neutral_question_acknowledgements = ["Let me see."]
 
@@ -254,6 +255,24 @@ def test_a_language_greets_with_the_sentences_of_the_route_that_greets() -> None
 
 def test_the_hallucinations_of_a_language_file_are_a_set() -> None:
     assert parse_language_pack(MINIMAL_PACK, instructions="").hallucinations == frozenset({"", "you"})
+
+
+def test_the_words_of_approval_of_a_language_file_are_a_set() -> None:
+    assert parse_language_pack(MINIMAL_PACK, instructions="").approvals == frozenset({"yes", "mm-hmm"})
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_lists_its_words_of_approval(language: Language) -> None:
+    assert language_pack(language).approvals
+
+
+def stops_among_approvals(language: Language, route_of: RouteOf) -> list[str]:
+    return [word for word in language_pack(language).approvals if route_of(language, word) == "stop"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_no_word_of_approval_of_a_language_is_a_stop(language: Language, route_of: RouteOf) -> None:
+    assert stops_among_approvals(language, route_of) == []
 
 
 def test_a_language_file_with_an_unknown_key_is_refused() -> None:
