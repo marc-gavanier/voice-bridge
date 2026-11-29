@@ -1,7 +1,7 @@
 # ADR-050 — The voice goes through a post-processing port, and its speed is one of its effects
 
 **Date**: 2026-11-29
-**Status**: proposed, amends [ADR-027](ADR-027-the-bridge-sets-the-pace-of-the-speech-with-ffmpegs-atempo.md) for where the speed is set and who applies `atempo`
+**Status**: accepted, amends [ADR-027](ADR-027-the-bridge-sets-the-pace-of-the-speech-with-ffmpegs-atempo.md) for where the speed is set and who applies `atempo`
 
 ## Context
 

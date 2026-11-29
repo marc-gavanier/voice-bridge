@@ -1,7 +1,7 @@
 # ADR-045 — The bridge counts the tasks at work up to ten
 
 **Date**: 2026-11-29
-**Status**: proposed, partly supersedes [ADR-019](ADR-019-the-bridge-announces-only-two-or-more-tasks-at-work.md) for the sentences
+**Status**: accepted, partly supersedes [ADR-019](ADR-019-the-bridge-announces-only-two-or-more-tasks-at-work.md) for the sentences
 
 ## Context
 
