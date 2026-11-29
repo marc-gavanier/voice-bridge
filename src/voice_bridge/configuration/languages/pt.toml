@@ -56,8 +56,13 @@ at_work = [
   "Três tarefas em andamento.",
   "Quatro tarefas em andamento.",
   "Cinco tarefas em andamento.",
+  "Seis tarefas em andamento.",
+  "Sete tarefas em andamento.",
+  "Oito tarefas em andamento.",
+  "Nove tarefas em andamento.",
+  "Dez tarefas em andamento.",
 ]
-many_at_work = "Mais de cinco tarefas em andamento."
+many_at_work = "Mais de dez tarefas em andamento."
 
 [[acknowledgements]]
 name = "stop"

@@ -1,7 +1,7 @@
 # ADR-019 — The bridge announces only two or more tasks at work
 
 **Date**: 2026-11-14
-**Status**: accepted, partly supersedes [ADR-016](ADR-016-the-bridge-keeps-and-speaks-the-board-of-agents.md) for the announcements
+**Status**: accepted, partly supersedes [ADR-016](ADR-016-the-bridge-keeps-and-speaks-the-board-of-agents.md) for the announcements, partly superseded by [ADR-045](ADR-045-the-bridge-counts-the-tasks-at-work-up-to-ten.md) for the sentences
 
 ## Context
 

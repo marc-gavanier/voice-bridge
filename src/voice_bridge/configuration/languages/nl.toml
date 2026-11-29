@@ -58,8 +58,13 @@ at_work = [
   "Drie taken lopen.",
   "Vier taken lopen.",
   "Vijf taken lopen.",
+  "Zes taken lopen.",
+  "Zeven taken lopen.",
+  "Acht taken lopen.",
+  "Negen taken lopen.",
+  "Tien taken lopen.",
 ]
-many_at_work = "Meer dan vijf taken lopen."
+many_at_work = "Meer dan tien taken lopen."
 
 [[acknowledgements]]
 name = "stop"

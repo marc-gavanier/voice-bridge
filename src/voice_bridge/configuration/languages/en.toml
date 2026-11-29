@@ -58,8 +58,13 @@ at_work = [
   "Three tasks running.",
   "Four tasks running.",
   "Five tasks running.",
+  "Six tasks running.",
+  "Seven tasks running.",
+  "Eight tasks running.",
+  "Nine tasks running.",
+  "Ten tasks running.",
 ]
-many_at_work = "More than five tasks running."
+many_at_work = "More than ten tasks running."
 
 [[acknowledgements]]
 name = "stop"

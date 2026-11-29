@@ -14,7 +14,7 @@ from voice_bridge.configuration.language import (
 from voice_bridge.configuration.settings import Language, UnderstandingSettings
 
 LANGUAGES: Final[tuple[Language, ...]] = ("ar", "de", "en", "es", "fr", "hi", "it", "nl", "pt")
-ANNOUNCED_COUNTS: Final = 4
+ANNOUNCED_COUNTS: Final = 9
 
 
 type RouteOf = Callable[[Language, str], str]
@@ -275,7 +275,7 @@ def test_a_route_with_an_unknown_key_is_refused() -> None:
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_every_language_announces_two_to_five_agents_at_work(language: Language) -> None:
+def test_every_language_announces_two_to_ten_tasks_at_work(language: Language) -> None:
     assert len(language_pack(language).announcements.at_work) == ANNOUNCED_COUNTS
 
 

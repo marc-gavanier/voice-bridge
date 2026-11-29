@@ -53,8 +53,13 @@ at_work = [
   "Drei Aufgaben laufen.",
   "Vier Aufgaben laufen.",
   "Fünf Aufgaben laufen.",
+  "Sechs Aufgaben laufen.",
+  "Sieben Aufgaben laufen.",
+  "Acht Aufgaben laufen.",
+  "Neun Aufgaben laufen.",
+  "Zehn Aufgaben laufen.",
 ]
-many_at_work = "Mehr als fünf Aufgaben laufen."
+many_at_work = "Mehr als zehn Aufgaben laufen."
 
 [[acknowledgements]]
 name = "stop"

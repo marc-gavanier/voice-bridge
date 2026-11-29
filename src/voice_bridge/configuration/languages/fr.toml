@@ -61,8 +61,13 @@ at_work = [
   "Trois tâches en cours.",
   "Quatre tâches en cours.",
   "Cinq tâches en cours.",
+  "Six tâches en cours.",
+  "Sept tâches en cours.",
+  "Huit tâches en cours.",
+  "Neuf tâches en cours.",
+  "Dix tâches en cours.",
 ]
-many_at_work = "Plus de cinq tâches en cours."
+many_at_work = "Plus de dix tâches en cours."
 
 [[acknowledgements]]
 name = "stop"

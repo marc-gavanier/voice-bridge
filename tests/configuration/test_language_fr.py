@@ -176,8 +176,12 @@ def test_french_announces_two_tasks_in_progress_in_french() -> None:
     assert language_pack("fr").announcements.at_work[0] == "Deux tâches en cours."
 
 
-def test_french_announces_more_than_five_tasks_in_progress_in_french() -> None:
-    assert language_pack("fr").announcements.many_at_work == "Plus de cinq tâches en cours."
+def test_french_announces_ten_tasks_in_progress_in_french() -> None:
+    assert language_pack("fr").announcements.at_work[-1] == "Dix tâches en cours."
+
+
+def test_french_announces_more_than_ten_tasks_in_progress_in_french() -> None:
+    assert language_pack("fr").announcements.many_at_work == "Plus de dix tâches en cours."
 
 
 def test_french_warns_that_the_voice_is_lost_in_french() -> None:

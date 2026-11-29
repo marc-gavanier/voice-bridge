@@ -55,8 +55,13 @@ at_work = [
   "Tre attività in corso.",
   "Quattro attività in corso.",
   "Cinque attività in corso.",
+  "Sei attività in corso.",
+  "Sette attività in corso.",
+  "Otto attività in corso.",
+  "Nove attività in corso.",
+  "Dieci attività in corso.",
 ]
-many_at_work = "Più di cinque attività in corso."
+many_at_work = "Più di dieci attività in corso."
 
 [[acknowledgements]]
 name = "stop"
