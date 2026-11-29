@@ -1,5 +1,16 @@
 version: 1
 rules:
+  - id: root-entries-classified
+    kind: cross_file
+    level: error
+    message: "Every entry of the root is classified in .github/repository-files.json: under rules if it holds a rule, which the Rule change workflow then watches, else under others"
+    source:
+      files: "{*,.*}"
+    targets:
+      - file: .github/repository-files.json
+        extract: { json: "$.*[*]" }
+    relation: registered
+
   - id: allowed-source-folders
     kind: dir_absent
     level: error

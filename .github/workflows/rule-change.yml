@@ -1,0 +1,86 @@
+name: Rule change
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  issues:
+    name: Rule change issues
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          mapfile -t rules < <(jq -r '.rules[]' .github/repository-files.json)
+          empty=$(git hash-object -t tree /dev/null)
+          body=$(mktemp)
+          without_versions() {
+            git show "$1:pyproject.toml" 2> /dev/null | python3 -I -c '
+          import json, sys, tomllib
+          document = tomllib.loads(sys.stdin.read())
+          document.get("project", {}).pop("dependencies", None)
+          document.get("project", {}).pop("optional-dependencies", None)
+          document.pop("dependency-groups", None)
+          print(json.dumps(document, sort_keys=True))
+          '
+          }
+          report() {
+            local sha=$1 parent subject
+            subject=$(git log -1 --format=%s "$sha")
+            case "$subject" in
+              "chore(deps)"*) return ;;
+            esac
+            parent=$(git rev-parse --verify --quiet "$sha^") || parent=$empty
+            mapfile -d '' -t files < <(git diff -z --name-only "$parent" "$sha" -- "${rules[@]}")
+            if printf '%s\0' "${files[@]}" | grep -qzx pyproject.toml &&
+              [ "$(without_versions "$parent")" = "$(without_versions "$sha")" ]; then
+              mapfile -d '' -t files < <(git diff -z --name-only "$parent" "$sha" -- "${rules[@]}" ':!pyproject.toml')
+            fi
+            if [ "${#files[@]}" -eq 0 ]; then
+              return
+            fi
+            {
+              printf '## Justification\n\n'
+              git log -1 --format=%B "$sha"
+              printf '\n## Files\n\n'
+              printf -- "- \`%s\`\n" "${files[@]}"
+              printf '\n## Difference\n\n```diff\n'
+              git diff "$parent" "$sha" -- "${files[@]}" | head -c 55000
+              printf '\n```\n'
+            } > "$body"
+            gh issue create \
+              --title "Rule change: $subject" \
+              --label "rule change" \
+              --body-file "$body"
+          }
+          if [[ $BEFORE =~ ^0+$ ]]; then
+            commits=$AFTER
+          elif git merge-base --is-ancestor "$BEFORE" "$AFTER" 2> /dev/null; then
+            commits=$(git rev-list --reverse "$BEFORE..$AFTER")
+          elif base=$(gh api "repos/$REPOSITORY/compare/$BEFORE...$AFTER" --jq .merge_base_commit.sha); then
+            commits=$(git rev-list --reverse "$base..$AFTER")
+          else
+            commits=$AFTER
+          fi
+          for sha in $commits; do
+            report "$sha"
+          done

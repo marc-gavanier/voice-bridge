@@ -44,6 +44,10 @@ This runs over every file the checks the CI runs on a pull request; the hooks ch
 
 Then open a pull request against `main`. Both CI jobs, `checks` and `secrets`, must be green.
 
+## Rule changes
+
+A change to a rule or a setting of the repository, such as a check, a linter, the architecture's constraints or an instruction of `AGENTS.md` or of this guide, is justified in its commit message. It is not held back for an approval: once it reaches `main`, CI opens an issue labelled `rule change` for each commit of the push that changes a rule, with that justification, the files and the difference, which the maintainer reviews afterwards. The files it watches are those that `.github/repository-files.json` classifies under `rules`, except `pyproject.toml` when only its dependencies change; the dependency updates of Renovate, whose commits start with `chore(deps)`, are left out.
+
 ## Tools, AI included
 
 Use whatever tools you like, AI included: an AI is a tool like any other, on the same footing as an IDE, a keyboard and a mouse. You are responsible for what you submit and must understand it; the same checks and the same review apply, whatever helped write it.

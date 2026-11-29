@@ -1,0 +1,27 @@
+{
+  "rules": [
+    ".alint.yml",
+    ".editorconfig",
+    ".github",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "docs",
+    "pyproject.toml",
+    "renovate.json",
+    "tests/architecture"
+  ],
+  "others": [
+    ".python-version",
+    "LICENSE",
+    "README.md",
+    "config.example.toml",
+    "scripts",
+    "src",
+    "tests",
+    "typings",
+    "uv.lock"
+  ]
+}
