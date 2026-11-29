@@ -33,6 +33,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SynthesisFailed,
     Synthesize,
     Synthesized,
+    ToolsSounded,
     Transcribed,
     Voiced,
     VoiceDetected,
@@ -262,7 +263,7 @@ def the_speaker_makes_a_short_sound(turn: Turn) -> Turn:
 @given("the hold music plays", target_fixture="turn")
 def the_hold_music_plays() -> Turn:
     working = working_on("Where are we?")
-    return after(working, HoldLasted(ticket=working.holds[-1]))
+    return after(working, HoldLasted(ticket=working.holds[-1], at=SILENT_AT))
 
 
 @given(parsers.re(r"an agent started and (?P<count>\d+) (?:is|are) at work"), target_fixture="turn")
@@ -302,7 +303,7 @@ def the_speaker_cut_in(turn: Turn) -> Turn:
 
 @when("the wait goes on", target_fixture="turn")
 def the_wait_goes_on(turn: Turn) -> Turn:
-    return after(turn, HoldLasted(ticket=turn.holds[-1]))
+    return after(turn, HoldLasted(ticket=turn.holds[-1], at=SILENT_AT))
 
 
 @when(parsers.parse('the assistant\'s voice for "{sentence}" is ready'), target_fixture="turn")
@@ -728,3 +729,23 @@ def the_speaker_says_over_the_voice(turn: Turn, words: str) -> Turn:
 @then("the hold music does not start")
 def the_hold_music_does_not_start(turn: Turn) -> None:
     assert StartHoldMusic() not in turn.commands
+
+
+@then(parsers.parse("the bridge waits for the hold music for {seconds:f} s"))
+def the_bridge_waits_for_the_hold_music_for(turn: Turn, seconds: float) -> None:
+    assert [command.after for command in turn.commands if isinstance(command, AwaitHold)] == [seconds]
+
+
+@given("a tool sounded", target_fixture="turn")
+def a_tool_sounded(turn: Turn) -> Turn:
+    return after(turn, ToolsSounded(at=SILENT_AT))
+
+
+@when("a tool sounds", target_fixture="turn")
+def a_tool_sounds(turn: Turn) -> Turn:
+    return after(turn, ToolsSounded(at=SILENT_AT))
+
+
+@when(parsers.parse("the wait goes on {seconds:f} s after the tool sounded"), target_fixture="turn")
+def the_wait_goes_on_after_the_tool(turn: Turn, seconds: float) -> Turn:
+    return after(turn, HoldLasted(ticket=turn.holds[-1], at=SILENT_AT + seconds))

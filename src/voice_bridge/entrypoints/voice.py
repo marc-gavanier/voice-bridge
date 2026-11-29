@@ -32,6 +32,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SoundDismissed,
     SpeechEnded,
     SpeechStarted,
+    ToolsSounded,
     Transcribed,
     VoiceDetected,
 )
@@ -101,6 +102,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from anyio.abc import ObjectReceiveStream, ObjectSendStream
+    from anyio.streams.memory import MemoryObjectSendStream
 
     from voice_bridge.configuration.language import LanguagePack
     from voice_bridge.configuration.settings import (
@@ -323,10 +325,15 @@ def _tool_capture(settings: ToolSoundSettings, rate: int) -> PipeWireCapture | N
             assert_never(settings)
 
 
-async def _relay_tools(settings: ToolSoundSettings, rate: int, speaker: Channel) -> None:
+async def _relay_tools(
+    settings: ToolSoundSettings, rate: int, speaker: Channel, events: MemoryObjectSendStream[Event]
+) -> None:
+    def sounded(at: float) -> None:
+        events.send_nowait(ToolsSounded(at=at))
+
     capture = _tool_capture(settings, rate)
     if capture is not None:
-        await relay_tools(capture, speaker)
+        await relay_tools(capture, speaker, sounded, anyio.current_time)
 
 
 def _understanding(settings: Settings, language: LanguagePack) -> Understanding:
@@ -519,7 +526,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             await announcing.prune()
 
         _ = tasks.start_soon(carry, transport, player, frames_in.send, stalled)
-        _ = tasks.start_soon(_relay_tools, settings.tool_sound, transport.rate, player.channel(Layer.TOOLS))
+        _ = tasks.start_soon(_relay_tools, settings.tool_sound, transport.rate, player.channel(Layer.TOOLS), events_in)
         _ = tasks.start_soon(
             listen, _ears(settings, transport.rate), with_pauses(frames_out, PATIENCE), heard, anyio.current_time
         )

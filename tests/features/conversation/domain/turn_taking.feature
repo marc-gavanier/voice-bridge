@@ -589,6 +589,43 @@ Feature: Turn taking
       When the wait goes on
       Then the hold music does not start
 
+  Rule: The hold music gives way to the sound of the user's tools
+    A tool of the user, such as a music player, may play into the call. The hold music does not play
+    over it: it falls when a tool starts to sound, and waits until the tools have been quiet a while.
+
+    Scenario: A tool that starts to sound stops the hold music
+      Given the hold music plays
+      When a tool sounds
+      Then the hold music stops
+
+    Scenario: The hold music stopped for a tool comes back once the tools are quiet
+      Given the hold music plays
+      When a tool sounds
+      Then the bridge waits for the hold music for 1.0 s
+
+    Scenario: A tool that sounds while no hold music plays changes nothing
+      Given the assistant is working on "Where are we?"
+      When a tool sounds
+      Then nothing happens
+
+    Scenario: The hold music does not start while a tool sounds
+      Given the assistant is working on "Where are we?"
+      And a tool sounded
+      When the wait goes on
+      Then the hold music does not start
+
+    Scenario: The hold music waits for the tools to be quiet
+      Given the assistant is working on "Where are we?"
+      And a tool sounded
+      When the wait goes on
+      Then the bridge waits for the hold music for 1.0 s
+
+    Scenario: The hold music starts once the tools have been quiet for a second
+      Given the assistant is working on "Where are we?"
+      And a tool sounded
+      When the wait goes on 1.0 s after the tool sounded
+      Then the hold music starts
+
   Rule: The bridge says that the assistant does not answer when it never has
     The assistant may wait on its screen, before its first turn, for a confirmation nobody can
     give without a screen, such as Claude Code's warning about development channels. It then never

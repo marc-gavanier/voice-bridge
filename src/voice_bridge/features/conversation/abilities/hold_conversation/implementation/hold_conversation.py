@@ -192,9 +192,9 @@ async def _await_silence(mouth: Mouth, emit: ObjectSendStream[Event], order: Awa
     await emit.send(SilenceLasted(ticket=order.ticket, at=mouth.clock()))
 
 
-async def _await_hold(emit: ObjectSendStream[Event], order: AwaitHold) -> None:
+async def _await_hold(mouth: Mouth, emit: ObjectSendStream[Event], order: AwaitHold) -> None:
     await anyio.sleep(order.after)
-    await emit.send(HoldLasted(ticket=order.ticket))
+    await emit.send(HoldLasted(ticket=order.ticket, at=mouth.clock()))
 
 
 async def _await_answer(emit: ObjectSendStream[Event], order: AwaitAnswer) -> None:
@@ -238,7 +238,7 @@ async def _later(
         case AwaitSilence():
             await _await_silence(mouth, emit, command)
         case AwaitHold():
-            await _await_hold(emit, command)
+            await _await_hold(mouth, emit, command)
         case AwaitAnswer():
             await _await_answer(emit, command)
         case Leave():

@@ -365,7 +365,7 @@ def announced(*events: Event) -> tuple[Event, ...]:
 def test_the_hold_music_is_stopped_only_once() -> None:
     assert StopHoldMusic() not in last_commands(
         *announced(
-            HoldLasted(ticket=0),
+            HoldLasted(ticket=0, at=LATER),
             Asked(sentences=(FIRST,)),
             *voice(ticket=1, pcm=SOUND, duration=1.0, at=10.0),
             Asked(sentences=(SECOND,)),
@@ -375,7 +375,7 @@ def test_the_hold_music_is_stopped_only_once() -> None:
 
 
 def test_the_hold_music_starts_only_once_for_a_wait() -> None:
-    assert last_commands(*announced(HoldLasted(ticket=0), HoldLasted(ticket=0))) == ()
+    assert last_commands(*announced(HoldLasted(ticket=0, at=LATER), HoldLasted(ticket=0, at=LATER))) == ()
 
 
 def test_words_forwarded_while_claude_works_bring_the_hold_music_back_at_once() -> None:
@@ -385,7 +385,7 @@ def test_words_forwarded_while_claude_works_bring_the_hold_music_back_at_once() 
 
 
 def test_the_speaker_talking_after_the_announcement_cancels_the_coming_hold_music() -> None:
-    assert last_commands(*announced(VoiceDetected(at=2.0), HoldLasted(ticket=0))) == ()
+    assert last_commands(*announced(VoiceDetected(at=2.0), HoldLasted(ticket=0, at=LATER))) == ()
 
 
 def test_words_before_the_goodbye_is_voiced_keep_the_session_going() -> None:
@@ -445,7 +445,7 @@ def test_stopping_the_hold_music_leaves_it_off() -> None:
     assert (
         state_after(
             *announced(
-                HoldLasted(ticket=0),
+                HoldLasted(ticket=0, at=LATER),
                 Asked(sentences=(FIRST,)),
                 *voice(ticket=1, pcm=SOUND, duration=1.0, at=10.0),
             )

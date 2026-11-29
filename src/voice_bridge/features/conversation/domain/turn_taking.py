@@ -1,7 +1,9 @@
+import math
 from dataclasses import dataclass, replace
 from typing import Final, assert_never
 
 ANNOUNCED_FROM: Final = 2
+TOOLS_QUIET_AFTER: Final = 1.0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -77,6 +79,7 @@ class SilenceLasted:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HoldLasted:
     ticket: int
+    at: float
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -99,6 +102,11 @@ class AgentsChanged:
     at_work: int
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ToolsSounded:
+    at: float
+
+
 type Event = (
     Asked
     | Voiced
@@ -115,6 +123,7 @@ type Event = (
     | AssistantBusy
     | AssistantIdle
     | AgentsChanged
+    | ToolsSounded
 )
 
 
@@ -266,6 +275,7 @@ class Conversation:
     hold_music_delay: float = 0.0
     unanswered: tuple[Said, ...] = ()
     unanswered_after: float = 0.0
+    tools_sounded_at: float = -math.inf
 
 
 type Step = tuple[Conversation, tuple[Command, ...]]
@@ -310,14 +320,18 @@ def _await_hold_after_voice(state: Conversation, commands: tuple[Command, ...], 
     return _await_hold(state, commands, after=max(0.0, voice_left))
 
 
-def _hold(state: Conversation, ticket: int) -> Step:
+def _tools_quiet_at(state: Conversation) -> float:
+    return state.tools_sounded_at + TOOLS_QUIET_AFTER
+
+
+def _hold(state: Conversation, ticket: int, at: float) -> Step:
     if state.awaiting_hold != ticket:
         return state, ()
     waited = replace(state, awaiting_hold=None)
     if state.holding:
         return waited, ()
-    if state.hearing or state.utterances:
-        return _await_hold(waited, (), after=0.0)
+    if state.hearing or state.utterances or _tools_quiet_at(state) > at:
+        return _await_hold(waited, (), after=max(0.0, _tools_quiet_at(state) - at))
     return replace(waited, holding=True), (StartHoldMusic(),)
 
 
@@ -583,8 +597,8 @@ def _on_wait(state: Conversation, event: SilenceLasted | HoldLasted | AnswerLast
     match event:
         case SilenceLasted(ticket=ticket, at=at):
             return _forward(state, ticket, at)
-        case HoldLasted(ticket=ticket):
-            return _hold(state, ticket)
+        case HoldLasted(ticket=ticket, at=at):
+            return _hold(state, ticket, at)
         case AnswerLasted(ticket=ticket):
             return _unanswered(state, ticket)
         case _:
@@ -608,6 +622,22 @@ def _on_agents(state: Conversation, event: AgentsChanged) -> Step:
     return _announce(replace(state, announcing=Announce(at_work=event.at_work)))
 
 
+def _give_way(state: Conversation) -> Step:
+    if not state.holding:
+        return state, ()
+    return _await_hold(*_stop_holding(state), after=TOOLS_QUIET_AFTER)
+
+
+def _on_bridge(state: Conversation, event: AgentsChanged | ToolsSounded) -> Step:
+    match event:
+        case AgentsChanged():
+            return _on_agents(state, event)
+        case ToolsSounded(at=at):
+            return _give_way(replace(state, tools_sounded_at=at))
+        case _:
+            assert_never(event)
+
+
 def step(state: Conversation, event: Event) -> Step:
     match event:
         case Asked() | Voiced() | Synthesized() | SynthesisFailed():
@@ -618,7 +648,7 @@ def step(state: Conversation, event: Event) -> Step:
             return _on_wait(state, event)
         case AssistantBusy() | AssistantIdle():
             return _on_activity(state, event)
-        case AgentsChanged():
-            return _on_agents(state, event)
+        case AgentsChanged() | ToolsSounded():
+            return _on_bridge(state, event)
         case _:
             assert_never(event)

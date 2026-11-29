@@ -32,6 +32,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SynthesisFailed,
     Synthesize,
     Synthesized,
+    ToolsSounded,
     Transcribed,
     Voiced,
     VoiceDetected,
@@ -61,9 +62,10 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(SpeechStarted, at=MOMENTS),
     st.builds(SpeechEnded, at=MOMENTS),
     st.builds(SilenceLasted, ticket=TICKETS, at=MOMENTS),
-    st.builds(HoldLasted, ticket=TICKETS),
+    st.builds(HoldLasted, ticket=TICKETS, at=MOMENTS),
     st.builds(AnswerLasted, ticket=TICKETS),
     st.builds(AgentsChanged, at_work=st.integers(min_value=0, max_value=8)),
+    st.builds(ToolsSounded, at=MOMENTS),
 )
 START = Conversation(unanswered=("Claude Code does not answer.",))
 FLAGS = [field.name for field in fields(Conversation) if field.default is False]
