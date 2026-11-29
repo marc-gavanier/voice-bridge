@@ -29,7 +29,7 @@ def _frames(container: InputContainer) -> Iterator[AudioFrame]:
 
 def _decoded(location: str, rate: int) -> Iterator[bytes]:
     resampler = AudioResampler(format="s16", layout="mono", rate=rate)
-    with av.open(location, metadata_errors="ignore") as container:
+    with av.open(location) as container:
         for frame in chain(_frames(container), [None]):
             for resampled in resampler.resample(frame):
                 yield resampled.to_ndarray().tobytes()
