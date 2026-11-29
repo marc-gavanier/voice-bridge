@@ -251,7 +251,7 @@ uv run voice-bridge-authorize
 uv run voice-bridge-authorize --alias chrono
 ```
 
-- Accepting a tool lets Claude and the bridge run it, and draws up its command sheet by running its description protocol. Refusing it, or leaving it unanswered, runs nothing and draws up no sheet. A choice is kept and not asked about again.
+- Accepting a tool lets Claude and the bridge run it, and draws up its command sheet by running its description protocol; a tool declared only by its D-Bus name is never run nor started, its sheet comes from its D-Bus introspection. Refusing it, or leaving it unanswered, runs nothing and draws up no sheet. A choice is kept and not asked about again.
 - With `--alias`, the named tools are asked about again whatever was chosen: that is how a refusal is undone, or an acceptance withdrawn.
 - At each start, a tool removed from `[[tools]]` loses its sheet and its access. An accepted tool declared another way is asked about again.
 - When the file of an accepted tool's program changes, its sheet is drawn up again and compared with the commands accepted: the same commands, or fewer, ask nothing; a new command, or one whose parameters changed, is asked about, and refusing it refuses the tool. Drawing up the new sheet runs the new version under the earlier acceptance. A console script whose package was upgraded, or a server started through `uvx`, `npx` or an interpreter, keeps the same file: run `voice-bridge-sheets` after upgrading it.

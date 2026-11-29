@@ -20,14 +20,19 @@ def _ways(tool: Tool) -> str:
     return ", ".join(ways)
 
 
+def _accepting(tool: Tool) -> str:
+    if tool.command is None and tool.mcp is None:
+        return (
+            "Accepting it lets the assistant and the bridge use it, and draws up its command sheet from its D-Bus "
+            "introspection, without starting it."
+        )
+    return "Accepting it lets the assistant and the bridge run it, and draws up its command sheet by running it."
+
+
 def _question(question: Question) -> str:
     alias = question.tool.alias
     if not question.commands:
-        return (
-            f"{alias} is declared with {_ways(question.tool)}.\n"
-            "Accepting it lets the assistant and the bridge run it, and draws up its command sheet by running it.\n"
-            f"Accept {alias}? [y/n] "
-        )
+        return f"{alias} is declared with {_ways(question.tool)}.\n{_accepting(question.tool)}\nAccept {alias}? [y/n] "
     names = ", ".join(each.name for each in question.commands)
     return (
         f"A new version of {alias} brings new or changed commands: {names}.\n"

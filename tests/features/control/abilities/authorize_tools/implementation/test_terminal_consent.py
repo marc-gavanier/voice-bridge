@@ -8,6 +8,7 @@ CHRONO = Tool(
     alias="chrono", command="chrono", mcp=McpServer(command="chrono", args=("mcp",)), dbus="org.example.Chrono"
 )
 FIRST = Question(tool=CHRONO, commands=())
+ON_THE_BUS = Question(tool=Tool(alias="vlc", dbus="org.mpris.MediaPlayer2.vlc"), commands=())
 AGAIN = Question(tool=Tool(alias="chrono", command="chrono"), commands=(signature("lap", {}), signature("stop", {})))
 
 
@@ -59,6 +60,17 @@ def test_a_first_question_says_how_the_tool_is_declared_and_what_accepting_does(
         "chrono is declared with the command chrono, the MCP server chrono mcp, the D-Bus name org.example.Chrono.\n"
         "Accepting it lets the assistant and the bridge run it, and draws up its command sheet by running it.\n"
         "Accept chrono? [y/n] "
+    )
+
+
+def test_a_tool_reached_only_on_the_bus_is_described_without_being_run() -> None:
+    consent, shown = answered("y\n")
+    _ = consent.ask(ON_THE_BUS)
+    assert shown.getvalue() == (
+        "vlc is declared with the D-Bus name org.mpris.MediaPlayer2.vlc.\n"
+        "Accepting it lets the assistant and the bridge use it, and draws up its command sheet from its D-Bus "
+        "introspection, without starting it.\n"
+        "Accept vlc? [y/n] "
     )
 
 
