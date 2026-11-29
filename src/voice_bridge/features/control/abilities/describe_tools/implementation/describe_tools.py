@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from voice_bridge.features.control.abilities.describe_tools.domain.ports import CommandSource, Shelf
-    from voice_bridge.features.control.abilities.describe_tools.domain.tool import Tool
+    from voice_bridge.features.control.domain.tool import Tool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

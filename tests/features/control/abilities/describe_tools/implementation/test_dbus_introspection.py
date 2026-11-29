@@ -11,10 +11,10 @@ from dbus_fast import Message, MessageType
 from dbus_fast.aio import MessageBus
 
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import DbusMethod, failed
-from voice_bridge.features.control.abilities.describe_tools.domain.tool import Tool
 from voice_bridge.features.control.abilities.describe_tools.implementation.dbus_introspection import (
     DbusIntrospection,
 )
+from voice_bridge.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
 

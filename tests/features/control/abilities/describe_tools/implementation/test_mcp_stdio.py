@@ -9,7 +9,6 @@ import mcp_types
 import pytest
 
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, McpTool, failed
-from voice_bridge.features.control.abilities.describe_tools.domain.tool import McpServer, Tool
 from voice_bridge.features.control.abilities.describe_tools.implementation.mcp_stdio import (
     Lister,
     McpStdio,
@@ -17,6 +16,7 @@ from voice_bridge.features.control.abilities.describe_tools.implementation.mcp_s
     command_of,
     listing,
 )
+from voice_bridge.features.control.domain.tool import McpServer, Tool
 
 pytestmark = pytest.mark.anyio
 

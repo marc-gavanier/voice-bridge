@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     import mcp_types
 
-    from voice_bridge.features.control.abilities.describe_tools.domain.tool import Tool
+    from voice_bridge.features.control.domain.tool import Tool
 
 SOURCE: Final = "mcp"
 LARGEST_PAGES: Final = 100

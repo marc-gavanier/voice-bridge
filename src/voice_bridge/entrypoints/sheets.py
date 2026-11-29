@@ -5,7 +5,6 @@ import anyio
 
 from voice_bridge.configuration.settings import CommandSheetsSettings, ToolSettings, load_settings
 from voice_bridge.entrypoints.arguments import sheets_options
-from voice_bridge.features.control.abilities.describe_tools.domain.tool import McpServer, Tool
 from voice_bridge.features.control.abilities.describe_tools.implementation.argcomplete import Argcomplete
 from voice_bridge.features.control.abilities.describe_tools.implementation.cobra import Cobra
 from voice_bridge.features.control.abilities.describe_tools.implementation.dbus_introspection import (
@@ -14,6 +13,7 @@ from voice_bridge.features.control.abilities.describe_tools.implementation.dbus_
 from voice_bridge.features.control.abilities.describe_tools.implementation.describe_tools import describe_all, summary
 from voice_bridge.features.control.abilities.describe_tools.implementation.mcp_stdio import McpStdio
 from voice_bridge.features.control.abilities.describe_tools.implementation.sheet_directory import SheetDirectory
+from voice_bridge.features.control.domain.tool import McpServer, Tool
 
 if TYPE_CHECKING:
     from voice_bridge.features.control.abilities.describe_tools.domain.ports import CommandSource

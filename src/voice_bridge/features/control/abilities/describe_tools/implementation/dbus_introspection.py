@@ -17,7 +17,7 @@ from voice_bridge.features.control.abilities.describe_tools.domain.dbus_commands
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Attempt, failed, listed
 
 if TYPE_CHECKING:
-    from voice_bridge.features.control.abilities.describe_tools.domain.tool import Tool
+    from voice_bridge.features.control.domain.tool import Tool
 
 SOURCE: Final = "dbus"
 INTROSPECTABLE: Final = "org.freedesktop.DBus.Introspectable"

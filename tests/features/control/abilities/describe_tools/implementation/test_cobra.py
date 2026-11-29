@@ -7,8 +7,8 @@ import anyio
 import pytest
 
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Argv, failed
-from voice_bridge.features.control.abilities.describe_tools.domain.tool import Tool
 from voice_bridge.features.control.abilities.describe_tools.implementation.cobra import Cobra
+from voice_bridge.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
 
