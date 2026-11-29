@@ -400,6 +400,23 @@ def test_the_silero_model_comes_from_its_adapters_section(tmp_path: Path) -> Non
     )
 
 
+def test_silero_counts_a_sound_as_voice_from_a_probability_of_one_half_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).voice_activity.silero.voice_probability == 0.5
+
+
+def test_the_voice_probability_comes_from_the_silero_section(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[voice_activity.silero]\nvoice_probability = 0.7\n", encoding="utf-8")
+    assert load_settings(path).voice_activity.silero.voice_probability == 0.7
+
+
+def test_a_voice_probability_at_the_root_of_the_voice_activity_stops_the_start(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[voice_activity]\nvoice_probability = 0.7\n", encoding="utf-8")
+    with pytest.raises(ValidationError, match="voice_probability"):
+        _ = load_settings(path)
+
+
 def test_the_voice_thresholds_stay_in_the_voice_activity_section_beside_silero(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
     _ = path.write_text(

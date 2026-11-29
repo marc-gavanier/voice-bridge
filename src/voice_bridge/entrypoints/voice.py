@@ -194,7 +194,9 @@ def _ears(settings: Settings, rate: int) -> Ears:
         detector=SileroDetector(
             session=load_silero(str(voice_activity.silero.url), voice_activity.silero.hash), rate=rate
         ),
-        voicing=Voicing(volume_threshold=voice_activity.volume_threshold, probability=voice_activity.voice_probability),
+        voicing=Voicing(
+            volume_threshold=voice_activity.volume_threshold, probability=voice_activity.silero.voice_probability
+        ),
         rules=UtteranceRules(
             silence=settings.end_of_turn.silence,
             longest=voice_activity.longest,

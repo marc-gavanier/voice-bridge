@@ -16,6 +16,7 @@ adapter = "silero"
 [voice_activity.silero]
 url = "https://raw.githubusercontent.com/snakers4/silero-vad/4c00cd14be0ff5b8bd6846a6eec72741aac837f2/src/silero_vad/data/silero_vad.onnx"
 hash = "sha256:597d30b3ec076608d059477bb14cfeffdf951bf5cae370d38f65d33bbfe82004"
+voice_probability = 0.5
 
 [end_of_turn]
 adapter = "silence"

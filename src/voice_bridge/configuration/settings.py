@@ -110,12 +110,12 @@ class SpeechRecognitionSettings(Section):
 class SileroSettings(Section):
     url: HttpUrl = HttpUrl(DEFAULT_SILERO_URL)
     hash: str = "sha256:597d30b3ec076608d059477bb14cfeffdf951bf5cae370d38f65d33bbfe82004"
+    voice_probability: float = 0.5
 
 
 class VoiceActivitySettings(Section):
     adapter: Literal["silero"] = "silero"
     volume_threshold: float = 500.0
-    voice_probability: float = 0.5
     longest: float = 30.0
     shortest_voice: float = 0.3
     preroll: float = 0.3

@@ -161,8 +161,9 @@ chmod 600 ~/.config/voice-bridge/config.toml
 | `transport.mumble.server_certificate` | required | The server certificate the bridge trusts; see below |
 | `transport.mumble.speaker_certificate_hash` | required | The certificate hash of the one person the bridge listens to; see below |
 | `voice_activity.adapter` | `silero` | What tells voice from noise; Silero VAD is the only adapter |
-| `voice_activity.*` | see [`settings.py`](src/voice_bridge/configuration/settings.py) | Thresholds and durations of voice detection, whatever the detector: `volume_threshold`, `voice_probability`, `longest`, `shortest_voice`, `preroll`, `barge_in`, `barge_window`; the start stops when `shortest_voice` exceeds `barge_in`, since an interruption could then be dismissed as too short |
+| `voice_activity.*` | see [`settings.py`](src/voice_bridge/configuration/settings.py) | Thresholds and durations of voice detection, whatever the detector: `volume_threshold`, `longest`, `shortest_voice`, `preroll`, `barge_in`, `barge_window`; the start stops when `shortest_voice` exceeds `barge_in`, since an interruption could then be dismissed as too short |
 | `voice_activity.silero.url`, `voice_activity.silero.hash` | Silero VAD's `silero_vad.onnx` at commit `4c00cd14be0ff5b8bd6846a6eec72741aac837f2` of its repository, `sha256:597d30b3ec076608d059477bb14cfeffdf951bf5cae370d38f65d33bbfe82004` | Where Silero's model is downloaded from on first start, and the hash, in [pooch](https://www.fatiando.org/pooch/)'s `algorithm:digest` form, the download must match or the start stops |
+| `voice_activity.silero.voice_probability` | `0.5` | The probability, as Silero scores it, from which a sound counts as voice, if it is also loud enough |
 | `end_of_turn.adapter` | `silence` | What ends a sentence: `silence` after `end_of_turn.silence`, or `smart_turn`, when [Smart Turn](https://github.com/pipecat-ai/smart-turn) judges, after a short pause, that you have finished, the silence staying as a fallback. Smart Turn's model, 9 MB, is downloaded from Hugging Face on first start |
 | `end_of_turn.silence` | `0.8` | The silence that ends a sentence, and Smart Turn's fallback |
 | `end_of_turn.settle` | `1.2` | The silence after the end of your voice before your words reach Claude with their acknowledgement; speaking again within it holds them back and joins the next words to them, so a pause mid-thought is neither answered nor sent in pieces. Every reply comes that much later |
@@ -257,10 +258,11 @@ An older `config.toml` has sections named after tools, such as `[mumble]`, and a
 - `[mumble]` becomes `[transport.mumble]`.
 - `[whisper]` becomes `[speech_recognition.faster_whisper]`.
 - `[hearing]` splits in two:
-  - `volume_threshold`, `voice_probability`, `longest`, `shortest_voice`, `preroll`, `barge_in` and `barge_window` go to `[voice_activity]`;
+  - `volume_threshold`, `longest`, `shortest_voice`, `preroll`, `barge_in` and `barge_window` go to `[voice_activity]`, and `voice_probability` to `[voice_activity.silero]`;
   - `silence` and `settle` go to `[end_of_turn]`;
   - `smart_turn = true` becomes `adapter = "smart_turn"` in `[end_of_turn]`, and `smart_turn = false` is removed;
   - `short_pause`, `unfinished_silence` and `turn_threshold` go to `[end_of_turn.smart_turn]` with Smart Turn chosen, and are removed otherwise, since that section is refused when Smart Turn is not the adapter.
+- `voice_probability`, once in `[voice_activity]`, goes to `[voice_activity.silero]`: it is Silero's scale, which another detector would not share.
 - `[speech]` splits in two: `gain` and `speed` go to `[speech_synthesis]`; `url`, `model`, `voice`, `timeout` and `health` go to `[speech_synthesis.openai]`.
 - `[speech_synthesis.openai]` also takes two new keys, `connect_timeout` and `first_audio_timeout`, `5.0` and `10.0` by default, which may not exceed `timeout`: an older `timeout` below ten seconds now stops the start unless they are set no higher, and a `timeout` of zero, once accepted, is refused.
 - `[understanding]` keeps `threshold`; `model` and `revision` go to `[understanding.onnx]`, and `stop_flag` to `[assistant.claude_code]`.
