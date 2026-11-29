@@ -103,6 +103,10 @@ def test_a_python_script_names_its_interpreter(head: bytes, interpreter: str) ->
     assert python_interpreter(head) == interpreter
 
 
+def test_an_interpreter_path_not_in_utf_8_is_named_with_its_unknown_bytes_replaced() -> None:
+    assert python_interpreter(b"#!/opt/caf\xe9/bin/python3\n") == "/opt/caf\ufffd/bin/python3"
+
+
 @pytest.mark.parametrize(
     "head",
     [
