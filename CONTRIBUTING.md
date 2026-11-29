@@ -46,7 +46,13 @@ Then open a pull request against `main`. Both CI jobs, `checks` and `secrets`, m
 
 ## Rule changes
 
-A change to a rule or a setting of the repository, such as a check, a linter, the architecture's constraints or an instruction of `AGENTS.md` or of this guide, is justified in its commit message. It is not held back for an approval: once it reaches `main`, CI opens an issue labelled `rule change` for each commit of the push that changes a rule, with that justification, the files and the difference, which the maintainer reviews afterwards. The files it watches are those that `.github/repository-files.json` classifies under `rules`, except `pyproject.toml` when only its dependencies change; the dependency updates of Renovate, whose commits start with `chore(deps)`, are left out.
+A change to a rule or a setting of the repository, such as a check, a linter, the architecture's constraints or an instruction of `AGENTS.md` or of this guide, is justified in its commit message. It is not held back for an approval: once it reaches `main`, CI opens an issue labelled `rule change` for each commit of the push that changes a rule, with that justification, the files and the difference, which the maintainer reviews afterwards. The files it watches are those that `.github/repository-files.json` classifies under `rules`. Neither the commit's message nor its author leaves a file out: only its content does. A file is left out when the commit only raises version numbers in it, such as the updates of Renovate:
+
+- in a workflow, the SHA and the `# vX.Y.Z` of a `uses:` whose action stays the same, to a higher version whose tag, on the action's GitHub repository, points to that SHA;
+- in `.pre-commit-config.yaml`, the SHA and the `# frozen: vX.Y.Z` of a `rev`, line for line so that its hook's repository stays the same, to a higher version whose tag, on that GitHub repository, points to that SHA;
+- in `pyproject.toml`, the versions of the dependencies, extras and dependency groups, with every other setting unchanged: each requirement keeps its name, its extras, its markers and its operators, and each `>=`, `>`, `==` or `~=` moves to a higher version, by the version rules of Python packages; a requirement with no version may gain a lower bound, `>=` or `>`.
+
+Anything else opens the issue: a lower or equal version, a changed or removed operator, any other specifier, a tag that cannot be read or that points elsewhere, or any other change in the same file.
 
 ## Tools, AI included
 

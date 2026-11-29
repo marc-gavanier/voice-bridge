@@ -24,6 +24,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+      - run: uv sync --locked --only-group dev
       - env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -33,28 +37,195 @@ jobs:
           mapfile -t rules < <(jq -r '.rules[]' .github/repository-files.json)
           empty=$(git hash-object -t tree /dev/null)
           body=$(mktemp)
-          without_versions() {
-            git show "$1:pyproject.toml" 2> /dev/null | python3 -I -c '
-          import json, sys, tomllib
-          document = tomllib.loads(sys.stdin.read())
-          document.get("project", {}).pop("dependencies", None)
-          document.get("project", {}).pop("optional-dependencies", None)
-          document.pop("dependency-groups", None)
-          print(json.dumps(document, sort_keys=True))
-          '
+          old_file=$(mktemp)
+          new_file=$(mktemp)
+          only_versions() {
+            git show "$2:$1" > "$old_file" 2> /dev/null &&
+              git show "$3:$1" > "$new_file" 2> /dev/null &&
+              uv run --frozen --no-sync python -I -c '
+          import os
+          import re
+          import subprocess
+          import sys
+          import tomllib
+
+          from packaging.requirements import Requirement
+          from packaging.version import Version
+
+          path, before, after = sys.argv[1:]
+          with open(before, encoding="utf-8") as file:
+              old = file.read()
+          with open(after, encoding="utf-8") as file:
+              new = file.read()
+
+          tag = r"(v[0-9A-Za-z.+-]+)"
+          sha = r"([0-9a-f]{40})"
+          name = r"[A-Za-z0-9_.-]+"
+          action = re.compile(r"( *(?:- )?uses: )(" + name + "/" + name + r")((?:/[^@\s]+)?)@" + sha + " # " + tag)
+          hook = re.compile(r"( *rev: )" + sha + "  # frozen: " + tag)
+          repository = re.compile(r" *- repo: (https://github\.com/" + name + "/" + name + ")")
+          raised = {">=", ">", "==", "~="}
+          tightened = {">=", ">"}
+
+
+          def tagged(url, version):
+              try:
+                  listed = subprocess.run(
+                      ["git", "ls-remote", url, f"refs/tags/{version}", f"refs/tags/{version}^{{}}"],
+                      capture_output=True,
+                      text=True,
+                      timeout=60,
+                      check=True,
+                      env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+                  ).stdout
+              except (OSError, subprocess.SubprocessError):
+                  return None
+              refs = {ref: commit for commit, ref in (line.split("\t") for line in listed.splitlines())}
+              return refs.get(f"refs/tags/{version}^{{}}", refs.get(f"refs/tags/{version}"))
+
+
+          def newer(old_version, new_version):
+              try:
+                  return Version(new_version) > Version(old_version)
+              except ValueError:
+                  return False
+
+
+          def same_action(old_line, new_line, index):
+              old_match = action.fullmatch(old_line)
+              new_match = action.fullmatch(new_line)
+              return (
+                  bool(old_match and new_match)
+                  and old_match.group(1, 2, 3) == new_match.group(1, 2, 3)
+                  and newer(old_match[5], new_match[5])
+                  and tagged(f"https://github.com/{new_match[2]}", new_match[5]) == new_match[4]
+              )
+
+
+          def hook_repository(lines, index):
+              found = [repository.fullmatch(line) for line in reversed(lines[:index]) if line.lstrip().startswith("- repo:")]
+              return found[0][1] if found and found[0] else None
+
+
+          def same_hook(old_line, new_line, index):
+              old_match = hook.fullmatch(old_line)
+              new_match = hook.fullmatch(new_line)
+              url = hook_repository(new.split("\n"), index)
+              return (
+                  bool(old_match and new_match and url)
+                  and old_match[1] == new_match[1]
+                  and newer(old_match[3], new_match[3])
+                  and tagged(url, new_match[3]) == new_match[2]
+              )
+
+
+          def same_lines_but_pins(same_pin):
+              old_lines = old.split("\n")
+              new_lines = new.split("\n")
+              return len(old_lines) == len(new_lines) and all(
+                  old_line == new_line or same_pin(old_line, new_line, index)
+                  for index, (old_line, new_line) in enumerate(zip(old_lines, new_lines, strict=True))
+              )
+
+
+          def operators(requirement):
+              specifiers = list(requirement.specifier)
+              found = {specifier.operator: specifier.version for specifier in specifiers}
+              return found if len(found) == len(specifiers) else None
+
+
+          def raised_specifiers(old_specifiers, new_specifiers):
+              if not old_specifiers:
+                  return bool(new_specifiers) and new_specifiers.keys() <= tightened
+              return (
+                  old_specifiers.keys() == new_specifiers.keys()
+                  and old_specifiers.keys() <= raised
+                  and all(newer(old_specifiers[operator], new_specifiers[operator]) for operator in old_specifiers)
+              )
+
+
+          def same_requirement(old_item, new_item):
+              if old_item == new_item:
+                  return True
+              if not (isinstance(old_item, str) and isinstance(new_item, str)):
+                  return False
+              old_requirement = Requirement(old_item)
+              new_requirement = Requirement(new_item)
+              old_specifiers = operators(old_requirement)
+              new_specifiers = operators(new_requirement)
+              return (
+                  old_requirement.name == new_requirement.name
+                  and old_requirement.extras == new_requirement.extras
+                  and str(old_requirement.marker) == str(new_requirement.marker)
+                  and old_requirement.url is None
+                  and new_requirement.url is None
+                  and old_specifiers is not None
+                  and new_specifiers is not None
+                  and raised_specifiers(old_specifiers, new_specifiers)
+              )
+
+
+          def same_list(old_list, new_list):
+              return (
+                  isinstance(old_list, list)
+                  and isinstance(new_list, list)
+                  and len(old_list) == len(new_list)
+                  and all(same_requirement(old_item, new_item) for old_item, new_item in zip(old_list, new_list, strict=True))
+              )
+
+
+          def same_lists(old_table, new_table):
+              return (
+                  isinstance(old_table, dict)
+                  and isinstance(new_table, dict)
+                  and old_table.keys() == new_table.keys()
+                  and all(same_list(old_table[key], new_table[key]) for key in old_table)
+              )
+
+
+          def without_requirements(document):
+              project = document.get("project", {})
+              return {
+                  **{key: value for key, value in document.items() if key != "dependency-groups"},
+                  "project": {
+                      key: value for key, value in project.items() if key not in {"dependencies", "optional-dependencies"}
+                  },
+              }
+
+
+          def same_project_but_versions():
+              old_document = tomllib.loads(old)
+              new_document = tomllib.loads(new)
+              old_project = old_document.get("project", {})
+              new_project = new_document.get("project", {})
+              return (
+                  without_requirements(old_document) == without_requirements(new_document)
+                  and same_list(old_project.get("dependencies", []), new_project.get("dependencies", []))
+                  and same_lists(old_project.get("optional-dependencies", {}), new_project.get("optional-dependencies", {}))
+                  and same_lists(old_document.get("dependency-groups", {}), new_document.get("dependency-groups", {}))
+              )
+
+
+          if path == "pyproject.toml":
+              sys.exit(0 if same_project_but_versions() else 1)
+          if path == ".pre-commit-config.yaml":
+              sys.exit(0 if same_lines_but_pins(same_hook) else 1)
+          if re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", path):
+              sys.exit(0 if same_lines_but_pins(same_action) else 1)
+          sys.exit(1)
+          ' "$1" "$old_file" "$new_file"
           }
           report() {
-            local sha=$1 parent subject
+            local sha=$1 parent subject file changed
             subject=$(git log -1 --format=%s "$sha")
-            case "$subject" in
-              "chore(deps)"*) return ;;
-            esac
             parent=$(git rev-parse --verify --quiet "$sha^") || parent=$empty
-            mapfile -d '' -t files < <(git diff -z --name-only "$parent" "$sha" -- "${rules[@]}")
-            if printf '%s\0' "${files[@]}" | grep -qzx pyproject.toml &&
-              [ "$(without_versions "$parent")" = "$(without_versions "$sha")" ]; then
-              mapfile -d '' -t files < <(git diff -z --name-only "$parent" "$sha" -- "${rules[@]}" ':!pyproject.toml')
-            fi
+            mapfile -d '' -t changed < <(git diff -z --no-renames --name-only "$parent" "$sha" -- "${rules[@]}")
+            files=()
+            for file in "${changed[@]}"; do
+              if ! only_versions "$file" "$parent" "$sha"; then
+                files+=("$file")
+              fi
+            done
             if [ "${#files[@]}" -eq 0 ]; then
               return
             fi
