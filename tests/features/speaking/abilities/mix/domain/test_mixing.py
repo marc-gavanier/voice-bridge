@@ -156,6 +156,11 @@ def test_the_bridge_s_voice_ramps_the_tools_down() -> None:
     assert pull(mix, len(samples(1, 2)))[0] == samples(100, 75)
 
 
+def test_the_tools_below_silence_ramp_down_towards_it() -> None:
+    mix = ducked_mix((Layer.VOICE, samples(0, 0)), (Layer.TOOLS, samples(-100, -100)))
+    assert pull(mix, len(samples(1, 2)))[0] == samples(-100, -75)
+
+
 def test_the_speaker_s_voice_ramps_the_tools_down() -> None:
     mix = hear(ducked_mix((Layer.TOOLS, samples(100, 100))), talking=True)
     assert pull(mix, len(samples(1, 2)))[0] == samples(100, 75)
