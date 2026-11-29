@@ -56,6 +56,13 @@ Feature: Ducking the sound of the tools
       When nobody speaks for 5 s
       Then the tools play at 1
 
+    Scenario: Speaking again starts the quiet time over
+      Given the speaker talked for 0.2 s over the tools
+      And nobody spoke for 1 s
+      And the bridge spoke for 0.1 s
+      When nobody speaks for 1.5 s
+      Then the tools play at 0.297
+
     Scenario: The sound stays down while the speaker's voice goes on, even when the bridge is silent
       Given the speaker talked for 0.2 s over the tools
       When the speaker goes on talking while the bridge is silent for 3 s

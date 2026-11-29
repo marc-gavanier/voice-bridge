@@ -40,6 +40,11 @@ def nobody_spoke(ducking: Ducking, seconds: float) -> Ducking:
     return nobody_speaking(ducking, seconds)
 
 
+@given(parsers.parse("the bridge spoke for {seconds:g} s"), target_fixture="ducking")
+def bridge_spoke(ducking: Ducking, seconds: float) -> Ducking:
+    return bridge_talking(ducking, seconds)
+
+
 @when(parsers.parse("the speaker talks for {seconds:g} s"), target_fixture="ducking")
 def speaker_talks(ducking: Ducking, seconds: float) -> Ducking:
     return speaker_talking(ducking, seconds)
