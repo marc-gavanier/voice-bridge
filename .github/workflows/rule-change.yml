@@ -230,7 +230,7 @@ jobs:
           sections=$(mktemp -d)
           count=0
           collect() {
-            local sha=$1 parent file changed files
+            local sha=$1 parent file changed files longest
             parent=$(git rev-parse --verify --quiet "$sha^") || parent=$empty
             mapfile -d '' -t changed < <(git diff -z --no-renames --name-only "$parent" "$sha" -- "${rules[@]}")
             files=()
@@ -253,6 +253,8 @@ jobs:
               printf '\n### Difference\n\n'
             } > "$sections/$count.md"
             git diff "$parent" "$sha" -- "${files[@]}" > "$sections/$count.diff"
+            longest=$(awk '{ while (match($0, /`+/)) { if (RLENGTH > m) m = RLENGTH; $0 = substr($0, RSTART + RLENGTH) } } END { print m + 0 }' "$sections/$count.diff")
+            printf '%*s' "$((longest < 4 ? 4 : longest + 1))" '' | tr ' ' '`' > "$sections/$count.fence"
           }
           if [[ $BEFORE =~ ^0+$ ]]; then
             from=
@@ -296,7 +298,7 @@ jobs:
           limit=65536
           note="The difference is cut here: the whole difference of the push is at $whole"
           printf 'The %s to main changes the rules in %s commit(s). Whole difference: %s\n\n' "$origin" "$count" "$whole" > "$sections/header.md"
-          fixed=$(cat "$sections/header.md" "$sections"/[0-9]*.md | wc -c)
+          fixed=$(cat "$sections/header.md" "$sections"/[0-9]*.md "$sections"/[0-9]*.fence "$sections"/[0-9]*.fence | wc -c)
           room=$((limit - fixed - count * (${#note} + 32)))
           left=$count
           while read -r size index; do
@@ -311,14 +313,15 @@ jobs:
             for index in $(seq "$count"); do
               size=$(wc -c < "$sections/$index.diff")
               keep=$(cat "$sections/$index.keep")
+              fence=$(cat "$sections/$index.fence")
               cat "$sections/$index.md"
-              printf '```diff\n'
+              printf '%sdiff\n' "$fence"
               if [ "$keep" -lt "$size" ]; then
                 head -c "$keep" "$sections/$index.diff" | sed '$d'
               else
                 cat "$sections/$index.diff"
               fi
-              printf '\n```\n\n'
+              printf '\n%s\n\n' "$fence"
               if [ "$keep" -lt "$size" ]; then
                 printf '%s\n\n' "$note"
               fi
