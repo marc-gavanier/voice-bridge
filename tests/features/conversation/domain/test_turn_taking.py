@@ -809,3 +809,7 @@ def test_notifications_asked_one_after_the_other_get_tickets_that_follow() -> No
             NotificationAsked(sentence=SECOND, kind="task", expires_after=600.0),
         )
     ) == [0, 1]
+
+
+def test_a_cut_during_a_goodbye_leaves_the_conversation_no_longer_ending() -> None:
+    assert state_after(Asked(sentences=(FIRST,), ending=True), CutAsked(at=1.0)).ending is False
