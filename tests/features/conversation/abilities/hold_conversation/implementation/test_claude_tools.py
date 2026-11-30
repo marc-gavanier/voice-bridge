@@ -7,8 +7,8 @@ from voice_bridge.features.conversation.abilities.hold_conversation.implementati
 )
 
 
-def main_agent_call(tool: str) -> str:
-    return json.dumps({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {}})
+def main_agent_call(tool: str, tool_input: dict[str, str] | None = None) -> str:
+    return json.dumps({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input or {}})
 
 
 def subagent_call(tool: str) -> str:
@@ -16,7 +16,7 @@ def subagent_call(tool: str) -> str:
 
 
 def stopped(tool: str) -> bool:
-    return tool != "mcp__voice__reply"
+    return tool not in AFTER_A_STOP
 
 
 def never_stopped(_tool: str) -> bool:
@@ -79,8 +79,24 @@ def test_a_working_tool_of_a_subagent_runs() -> None:
     assert answer_to(subagent_call("Bash")) is None
 
 
-def test_after_a_stop_only_the_reply_and_stopping_tasks_are_allowed() -> None:
-    assert frozenset({"mcp__voice__reply", "TaskStop"}) == AFTER_A_STOP
+def test_after_a_stop_a_deferred_task_stop_can_be_loaded() -> None:
+    assert answer_to(main_agent_call("ToolSearch", {"query": "select:TaskStop"}), refused=True) is None
+
+
+def test_after_a_stop_a_tool_search_runs_whatever_it_looks_for() -> None:
+    assert answer_to(main_agent_call("ToolSearch", {"query": "select:Bash"}), refused=True) is None
+
+
+def test_after_a_stop_the_tasks_can_be_stopped() -> None:
+    assert answer_to(main_agent_call("TaskStop", {"task_id": "a1"}), refused=True) is None
+
+
+def test_after_a_stop_a_stopped_agent_hands_back_its_report() -> None:
+    assert answer_to(subagent_call("SubagentHandback"), refused=True) is None
+
+
+def test_after_a_stop_only_speaking_loading_tools_stopping_tasks_and_handing_back_are_allowed() -> None:
+    assert frozenset({"mcp__voice__reply", "TaskStop", "ToolSearch", "SubagentHandback"}) == AFTER_A_STOP
 
 
 def test_the_main_agent_keeps_the_channels_tools() -> None:

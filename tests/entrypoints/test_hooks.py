@@ -23,6 +23,9 @@ from voice_bridge.features.conversation.abilities.hold_conversation.implementati
 SCRIPTS = Path(sys.executable).parent
 PROMPT = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "Bonjour"}).encode()
 AGENT_TOOL = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "agent_id": "a1"}).encode()
+LOAD_TASK_STOP = json.dumps(
+    {"hook_event_name": "PreToolUse", "tool_name": "ToolSearch", "tool_input": {"query": "select:TaskStop"}}
+).encode()
 AGENT_COMMAND = json.dumps(
     {
         "hook_event_name": "PreToolUse",
@@ -89,6 +92,18 @@ async def test_the_tool_hook_ignores_a_config_file_it_cannot_read(tmp_path: Path
     arguments = ["--stop-flag", str(stop_flag), "--language", "fr", "--log-file", str(tmp_path / "bridge.log")]
     answer = await run_hook("voice-bridge-tool-hook", arguments, AGENT_TOOL, configured_with_an_unknown_key(tmp_path))
     assert json.loads(answer)["hookSpecificOutput"]["permissionDecisionReason"] == language_pack("fr").stop_refusal
+
+
+async def tool_hook_answer_after_a_stop(home: Path, event: bytes) -> str:
+    stop_flag = home / "stop"
+    _ = stop_flag.write_text("", encoding="utf-8")
+    arguments = ["--stop-flag", str(stop_flag), "--language", "fr", "--log-file", str(home / "bridge.log")]
+    return await run_hook("voice-bridge-tool-hook", arguments, event, dict(os.environ))
+
+
+@pytest.mark.anyio
+async def test_the_tool_hook_lets_a_deferred_task_stop_be_loaded_after_a_stop(tmp_path: Path) -> None:
+    assert await tool_hook_answer_after_a_stop(tmp_path, LOAD_TASK_STOP) == ""
 
 
 @pytest.mark.anyio

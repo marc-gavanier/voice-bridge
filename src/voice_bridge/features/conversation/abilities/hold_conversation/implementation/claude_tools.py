@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 
-AFTER_A_STOP: Final = frozenset({"mcp__voice__reply", "TaskStop"})
+AFTER_A_STOP: Final = frozenset({"mcp__voice__reply", "TaskStop", "ToolSearch", "SubagentHandback"})
 MAIN_AGENT: Final = frozenset(
     {
         "mcp__voice__reply",

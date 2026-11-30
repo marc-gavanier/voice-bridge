@@ -1,7 +1,7 @@
 # ADR-015 — The main agent delegates in voice sessions
 
 **Date**: 2026-11-13
-**Status**: accepted, amended by [ADR-049](ADR-049-each-declared-tool-is-accepted-or-refused-in-the-terminal-before-the-voice-session-opens.md): the main agent also uses the tools of the MCP servers the user accepted
+**Status**: accepted, amended by [ADR-049](ADR-049-each-declared-tool-is-accepted-or-refused-in-the-terminal-before-the-voice-session-opens.md): the main agent also uses the tools of the MCP servers the user accepted; amended by [ADR-062](ADR-062-a-stop-lets-taskstop-be-loaded-and-a-stopped-agent-hand-back.md): after a stop, `ToolSearch` and `SubagentHandback` run too
 
 ## Context
 

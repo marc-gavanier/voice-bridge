@@ -1,7 +1,7 @@
 # ADR-058 — The user's programs drive the bridge on the session bus, and the bridge sets the priority of what is heard
 
 **Date**: 2026-11-30
-**Status**: accepted
+**Status**: accepted, amended by [ADR-062](ADR-062-a-stop-lets-taskstop-be-loaded-and-a-stopped-agent-hand-back.md): after a cut, `ToolSearch` and `SubagentHandback` run too
 
 ## Context
 

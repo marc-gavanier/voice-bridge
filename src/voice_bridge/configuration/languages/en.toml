@@ -1,6 +1,6 @@
 code = "en"
 voice = "neutral_female"
-stop_refusal = "The speaker asked to stop: no tool runs until their next message. Do not retry; say in one sentence what was stopped and what was already done."
+stop_refusal = "The speaker asked to stop: until their next message, no tool runs but reply, TaskStop, ToolSearch to load it, and SubagentHandback. Do not retry; say in one sentence what was stopped and what was already done."
 delegation_refusal = "In a voice session you do not work yourself: hand this task to a background agent, end your turn at once and stay available to talk."
 unanswered = "Claude is not answering: the session is probably waiting for a confirmation on the computer's screen."
 voice_lost = "I have lost my voice: the speech server is not answering."
@@ -94,8 +94,8 @@ at_work = [
 many_at_work = "More than ten tasks running."
 
 [local_control]
-cut_while_talking = "Not the user's words: a program of the user cut the bridge off, and the user did not hear the end of your reply. Every tool but reply and TaskStop is refused until the user's next message: stop the work in progress, stop its background tasks with TaskStop, then wait for the user's next message without calling reply."
-cut_while_silent = "Not the user's words: a program of the user cut the bridge off while it was silent. Every tool but reply and TaskStop is refused until the user's next message: stop the work in progress, stop its background tasks with TaskStop, then wait for the user's next message without calling reply."
+cut_while_talking = "Not the user's words: a program of the user cut the bridge off, and the user did not hear the end of your reply. Every tool but reply, TaskStop, ToolSearch and SubagentHandback is refused until the user's next message: stop the work in progress, stop its background tasks with TaskStop, loaded with ToolSearch if it is deferred, then wait for the user's next message without calling reply."
+cut_while_silent = "Not the user's words: a program of the user cut the bridge off while it was silent. Every tool but reply, TaskStop, ToolSearch and SubagentHandback is refused until the user's next message: stop the work in progress, stop its background tasks with TaskStop, loaded with ToolSearch if it is deferred, then wait for the user's next message without calling reply."
 notification_said = "Not the user's words: a program of the user had the bridge say a notification of kind {kind}, which the user heard. Do not repeat it and do not call reply for this message."
 notification_missed = "Not the user's words: a program of the user asked the bridge to say a notification of kind {kind}, which the user never heard: it found no pause before it expired, or its voice could not be made. At the next suitable moment, tell the user briefly that a {kind} notification came while they could not hear it."
 

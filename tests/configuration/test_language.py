@@ -15,6 +15,7 @@ from voice_bridge.configuration.settings import Language, UnderstandingSettings
 
 LANGUAGES: Final[tuple[Language, ...]] = ("ar", "de", "en", "es", "fr", "hi", "it", "nl", "pt")
 ANNOUNCED_COUNTS: Final = 9
+TOOLS_AFTER_A_STOP: Final = frozenset({"reply", "TaskStop", "ToolSearch", "SubagentHandback"})
 
 
 type RouteOf = Callable[[Language, str], str]
@@ -44,6 +45,30 @@ def test_every_language_tells_claude_where_clips_must_be(language: Language) -> 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_every_language_tells_claude_to_play_audio_files_with_the_play_tool(language: Language) -> None:
     assert " play " in language_pack(language).instructions
+
+
+def tools_named(text: str) -> frozenset[str]:
+    return frozenset(tool for tool in TOOLS_AFTER_A_STOP if tool in text)
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_names_the_tools_left_after_a_stop_in_its_instructions(language: Language) -> None:
+    assert tools_named(language_pack(language).instructions) == TOOLS_AFTER_A_STOP
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_names_the_tools_left_after_a_stop_when_it_refuses_one(language: Language) -> None:
+    assert tools_named(language_pack(language).stop_refusal) == TOOLS_AFTER_A_STOP
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_names_the_tools_left_after_a_cut_while_talking(language: Language) -> None:
+    assert tools_named(language_pack(language).local_control.cut_while_talking) == TOOLS_AFTER_A_STOP
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_names_the_tools_left_after_a_cut_while_silent(language: Language) -> None:
+    assert tools_named(language_pack(language).local_control.cut_while_silent) == TOOLS_AFTER_A_STOP
 
 
 def test_english_says_that_claude_code_does_not_answer_in_english() -> None:
