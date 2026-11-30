@@ -1221,6 +1221,9 @@ def default_config_file() -> Path:
     return user_config_path(APP_NAME) / "config.toml"
 
 
+def read_config(config_file: Path) -> dict[str, object]:
+    return tomllib.loads(config_file.read_text(encoding="utf-8")) if config_file.exists() else {}
+
+
 def load_settings(config_file: Path) -> Settings:
-    from_file = tomllib.loads(config_file.read_text(encoding="utf-8")) if config_file.exists() else {}
-    return Settings.model_validate(from_file)
+    return Settings.model_validate(read_config(config_file))

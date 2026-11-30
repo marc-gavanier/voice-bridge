@@ -1,18 +1,23 @@
 import logging
 import math
+import os
+import signal
 import sys
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, assert_never
 
 import anyio
 
 from voice_bridge.configuration.language import LanguagePack, language_pack, load_instructions
-from voice_bridge.configuration.settings import Settings, load_settings
+from voice_bridge.configuration.reload import Loaded
+from voice_bridge.configuration.settings import Settings, read_config
 from voice_bridge.entrypoints.arguments import config_file
 from voice_bridge.entrypoints.crashes import crash_file_of, watching_crashes, watching_hangs
+from voice_bridge.entrypoints.hangup import reload_on
 from voice_bridge.entrypoints.logs import configure_logging, run_logged
+from voice_bridge.entrypoints.reload import PID_FILE
 from voice_bridge.entrypoints.telemetry import report_errors
 from voice_bridge.entrypoints.transport import Role, build_transport
 from voice_bridge.entrypoints.voice import AssistantSide, audio_source, converse
@@ -32,8 +37,12 @@ from voice_bridge.features.conversation.abilities.hold_conversation.implementati
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.work_board import WorkBoard
 from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file import check_clip
 from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import voice_readiness
+from voice_bridge.libraries.pid_file.pid_file import Taken, Written, written
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncIterable
+    from pathlib import Path
+
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import Prompt
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import Assistant
 
@@ -82,12 +91,36 @@ class _Logged:
         await self.assistant.close()
 
 
-async def serve(settings: Settings, language: LanguagePack) -> None:
+def _log_pid_file(outcome: Written | Taken) -> None:
+    match outcome:
+        case Written(path=path):
+            logger.info("process %d written to %s, where voice-bridge-reload finds it", os.getpid(), path)
+        case Taken(path=path):
+            logger.warning("%s is held by another bridge: voice-bridge-reload reaches that one, not this one", path)
+        case _:
+            assert_never(outcome)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Reloading:
+    config_file: Path
+    running: Loaded
+    hangups: AsyncIterable[object]
+
+
+async def serve(settings: Settings, language: LanguagePack, reloading: _Reloading) -> None:
     updates_in, updates_out = anyio.create_memory_object_stream[SessionUpdate](math.inf)
+    reloads_in, reloads_out = anyio.create_memory_object_stream[Settings](math.inf)
     board = WorkBoard(clock=now)
     transport = build_transport(settings.transport, Role.BRIDGE, anyio.current_time)
     openai = settings.speech_synthesis.openai
-    async with updates_in, updates_out, voice_readiness(str(openai.url), openai.health) as voice_ready:
+    async with (
+        updates_in,
+        updates_out,
+        reloads_in,
+        reloads_out,
+        voice_readiness(str(openai.url), openai.health) as voice_ready,
+    ):
         server = channel_server(
             instructions=load_instructions(
                 settings.assistant.claude_code.instructions_file, default=language.instructions
@@ -113,17 +146,37 @@ async def serve(settings: Settings, language: LanguagePack) -> None:
             )
             async with anyio.create_task_group() as tasks:
                 _ = tasks.start_soon(listen_to_claude, settings.assistant.claude_code.activity_socket, updates_in.send)
-                await converse(settings, language, side, transport)
+                _ = tasks.start_soon(
+                    reload_on,
+                    reloading.hangups,
+                    reloading.config_file,
+                    reloading.running,
+                    os.environ,
+                    reloads_in.send,
+                )
+                await converse(settings, language, side, transport, reloads_out)
                 tasks.cancel_scope.cancel()
 
         await serve_over_stdio(server, talk_to, pid=settings.assistant.claude_code.claude_pid)
 
 
+async def _serve_reloading(settings: Settings, language: LanguagePack, path: Path, file: dict[str, object]) -> None:
+    with anyio.open_signal_receiver(signal.SIGHUP) as hangups, written(PID_FILE) as pid_file:
+        _log_pid_file(pid_file)
+        running = Loaded(settings=settings, file=file)
+        await serve(settings, language, _Reloading(config_file=path, running=running, hangups=hangups))
+
+
 def main() -> None:
-    settings = load_settings(config_file("Talk to this Claude Code session over Mumble.", sys.argv[1:]))
+    path = config_file("Talk to this Claude Code session over Mumble.", sys.argv[1:])
+    file = read_config(path)
+    settings = Settings.model_validate(file)
     configure_logging(settings.log_file, settings.log_retention, settings.logging)
     _ = report_errors()
     with watching_crashes(crash_file_of(settings.log_file)) as watch:
         run_logged(
-            watching_hangs, watch, settings.hang_after, partial(serve, settings, language_pack(settings.language))
+            watching_hangs,
+            watch,
+            settings.hang_after,
+            partial(_serve_reloading, settings, language_pack(settings.language), path, file),
         )

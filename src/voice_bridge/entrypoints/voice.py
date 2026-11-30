@@ -37,6 +37,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     CutAsked,
     Event,
     NotificationAsked,
+    Reconfigured,
     SoundDismissed,
     SpeechEnded,
     SpeechStarted,
@@ -110,7 +111,7 @@ from voice_bridge.features.understanding.domain.meaning import Route
 from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import AsyncIterable, Callable
 
     from anyio.abc import ObjectReceiveStream, ObjectSendStream
     from anyio.streams.memory import MemoryObjectSendStream
@@ -189,43 +190,70 @@ def _log_hearing(each: Dismissed | TurnChecked, silence: float) -> None:
             assert_never(each)
 
 
-def _ears(settings: Settings, rate: int) -> Ears:
+def _voicing(settings: Settings) -> Voicing:
+    voice_activity = settings.voice_activity
+    return Voicing(
+        volume_threshold=voice_activity.volume_threshold, probability=voice_activity.silero.voice_probability
+    )
+
+
+def _rules(settings: Settings) -> UtteranceRules:
     voice_activity = settings.voice_activity
     smart_turn = _smart_turn(settings)
-    return Ears(
-        detector=SileroDetector(
-            session=load_silero(str(voice_activity.silero.url), voice_activity.silero.hash), rate=rate
-        ),
-        voicing=Voicing(
-            volume_threshold=voice_activity.volume_threshold, probability=voice_activity.silero.voice_probability
-        ),
-        rules=UtteranceRules(
-            silence=settings.end_of_turn.silence,
-            longest=voice_activity.longest,
-            shortest_voice=voice_activity.shortest_voice,
-            preroll=voice_activity.preroll,
-            barge_in=voice_activity.barge_in,
-            barge_window=voice_activity.barge_window,
-            short_pause=None if smart_turn is None else smart_turn.short_pause,
-            unfinished_silence=None if smart_turn is None else smart_turn.unfinished_silence,
-        ),
-        rate=rate,
-        turn=_turn(smart_turn, rate),
+    return UtteranceRules(
+        silence=settings.end_of_turn.silence,
+        longest=voice_activity.longest,
+        shortest_voice=voice_activity.shortest_voice,
+        preroll=voice_activity.preroll,
+        barge_in=voice_activity.barge_in,
+        barge_window=voice_activity.barge_window,
+        short_pause=None if smart_turn is None else smart_turn.short_pause,
+        unfinished_silence=None if smart_turn is None else smart_turn.unfinished_silence,
     )
+
+
+def _ears(settings: Settings, rate: int) -> Ears:
+    silero = settings.voice_activity.silero
+    return Ears(
+        detector=SileroDetector(session=load_silero(str(silero.url), silero.hash), rate=rate),
+        voicing=_voicing(settings),
+        rules=_rules(settings),
+        rate=rate,
+        turn=_turn(_smart_turn(settings), rate),
+    )
+
+
+def _tuning(settings: Settings) -> Tuning:
+    smart_turn = _smart_turn(settings)
+    return Tuning(
+        voicing=_voicing(settings),
+        rules=_rules(settings),
+        turn_threshold=None if smart_turn is None else smart_turn.turn_threshold,
+    )
+
+
+def _echo_rules(settings: RapidfuzzEchoFilterSettings) -> EchoRules:
+    return EchoRules(window=settings.window, fewest_words=settings.fewest_words, likeness=settings.likeness)
 
 
 def _echo_filter(settings: Settings) -> RecentSayings | Unfiltered:
     match settings.echo_filter:
-        case RapidfuzzEchoFilterSettings(window=window, fewest_words=fewest_words, likeness=likeness):
+        case RapidfuzzEchoFilterSettings():
             return RecentSayings(
-                likeness=RapidfuzzLikeness(),
-                rules=EchoRules(window=window, fewest_words=fewest_words, likeness=likeness),
-                clock=anyio.current_time,
+                likeness=RapidfuzzLikeness(), rules=_echo_rules(settings.echo_filter), clock=anyio.current_time
             )
         case NoEchoFilterSettings():
             return Unfiltered()
         case _:
             assert_never(settings.echo_filter)
+
+
+def _retune_echo_filter(echo_filter: RecentSayings | Unfiltered, settings: Settings) -> None:
+    match echo_filter, settings.echo_filter:
+        case RecentSayings(), RapidfuzzEchoFilterSettings():
+            echo_filter.rules = _echo_rules(settings.echo_filter)
+        case _:
+            pass
 
 
 async def _transcription(
@@ -334,22 +362,26 @@ def _hold_music(settings: Settings, rate: int, speaker: Channel) -> HoldMusic | 
     )
 
 
-def _mix(settings: ToolSoundSettings, rate: int) -> Mix:
-    def samples(seconds: float) -> int:
-        return max(1, round(seconds * rate))
+def _samples(seconds: float, rate: int) -> int:
+    return max(1, round(seconds * rate))
 
-    return empty_mix(
-        ducking=unducked(
-            DuckingRules(
-                lowered=settings.lowered,
-                drop=samples(settings.drop),
-                fade=samples(settings.fade),
-                quiet=round(settings.quiet * rate),
-                rise=samples(settings.rise),
-            )
-        ),
-        held=samples(settings.held) * SAMPLE_BYTES,
+
+def _ducking(settings: ToolSoundSettings, rate: int) -> DuckingRules:
+    return DuckingRules(
+        lowered=settings.lowered,
+        drop=_samples(settings.drop, rate),
+        fade=_samples(settings.fade, rate),
+        quiet=round(settings.quiet * rate),
+        rise=_samples(settings.rise, rate),
     )
+
+
+def _held(settings: ToolSoundSettings, rate: int) -> int:
+    return _samples(settings.held, rate) * SAMPLE_BYTES
+
+
+def _mix(settings: ToolSoundSettings, rate: int) -> Mix:
+    return empty_mix(ducking=unducked(_ducking(settings, rate)), held=_held(settings, rate))
 
 
 def _tool_capture(settings: ToolSoundSettings, rate: int) -> PipeWireCapture | None:
@@ -405,21 +437,24 @@ async def _take_orders(settings: LocalControlSettings, events: MemoryObjectSendS
             assert_never(settings.adapter)
 
 
+def _routes(settings: Settings, language: LanguagePack) -> tuple[Route, ...]:
+    return tuple(
+        Route(
+            name=route.name,
+            threshold=settings.understanding.threshold if route.threshold is None else route.threshold,
+            stops=route.stops,
+            answers=route.answers,
+        )
+        for route in language.acknowledgements
+    )
+
+
 def _understanding(settings: Settings, language: LanguagePack) -> Understanding:
     routes = language.acknowledgements
     onnx = settings.understanding.onnx
     encoder = load_encoder(onnx.model, onnx.file, onnx.tokenizer, onnx.revision)
     understanding = Understanding(
-        scores=router(encoder, [route.examples for route in routes]),
-        routes=tuple(
-            Route(
-                name=route.name,
-                threshold=settings.understanding.threshold if route.threshold is None else route.threshold,
-                stops=route.stops,
-                answers=route.answers,
-            )
-            for route in routes
-        ),
+        scores=router(encoder, [route.examples for route in routes]), routes=_routes(settings, language)
     )
     logger.info("%d routes understood from %d examples", len(routes), sum(len(route.examples) for route in routes))
     return understanding
@@ -492,6 +527,46 @@ def _stalls_told(telemetry: Telemetry) -> Callable[[float], None]:
     return stalled
 
 
+@dataclass(slots=True, kw_only=True)
+class _Running:
+    settings: Settings
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Tunable:
+    language: LanguagePack
+    rate: int
+    running: _Running
+    player: Player
+    echo_filter: RecentSayings | Unfiltered
+    understanding: Understanding
+    tunings: ObjectSendStream[Tuning]
+    events: ObjectSendStream[Event]
+
+
+async def _retune(tunable: _Tunable, settings: Settings) -> None:
+    tunable.running.settings = settings
+    tunable.player.retune(
+        ducking=_ducking(settings.tool_sound, tunable.rate), held=_held(settings.tool_sound, tunable.rate)
+    )
+    _retune_echo_filter(tunable.echo_filter, settings)
+    tunable.understanding.reroute(_routes(settings, tunable.language))
+    await tunable.tunings.send(_tuning(settings))
+    await tunable.events.send(
+        Reconfigured(
+            settle=settings.end_of_turn.settle,
+            hold_music_delay=settings.hold_music.delay,
+            unanswered_after=settings.assistant.claude_code.unanswered_after,
+        )
+    )
+    logger.info("reloaded settings handed to listening, transcription, the mix and turn taking")
+
+
+async def _retuning(tunable: _Tunable, reloads: AsyncIterable[Settings]) -> None:
+    async for settings in reloads:
+        await _retune(tunable, settings)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AssistantSide:
     assistant: Assistant
@@ -499,7 +574,24 @@ class AssistantSide:
     board: WorkBoard
 
 
-async def converse(settings: Settings, language: LanguagePack, side: AssistantSide, transport: Transport) -> None:
+async def _relay_updates(side: AssistantSide, events: ObjectSendStream[Event]) -> None:
+    async for update in side.updates:
+        match update:
+            case AgentMessageChunk(text=text, recording=recording, closing=closing):
+                recordings = () if recording is None else (recording,)
+                await events.send(Asked(sentences=(*sentences_of(text), *recordings), ending=closing))
+            case _:
+                for event in side.board.events_of(update, anyio.current_time()):
+                    await events.send(event)
+
+
+async def converse(
+    settings: Settings,
+    language: LanguagePack,
+    side: AssistantSide,
+    transport: Transport,
+    reloads: AsyncIterable[Settings],
+) -> None:
     events_in, events_out = anyio.create_memory_object_stream[Event](math.inf)
     frames_in, frames_out = anyio.create_memory_object_stream[Frame](math.inf)
     utterances_in, utterances_out = anyio.create_memory_object_stream[bytes](math.inf)
@@ -518,8 +610,10 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         run_attributes(settings, voice=openai.voice or language.voice, pace=PACE_METHOD),
     )
 
+    running = _Running(settings=settings)
+
     async def heard(each: Heard) -> None:
-        await _route(each, events_in, utterances_in, settings.end_of_turn.silence, player)
+        await _route(each, events_in, utterances_in, running.settings.end_of_turn.silence, player)
 
     async def transcribed(text: str, *, noise: bool) -> None:
         meaning = None if noise else understanding(text)
@@ -531,16 +625,6 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
                 text=text, at=anyio.current_time(), noise=noise, stops=stops, answered=answered, approving=approving
             )
         )
-
-    async def relay_updates() -> None:
-        async for update in side.updates:
-            match update:
-                case AgentMessageChunk(text=text, recording=recording, closing=closing):
-                    recordings = () if recording is None else (recording,)
-                    await events_in.send(Asked(sentences=(*sentences_of(text), *recordings), ending=closing))
-                case _:
-                    for event in side.board.events_of(update, anyio.current_time()):
-                        await events_in.send(event)
 
     async with (
         events_in,
@@ -633,6 +717,20 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         )
         _ = tasks.start_soon(transcribe_utterances, transcription, utterances_out, transcribed)
         _ = tasks.start_soon(hold_conversation, mouth, events_out, events_in.clone())
-        _ = tasks.start_soon(relay_updates)
+        _ = tasks.start_soon(_relay_updates, side, events_in)
         _ = tasks.start_soon(_take_orders, settings.local_control, events_in)
         _ = tasks.start_soon(greet)
+        _ = tasks.start_soon(
+            _retuning,
+            _Tunable(
+                language=language,
+                rate=transport.rate,
+                running=running,
+                player=player,
+                echo_filter=echo_filter,
+                understanding=understanding,
+                tunings=tunings_in,
+                events=events_in,
+            ),
+            reloads,
+        )

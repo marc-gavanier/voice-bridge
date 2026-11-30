@@ -27,10 +27,12 @@ def now() -> datetime:
 
 async def rehearse(settings: Settings, language: LanguagePack) -> None:
     said_in, said_out = anyio.create_memory_object_stream[SessionUpdate](math.inf)
-    async with said_in, said_out:
+    no_reloads_in, no_reloads = anyio.create_memory_object_stream[Settings](0)
+    no_reloads_in.close()
+    async with said_in, said_out, no_reloads:
         side = AssistantSide(assistant=Echo(updates=said_in), updates=said_out, board=WorkBoard(clock=now))
         transport = build_transport(settings.transport, Role.REHEARSAL, anyio.current_time)
-        await converse(settings, language, side, transport)
+        await converse(settings, language, side, transport, no_reloads)
 
 
 def main() -> None:
