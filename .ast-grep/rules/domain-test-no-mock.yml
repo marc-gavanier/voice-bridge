@@ -1,0 +1,27 @@
+id: domain-test-no-mock
+language: python
+severity: error
+message: A test of the domain passes fakes typed with its ports, never mocks.
+files: ["tests/**/domain/**/*.py"]
+rule:
+  any:
+    - kind: dotted_name
+      regex: ^(unittest\.mock|pytest_mock)(\.|$)
+      inside:
+        any:
+          - kind: import_statement
+          - kind: import_from_statement
+        stopBy: end
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: ^unittest$
+        - has:
+            field: name
+            regex: ^mock$
+    - kind: identifier
+      regex: ^mocker$
+      inside:
+        kind: parameters
+        stopBy: end

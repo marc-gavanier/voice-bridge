@@ -1,0 +1,7 @@
+id: domain-no-raise
+language: python
+severity: error
+message: The domain raises no exception; return a refusal as a value.
+files: ["src/voice_bridge/features/**/domain/**/*.py"]
+rule:
+  kind: raise_statement

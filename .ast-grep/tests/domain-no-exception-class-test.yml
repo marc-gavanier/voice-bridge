@@ -1,0 +1,16 @@
+id: domain-no-exception-class
+valid:
+  - |
+    @dataclass(frozen=True, slots=True, kw_only=True)
+    class Malformed:
+        text: str
+invalid:
+  - |
+    class Malformed(ValueError):
+        pass
+  - |
+    class Refused(Exception):
+        pass
+  - |
+    class Odd(errors.DomainError):
+        pass

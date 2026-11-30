@@ -1,0 +1,19 @@
+id: domain-only-value-classes
+language: python
+severity: error
+message: The domain declares only frozen dataclasses, Protocol and Enum classes.
+files: ["src/voice_bridge/features/**/domain/**/*.py"]
+rule:
+  kind: class_definition
+  not:
+    any:
+      - inside:
+          kind: decorated_definition
+          has:
+            kind: decorator
+            regex: (?s)^@dataclass\(.*\bfrozen=True\b
+      - has:
+          field: superclasses
+          has:
+            kind: identifier
+            regex: ^(Protocol|Enum|StrEnum|IntEnum)$

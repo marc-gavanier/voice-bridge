@@ -85,6 +85,8 @@ jobs:
       - *sync
       - run: uv run --frozen lint-imports
       - run: uv run --frozen alint check
+      - run: uv run --frozen ast-grep scan
+      - run: uv run --frozen ast-grep test --skip-snapshot-tests
       - run: uv run --frozen deptry src
 
   tests:

@@ -75,6 +75,18 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: ast-grep
+        name: domain purity
+        entry: uv run --frozen ast-grep scan
+        language: system
+        types_or: [python, yaml]
+        pass_filenames: false
+      - id: ast-grep-test
+        name: domain purity rules
+        entry: uv run --frozen ast-grep test --skip-snapshot-tests
+        language: system
+        files: ^(sgconfig\.yml|\.ast-grep/)
+        pass_filenames: false
       - id: deptry
         name: deptry
         entry: uv run --frozen deptry src

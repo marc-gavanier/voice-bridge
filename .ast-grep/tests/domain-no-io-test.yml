@@ -1,0 +1,15 @@
+id: domain-no-io
+valid:
+  - |
+    def shown(text: str) -> str:
+        return text.strip()
+invalid:
+  - |
+    def shown(text: str) -> None:
+        print(text)
+  - |
+    def read(path: str) -> str:
+        return open(path).read()
+  - |
+    def asked() -> str:
+        return input()

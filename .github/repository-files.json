@@ -1,6 +1,7 @@
 {
   "rules": [
     ".alint.yml",
+    ".ast-grep",
     ".editorconfig",
     ".github",
     ".gitignore",
@@ -11,6 +12,7 @@
     "docs",
     "pyproject.toml",
     "renovate.json",
+    "sgconfig.yml",
     "tests/architecture"
   ],
   "others": [

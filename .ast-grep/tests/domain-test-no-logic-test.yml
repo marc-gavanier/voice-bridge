@@ -1,0 +1,30 @@
+id: domain-test-no-logic
+valid:
+  - |
+    def test_a_said_sentence_is_played() -> None:
+        assert played(said()) == expected()
+  - |
+    def said_many(count: int) -> tuple[str, ...]:
+        result = ()
+        for index in range(count):
+            result = (*result, str(index))
+        return result
+invalid:
+  - |
+    def test_each_sentence_is_played() -> None:
+        for sentence in sentences():
+            assert played(sentence)
+  - |
+    def test_a_sentence_is_played() -> None:
+        while waiting():
+            step()
+  - |
+    def test_a_sentence_is_played() -> None:
+        if ready():
+            assert played()
+  - |
+    def test_a_sentence_is_played() -> None:
+        try:
+            played()
+        except ValueError:
+            pass

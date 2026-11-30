@@ -1,0 +1,17 @@
+id: domain-test-no-logic
+language: python
+severity: error
+message: A test of the domain holds no loop, branch nor try; build its inputs in a named helper.
+files: ["tests/**/domain/**/*.py"]
+rule:
+  any:
+    - kind: for_statement
+    - kind: while_statement
+    - kind: if_statement
+    - kind: try_statement
+  inside:
+    kind: function_definition
+    stopBy: end
+    has:
+      field: name
+      regex: ^test_

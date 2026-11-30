@@ -1,0 +1,9 @@
+id: domain-no-default-parameter
+language: python
+severity: error
+message: The domain gives no default value; the caller passes every argument.
+files: ["src/voice_bridge/features/**/domain/**/*.py"]
+rule:
+  any:
+    - kind: default_parameter
+    - kind: typed_default_parameter

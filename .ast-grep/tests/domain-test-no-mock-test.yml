@@ -1,0 +1,21 @@
+id: domain-test-no-mock
+valid:
+  - |
+    from tests.fixtures.fakes import FakeSpeaker
+  - |
+    from unittest import TestCase
+invalid:
+  - |
+    from unittest.mock import Mock
+  - |
+    from unittest import mock
+  - |
+    import unittest.mock
+  - |
+    from pytest_mock import MockerFixture
+  - |
+    def test_a_sentence_is_played(mocker) -> None:
+        assert mocker
+  - |
+    def test_a_sentence_is_played(mocker: MockerFixture) -> None:
+        assert mocker

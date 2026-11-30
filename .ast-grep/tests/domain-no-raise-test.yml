@@ -1,0 +1,12 @@
+id: domain-no-raise
+valid:
+  - |
+    def parse(text: str) -> int | Malformed:
+        return Malformed(text=text)
+invalid:
+  - |
+    def parse(text: str) -> int:
+        raise ValueError(text)
+  - |
+    def parse(text: str) -> int:
+        raise

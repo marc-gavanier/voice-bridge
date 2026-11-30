@@ -70,6 +70,7 @@ sentry = [
 [dependency-groups]
 dev = [
     "alint>=0.20.1",
+    "ast-grep-cli>=0.51.3",
     "basedpyright>=1.40.2",
     "commitizen>=4.19.3",
     "deptry>=0.25.1",

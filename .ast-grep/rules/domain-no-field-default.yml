@@ -1,0 +1,21 @@
+id: domain-no-field-default
+language: python
+severity: error
+message: A value of the domain gives no default to its fields; settings or a named initial value hold it.
+files: ["src/voice_bridge/features/**/domain/**/*.py"]
+rule:
+  kind: assignment
+  has:
+    field: right
+    regex: .
+  inside:
+    kind: expression_statement
+    inside:
+      kind: block
+      inside:
+        kind: class_definition
+        not:
+          has:
+            field: superclasses
+            has:
+              regex: Enum$

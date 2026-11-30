@@ -1,0 +1,11 @@
+id: domain-no-exception-class
+language: python
+severity: error
+message: The domain declares no exception; a refusal is a frozen dataclass naming the reason.
+files: ["src/voice_bridge/features/**/domain/**/*.py"]
+rule:
+  kind: class_definition
+  has:
+    field: superclasses
+    has:
+      regex: (Exception|Error|Warning)$

@@ -1,0 +1,14 @@
+id: domain-no-default-parameter
+valid:
+  - |
+    def step(state: State, *, finished: bool) -> State:
+        return state
+invalid:
+  - |
+    def step(state: State, *, finished: bool = False) -> State:
+        return state
+  - |
+    def step(state, commands=()):
+        return state
+  - |
+    later = lambda state, at=0.0: state

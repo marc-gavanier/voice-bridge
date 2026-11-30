@@ -1,0 +1,38 @@
+id: domain-only-value-classes
+valid:
+  - |
+    @dataclass(frozen=True, slots=True, kw_only=True)
+    class Rules:
+        silence: float
+  - |
+    class Speaker(Protocol):
+        def speak(self, text: str) -> None: ...
+  - |
+    class Kind(Enum):
+        SAID = "said"
+  - |
+    class Kind(StrEnum):
+        SAID = "said"
+  - |
+    @dataclass(
+        frozen=True,
+        slots=True,
+        kw_only=True,
+    )
+    class Rules:
+        silence: float
+invalid:
+  - |
+    class Counter:
+        count: int
+  - |
+    @dataclass(slots=True)
+    class Mutable:
+        count: int
+  - |
+    @dataclass(frozen=False)
+    class Mutable:
+        count: int
+  - |
+    class Refused(Exception):
+        pass
