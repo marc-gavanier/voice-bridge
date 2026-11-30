@@ -110,6 +110,7 @@ select = ["ALL"]
 ignore = ["D", "CPY", "COM812"]
 
 [tool.ruff.lint.per-file-ignores]
+"!src/voice_bridge/features/**/domain/**" = ["TID251"]
 "tests/**" = ["S101", "PLR2004", "INP001", "TC001", "TC002", "TC003"]
 "src/voice_bridge/entrypoints/telemetry.py" = ["PLC0415"]
 "src/voice_bridge/features/control/abilities/describe_tools/implementation/dbus_description.py" = ["S314"]
@@ -119,6 +120,18 @@ runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseS
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"time".msg = "The domain reads no clock: time enters it as data."
+"datetime.datetime.now".msg = "The domain reads no clock: time enters it as data."
+"datetime.datetime.today".msg = "The domain reads no clock: time enters it as data."
+"datetime.datetime.utcnow".msg = "The domain reads no clock: time enters it as data."
+"datetime.date.today".msg = "The domain reads no clock: time enters it as data."
+"random".msg = "The domain draws nothing at random: a draw enters it as data."
+"secrets".msg = "The domain draws nothing at random: a draw enters it as data."
+"uuid.uuid1".msg = "The domain draws no identifier: it enters it as data."
+"uuid.uuid4".msg = "The domain draws no identifier: it enters it as data."
+"pathlib.Path".msg = "The domain reads and writes no file: name paths with PurePath."
 
 [tool.basedpyright]
 typeCheckingMode = "all"
