@@ -9,6 +9,7 @@ from voice_bridge.features.control.abilities.authorize_tools.implementation.prog
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import sheet_of
 from voice_bridge.features.control.abilities.describe_tools.implementation.argcomplete import Argcomplete
 from voice_bridge.features.control.abilities.describe_tools.implementation.cobra import Cobra
+from voice_bridge.features.control.abilities.describe_tools.implementation.dbus_description import DbusDescription
 from voice_bridge.features.control.abilities.describe_tools.implementation.dbus_introspection import (
     DbusIntrospection,
 )
@@ -16,6 +17,7 @@ from voice_bridge.features.control.abilities.describe_tools.implementation.descr
 from voice_bridge.features.control.abilities.describe_tools.implementation.mcp_stdio import McpStdio
 from voice_bridge.features.control.abilities.describe_tools.implementation.sheet_directory import SheetDirectory
 from voice_bridge.features.control.domain.tool import McpServer, Tool
+from voice_bridge.features.control.implementation.documents import HttpsFetch, LinkedDocuments
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -58,10 +60,11 @@ def ledger(settings: CommandSheetsSettings) -> LedgerFile:
     return LedgerFile(settings.directory / STATE_FILE)
 
 
-def _sources(settings: CommandSheetsSettings) -> tuple[CommandSource, ...]:
+def _sources(settings: CommandSheetsSettings, documents: LinkedDocuments) -> tuple[CommandSource, ...]:
+    live = DbusIntrospection(timeout=settings.dbus.timeout, largest=settings.dbus.largest)
     built: dict[str, CommandSource] = {
         "mcp": McpStdio(timeout=settings.mcp.timeout, errlog=sys.stderr),
-        "dbus": DbusIntrospection(timeout=settings.dbus.timeout, largest=settings.dbus.largest),
+        "dbus": DbusDescription(documents=documents, live=live),
         "cobra": Cobra(timeout=settings.cobra.timeout, depth=settings.cobra.depth, largest=settings.cobra.largest),
         "argcomplete": Argcomplete(
             timeout=settings.argcomplete.timeout,
@@ -109,9 +112,10 @@ class SourcedSheets:
 
 
 def authorization(settings: CommandSheetsSettings, consent: Consent) -> Authorization:
+    documents = LinkedDocuments(fetch=HttpsFetch(timeout=settings.dbus.timeout))
     return Authorization(
         consent=consent,
-        sheets=SourcedSheets(sources=_sources(settings), shelf=SheetDirectory(settings.directory)),
+        sheets=SourcedSheets(sources=_sources(settings, documents), shelf=SheetDirectory(settings.directory)),
         ledger=ledger(settings),
         programs=ProgramFiles(),
     )
