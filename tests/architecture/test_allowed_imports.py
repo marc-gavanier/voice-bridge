@@ -17,6 +17,7 @@ DOMAIN_STANDARD_LIBRARY: Final = frozenset(
         "datetime",
         "enum",
         "functools",
+        "hashlib",
         "itertools",
         "json",
         "math",
