@@ -2,10 +2,13 @@ import re
 from dataclasses import dataclass
 from functools import reduce
 from itertools import takewhile
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Final
+
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_INPUT, Command, Json
+from voice_bridge.features.control.domain.action import DesktopLaunch, Targets
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
 
 GROUP: Final = "[Desktop Entry]"
 ENTRY: Final = re.compile(r"([A-Za-z0-9-]+) *= *(.*)")
@@ -20,8 +23,9 @@ STRING_ESCAPE: Final = re.compile(r"\\(.?)", re.DOTALL)
 QUOTED_ESCAPE: Final = re.compile(r"\\(.)", re.DOTALL)
 PERCENT: Final = re.compile(r"%(.?)", re.DOTALL)
 TARGETS: Final[dict[str, Targets]] = {"f": "file", "F": "files", "u": "uri", "U": "uris"}
-
-type Targets = Literal["file", "files", "uri", "uris"]
+SINGLE: Final = frozenset({"file", "uri"})
+URIS: Final = "Absolute paths, or absolute URIs with their scheme, such as a file, https or rtsp address"
+FILES: Final = "Absolute paths of local files, or absolute URIs that GIO can turn into local files"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -134,3 +138,23 @@ def desktop_entry(text: str) -> DesktopEntry | None:
 def targets_of(arguments: Sequence[Argument]) -> Targets | None:
     codes = (part.code for argument in arguments for part in argument if isinstance(part, FieldCode))
     return next((TARGETS[code] for code in codes if code in TARGETS), None)
+
+
+def _input(targets: Targets | None) -> Mapping[str, Json]:
+    if targets is None:
+        return NO_INPUT
+    limit: dict[str, Json] = {"maxItems": 1} if targets in SINGLE else {}
+    described = FILES if targets.startswith("file") else URIS
+    listing: dict[str, Json] = {"type": "array", "items": {"type": "string"}, **limit, "description": described}
+    return {"type": "object", "properties": {"targets": listing}, "additionalProperties": False}
+
+
+def launch_command(entry: DesktopEntry, path: str) -> Command:
+    targets = targets_of(entry.arguments)
+    return Command(
+        name="launch",
+        title=f"Launch {entry.name}",
+        description=entry.comment,
+        input_schema=_input(targets),
+        action=DesktopLaunch(entry=path, targets=targets),
+    )

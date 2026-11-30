@@ -32,4 +32,13 @@ class DbusProperty:
     operation: Literal["get", "set"]
 
 
-type Action = Argv | McpTool | DbusMethod | DbusProperty
+type Targets = Literal["file", "files", "uri", "uris"]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DesktopLaunch:
+    entry: str
+    targets: Targets | None
+
+
+type Action = Argv | McpTool | DbusMethod | DbusProperty | DesktopLaunch

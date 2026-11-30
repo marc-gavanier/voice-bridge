@@ -7,10 +7,16 @@ from typing import Final
 import mcp_types
 
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, Sheet
-from voice_bridge.features.control.domain.action import Action, Argv, DbusMethod, DbusProperty, McpTool
+from voice_bridge.features.control.domain.action import Action, Argv, DbusMethod, DbusProperty, DesktopLaunch, McpTool
 
 META: Final = "voice-bridge"
-KINDS: Final = {Argv: "argv", McpTool: "mcp-tool", DbusMethod: "dbus-method", DbusProperty: "dbus-property"}
+KINDS: Final = {
+    Argv: "argv",
+    McpTool: "mcp-tool",
+    DbusMethod: "dbus-method",
+    DbusProperty: "dbus-property",
+    DesktopLaunch: "desktop-launch",
+}
 
 
 def _action(action: Action) -> dict[str, object]:

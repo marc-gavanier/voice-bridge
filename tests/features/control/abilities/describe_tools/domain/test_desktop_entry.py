@@ -3,15 +3,21 @@ from typing import Final
 import pytest
 
 from voice_bridge.features.control.abilities.describe_tools.domain.desktop_entry import (
+    FILES,
+    URIS,
+    Argument,
     DesktopEntry,
     FieldCode,
     MalformedExecError,
     desktop_entry,
     exec_arguments,
     group_entries,
+    launch_command,
     targets_of,
     unescaped,
 )
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command
+from voice_bridge.features.control.domain.action import DesktopLaunch
 
 VLC: Final = """[Desktop Entry]
 Version=1.0
@@ -160,3 +166,41 @@ def test_an_application_without_a_field_code_for_files_takes_none() -> None:
 
 def test_the_first_field_code_for_files_tells_what_the_application_takes() -> None:
     assert targets_of(exec_arguments("vlc %U %f")) == "uris"
+
+
+def player(*arguments: Argument) -> DesktopEntry:
+    return DesktopEntry(name="VLC media player", comment="Read your streams", arguments=arguments, try_exec=None)
+
+
+ENTRY_PATH: Final = "/usr/share/applications/vlc.desktop"
+
+
+def test_an_application_without_files_is_launched_with_nothing() -> None:
+    assert launch_command(player(("vlc",)), ENTRY_PATH) == Command(
+        name="launch",
+        title="Launch VLC media player",
+        description="Read your streams",
+        action=DesktopLaunch(entry=ENTRY_PATH, targets=None),
+    )
+
+
+def test_an_application_taking_addresses_is_launched_with_any_number_of_them() -> None:
+    assert launch_command(player(("vlc",), (FieldCode(code="U"),)), ENTRY_PATH).input_schema == {
+        "type": "object",
+        "properties": {"targets": {"type": "array", "items": {"type": "string"}, "description": URIS}},
+        "additionalProperties": False,
+    }
+
+
+def test_an_application_taking_one_file_is_launched_with_at_most_one() -> None:
+    assert launch_command(player(("vlc",), (FieldCode(code="f"),)), ENTRY_PATH).input_schema == {
+        "type": "object",
+        "properties": {"targets": {"type": "array", "items": {"type": "string"}, "maxItems": 1, "description": FILES}},
+        "additionalProperties": False,
+    }
+
+
+def test_the_launch_remembers_what_the_application_takes() -> None:
+    assert launch_command(player(("vlc",), (FieldCode(code="u"),)), ENTRY_PATH).action == DesktopLaunch(
+        entry=ENTRY_PATH, targets="uri"
+    )

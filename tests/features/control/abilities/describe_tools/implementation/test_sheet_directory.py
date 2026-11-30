@@ -9,7 +9,7 @@ from voice_bridge.features.control.abilities.describe_tools.implementation.sheet
     SheetDirectory,
     sheet_document,
 )
-from voice_bridge.features.control.domain.action import Argv, DbusMethod, DbusProperty, McpTool
+from voice_bridge.features.control.domain.action import Argv, DbusMethod, DbusProperty, DesktopLaunch, McpTool
 
 PAUSE = Command(
     name="org.mpris.MediaPlayer2.Player.Pause",
@@ -42,11 +42,16 @@ LAP = Command(
     hints=Hints(read_only=False, destructive=False, idempotent=True, open_world=False),
     action=McpTool(name="lap"),
 )
+LAUNCH = Command(
+    name="launch",
+    title="Launch VLC media player",
+    action=DesktopLaunch(entry="/usr/share/applications/vlc.desktop", targets="uris"),
+)
 SHEET = Sheet(
     alias="VLC",
     source="dbus",
     tried=(failed("mcp", "no MCP server declared"), listed("dbus", (PAUSE, VOLUME))),
-    commands=(PAUSE, VOLUME, CREATE, LAP),
+    commands=(PAUSE, VOLUME, CREATE, LAP, LAUNCH),
 )
 
 
@@ -60,6 +65,7 @@ def test_a_sheet_is_a_valid_mcp_tool_listing() -> None:
         "org.mpris.MediaPlayer2.Player.Volume.Get",
         "pr.create",
         "lap",
+        "launch",
     ]
 
 
@@ -100,6 +106,7 @@ def test_each_command_says_how_it_is_run() -> None:
         },
         {"kind": "argv", "argv": ["/usr/bin/gh", "pr"]},
         {"kind": "mcp-tool", "name": "lap"},
+        {"kind": "desktop-launch", "entry": "/usr/share/applications/vlc.desktop", "targets": "uris"},
     ]
 
 
