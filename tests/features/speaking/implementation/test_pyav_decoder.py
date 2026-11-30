@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from voice_bridge.features.speaking.domain.audio import UnreadableAudioError
+from voice_bridge.features.speaking.domain.audio import AudioUnreadable
 from voice_bridge.features.speaking.implementation.pyav_decoder import decode_audio
 from voice_bridge.libraries.audio.pcm import duration
 
@@ -22,8 +22,22 @@ def written(path: Path, rate: int, seconds: float) -> Path:
     return path
 
 
+def pcm_of(frame: bytes | AudioUnreadable) -> bytes:
+    assert isinstance(frame, bytes)
+    return frame
+
+
 def decoded(path: Path) -> bytes:
-    return b"".join(decode_audio(str(path), RATE))
+    return b"".join(pcm_of(frame) for frame in decode_audio(str(path), RATE))
+
+
+def last_frame(path: Path) -> bytes | AudioUnreadable:
+    return list(decode_audio(str(path), RATE))[-1]
+
+
+def reason_of(frame: bytes | AudioUnreadable) -> str:
+    assert isinstance(frame, AudioUnreadable)
+    return frame.reason
 
 
 def test_a_file_is_decoded_as_mono_pcm_at_the_rate_asked(tmp_path: Path) -> None:
@@ -51,11 +65,9 @@ def not_audio(path: Path) -> Path:
     return path
 
 
-def test_a_file_that_is_not_audio_is_unreadable(tmp_path: Path) -> None:
-    with pytest.raises(UnreadableAudioError):
-        _ = decoded(not_audio(tmp_path / "notes.mp3"))
+def test_a_file_that_is_not_audio_ends_its_frames_as_unreadable(tmp_path: Path) -> None:
+    assert isinstance(last_frame(not_audio(tmp_path / "notes.mp3")), AudioUnreadable)
 
 
 def test_an_unreadable_file_says_what_ffmpeg_found(tmp_path: Path) -> None:
-    with pytest.raises(UnreadableAudioError, match="Invalid data found when processing input"):
-        _ = decoded(not_audio(tmp_path / "notes.mp3"))
+    assert "Invalid data found when processing input" in reason_of(last_frame(not_audio(tmp_path / "notes.mp3")))

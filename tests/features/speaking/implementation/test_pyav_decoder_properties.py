@@ -6,6 +6,7 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from voice_bridge.features.speaking.domain.audio import AudioUnreadable
 from voice_bridge.features.speaking.implementation.pyav_decoder import decode_audio
 from voice_bridge.libraries.audio.pcm import duration
 
@@ -23,10 +24,15 @@ def noise(path: Path, rate: int, seconds: float, seed: int) -> Path:
     return path
 
 
+def pcm_of(frame: bytes | AudioUnreadable) -> bytes:
+    assert isinstance(frame, bytes)
+    return frame
+
+
 def decoded_duration(rate: int, seconds: float, seed: int) -> float:
     with tempfile.TemporaryDirectory() as directory:
         path = noise(Path(directory) / "noise.wav", rate, seconds, seed)
-        return duration(b"".join(decode_audio(str(path), RATE)), RATE)
+        return duration(b"".join(pcm_of(frame) for frame in decode_audio(str(path), RATE)), RATE)
 
 
 @settings(deadline=None, max_examples=50)

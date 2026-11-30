@@ -10,7 +10,7 @@ from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file
     Pace,
     check_clip,
 )
-from voice_bridge.features.speaking.domain.audio import Audio, AudioRefusedError, UnreadableAudioError
+from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
 from voice_bridge.libraries.audio.pcm import level
 
 RATE = 48000
@@ -24,31 +24,27 @@ def tone(seconds: float) -> bytes:
     return (np.sin(np.linspace(0, 440 * 2 * np.pi * seconds, int(RATE * seconds))) * 16000).astype(np.int16).tobytes()
 
 
-class Unreadable:
-    def __iter__(self) -> Iterator[bytes]:
-        return self
-
-    def __next__(self) -> bytes:
-        message = "Invalid data found when processing input"
-        raise UnreadableAudioError(message)
+UNREADABLE = AudioUnreadable(reason="Invalid data found when processing input")
 
 
-def broken_after(*pieces: bytes) -> Iterator[bytes]:
-    yield from pieces
-    message = "Invalid data found when processing input"
-    raise UnreadableAudioError(message)
+def unreadable() -> Iterator[bytes | AudioUnreadable]:
+    return iter([UNREADABLE])
+
+
+def broken_after(*pieces: bytes) -> Iterator[bytes | AudioUnreadable]:
+    return iter([*pieces, UNREADABLE])
 
 
 @dataclass
 class FoundSource:
-    frames: Callable[[], Iterator[bytes]]
+    frames: Callable[[], Iterator[bytes | AudioUnreadable]]
     asked: list[str] = field(default_factory=list)
 
-    def find(self, asked: str, /) -> Audio:
+    def find(self, asked: str, /) -> Audio | AudioRefused:
         self.asked.append(asked)
         return Audio(name="sample.wav", frames=self.frames())
 
-    def pick(self) -> Audio:
+    def pick(self) -> Audio | AudioRefused:
         return self.find(CLIP)
 
 
@@ -57,11 +53,10 @@ def holding(*pieces: bytes) -> FoundSource:
 
 
 class RefusingSource:
-    def find(self, asked: str, /) -> Audio:
-        message = f"{asked} is not a file"
-        raise AudioRefusedError(message)
+    def find(self, asked: str, /) -> Audio | AudioRefused:
+        return AudioRefused(reason=f"{asked} is not a file")
 
-    def pick(self) -> Audio:
+    def pick(self) -> Audio | AudioRefused:
         return self.find(CLIP)
 
 
@@ -118,13 +113,13 @@ def test_a_clip_whose_sound_follows_empty_frames_is_accepted() -> None:
 
 
 def test_a_clip_the_source_refuses_is_refused_with_its_reason() -> None:
-    with pytest.raises(AudioRefusedError, match=f"^{CLIP} is not a file$"):
+    with pytest.raises(ClipRefusedError, match=f"^{CLIP} is not a file$"):
         check_clip(CLIP, source=RefusingSource())
 
 
 def test_a_clip_the_decoder_cannot_read_is_refused() -> None:
     with pytest.raises(ClipRefusedError, match=f"^{CLIP} holds no audio FFmpeg can read$"):
-        check_clip(CLIP, source=FoundSource(frames=Unreadable))
+        check_clip(CLIP, source=FoundSource(frames=unreadable))
 
 
 def test_a_clip_without_sound_is_refused() -> None:

@@ -88,6 +88,7 @@ from voice_bridge.features.speaking.abilities.speak.implementation.speak import 
     voice_of,
     voice_streamed,
 )
+from voice_bridge.features.speaking.domain.audio import AudioRefused, AudioUnreadable
 from voice_bridge.features.speaking.implementation.audio_file import AudioFile
 from voice_bridge.features.speaking.implementation.audio_folder import AudioFolder
 from voice_bridge.features.speaking.implementation.pyav_decoder import decode_audio
@@ -124,6 +125,11 @@ if TYPE_CHECKING:
     from voice_bridge.features.understanding.abilities.understand.domain.ports import Flag
 
 logger = logging.getLogger(__name__)
+
+
+class HoldMusicError(ValueError):
+    pass
+
 
 PATIENCE: Final = 0.05
 
@@ -283,9 +289,13 @@ async def _hold_music(settings: Settings, rate: int, speaker: Channel) -> HoldMu
     hold_music = settings.hold_music
     if hold_music.source is None:
         return None
-    track = await anyio.to_thread.run_sync(
+    match await anyio.to_thread.run_sync(
         partial(track_of, audio_source(hold_music.source, rate), volume=hold_music.volume)
-    )
+    ):
+        case AudioRefused(reason=reason) | AudioUnreadable(reason=reason):
+            raise HoldMusicError(reason)
+        case track:
+            pass
     logger.info("hold music ready: %s, %.0f s", _location(hold_music.source), len(track.pcm) / 2 / rate)
     return HoldMusic(
         track=track,

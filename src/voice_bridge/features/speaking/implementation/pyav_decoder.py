@@ -5,7 +5,7 @@ import av
 from av.audio.resampler import AudioResampler
 from av.error import InvalidDataError
 
-from voice_bridge.features.speaking.domain.audio import UnreadableAudioError
+from voice_bridge.features.speaking.domain.audio import AudioUnreadable
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -35,8 +35,8 @@ def _decoded(location: str, rate: int) -> Iterator[bytes]:
                 yield resampled.to_ndarray().tobytes()
 
 
-def decode_audio(location: str, rate: int) -> Iterator[bytes]:
+def decode_audio(location: str, rate: int) -> Iterator[bytes | AudioUnreadable]:
     try:
         yield from _decoded(location, rate)
     except ValueError as error:
-        raise UnreadableAudioError(str(error)) from error
+        yield AudioUnreadable(reason=str(error))

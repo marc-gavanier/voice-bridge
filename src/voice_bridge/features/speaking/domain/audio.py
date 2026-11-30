@@ -5,15 +5,17 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 
-class AudioRefusedError(ValueError):
-    pass
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AudioRefused:
+    reason: str
 
 
-class UnreadableAudioError(Exception):
-    pass
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AudioUnreadable:
+    reason: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Audio:
     name: str
-    frames: Iterator[bytes]
+    frames: Iterator[bytes | AudioUnreadable]

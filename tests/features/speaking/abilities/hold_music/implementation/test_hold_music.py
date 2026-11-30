@@ -6,7 +6,7 @@ import pytest
 
 from voice_bridge.features.speaking.abilities.hold_music.domain.ports import Speaker
 from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic, track_of
-from voice_bridge.features.speaking.domain.audio import Audio, AudioRefusedError
+from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
 from voice_bridge.features.speaking.domain.track import Track
 
 pytestmark = pytest.mark.anyio
@@ -117,10 +117,10 @@ class PickedSource:
     pcm: bytes
     picks: list[str] = field(default_factory=list)
 
-    def find(self, asked: str, /) -> Audio:
-        raise AudioRefusedError(asked)
+    def find(self, asked: str, /) -> Audio | AudioRefused:
+        return AudioRefused(reason=asked)
 
-    def pick(self) -> Audio:
+    def pick(self) -> Audio | AudioRefused:
         self.picks.append("hold.mp3")
         return Audio(name="hold.mp3", frames=iter([self.pcm[:2], self.pcm[2:]]))
 
@@ -134,3 +134,27 @@ def test_the_music_is_picked_once_from_its_source() -> None:
 def test_the_music_plays_from_its_start_at_the_volume_set() -> None:
     track = track_of(PickedSource(pcm=array("h", [8000, -8000]).tobytes()), volume=0.5)
     assert track == Track(pcm=array("h", [4000, -4000]).tobytes())
+
+
+class RefusingSource:
+    def find(self, asked: str, /) -> Audio | AudioRefused:
+        return AudioRefused(reason=asked)
+
+    def pick(self) -> Audio | AudioRefused:
+        return AudioRefused(reason="/music holds no audio file")
+
+
+class UnreadableSource:
+    def find(self, asked: str, /) -> Audio | AudioRefused:
+        return AudioRefused(reason=asked)
+
+    def pick(self) -> Audio | AudioRefused:
+        return Audio(name="hold.mp3", frames=iter([b"\x01\x00", AudioUnreadable(reason="Invalid data")]))
+
+
+def test_music_the_source_refuses_gives_its_refusal() -> None:
+    assert track_of(RefusingSource(), volume=1.0) == AudioRefused(reason="/music holds no audio file")
+
+
+def test_music_the_decoder_cannot_read_gives_what_it_found() -> None:
+    assert track_of(UnreadableSource(), volume=1.0) == AudioUnreadable(reason="Invalid data")

@@ -4,11 +4,12 @@ from typing import TYPE_CHECKING
 
 import anyio
 
+from voice_bridge.features.speaking.domain.audio import AudioRefused, AudioUnreadable
 from voice_bridge.features.speaking.domain.track import Track, next_chunk
 from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES, ramp, scaled
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Iterator
 
     from voice_bridge.features.speaking.abilities.hold_music.domain.ports import Speaker
     from voice_bridge.features.speaking.domain.ports import AudioSource
@@ -16,8 +17,26 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def track_of(source: AudioSource, *, volume: float) -> Track:
-    return Track(pcm=scaled(b"".join(source.pick().frames), volume))
+def _joined(frames: Iterator[bytes | AudioUnreadable]) -> bytes | AudioUnreadable:
+    pcm = bytearray()
+    for frame in frames:
+        if isinstance(frame, AudioUnreadable):
+            return frame
+        pcm += frame
+    return bytes(pcm)
+
+
+def track_of(source: AudioSource, *, volume: float) -> Track | AudioRefused | AudioUnreadable:
+    match source.pick():
+        case AudioRefused() as refused:
+            return refused
+        case audio:
+            pass
+    match _joined(audio.frames):
+        case AudioUnreadable() as unreadable:
+            return unreadable
+        case pcm:
+            return Track(pcm=scaled(pcm, volume))
 
 
 @dataclass(slots=True, kw_only=True)
