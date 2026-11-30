@@ -20,6 +20,7 @@ from voice_bridge.configuration.settings import (
     SmartTurnEndOfTurnSettings,
 )
 from voice_bridge.configuration.telemetry import run_attributes
+from voice_bridge.entrypoints.recording import chosen_recording
 from voice_bridge.entrypoints.telemetry import chosen_telemetry
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import AgentMessageChunk
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.hold_conversation import (
@@ -112,7 +113,11 @@ if TYPE_CHECKING:
         ToolSoundSettings,
     )
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import Prompt, SessionUpdate
-    from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import Assistant, Interpreter
+    from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import (
+        Assistant,
+        Interpreter,
+        Telemetry,
+    )
     from voice_bridge.features.conversation.abilities.hold_conversation.implementation.work_board import WorkBoard
     from voice_bridge.features.speaking.domain.ports import AudioSource
     from voice_bridge.features.transport.abilities.carry.domain.ports import Transport
@@ -404,6 +409,13 @@ def _speech_setup(settings: Settings, language: LanguagePack, rate: int) -> Spee
     )
 
 
+def _stalls_told(telemetry: Telemetry) -> Callable[[float], None]:
+    def stalled(waited: float) -> None:
+        telemetry(AudioStalled(waited=waited))
+
+    return stalled
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AssistantSide:
     assistant: Assistant
@@ -415,9 +427,10 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
     events_in, events_out = anyio.create_memory_object_stream[Event](math.inf)
     frames_in, frames_out = anyio.create_memory_object_stream[Frame](math.inf)
     utterances_in, utterances_out = anyio.create_memory_object_stream[bytes](math.inf)
+    recording = chosen_recording(settings.recording, transport.rate, anyio.current_time, time.time)
     echo_filter = _echo_filter(settings)
     transcription = await _transcription(settings, language, transport.rate, echo_filter)
-    player = Player(clock=anyio.current_time, mix=_mix(settings.tool_sound, transport.rate))
+    player = Player(clock=anyio.current_time, reference=recording.played, mix=_mix(settings.tool_sound, transport.rate))
     hold_music = await _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
     understanding = await anyio.to_thread.run_sync(_understanding, settings, language)
     openai = settings.speech_synthesis.openai
@@ -427,9 +440,6 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         kept_days(settings.telemetry.opentelemetry.retention),
         run_attributes(settings, voice=openai.voice or language.voice, pace=PACE_METHOD),
     )
-
-    def stalled(waited: float) -> None:
-        telemetry(AudioStalled(waited=waited))
 
     async def heard(each: Heard) -> None:
         await _route(each, events_in, utterances_in, settings.end_of_turn.silence, player)
@@ -462,6 +472,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         frames_out,
         utterances_in,
         utterances_out,
+        recording,
         openai_speech(
             _speech_setup(settings, language, transport.rate), FfmpegEffects(speed=settings.post_processing.speed)
         ) as engine,
@@ -527,7 +538,8 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             await record_announcements(announcements, announcing)
             await announcing.prune()
 
-        _ = tasks.start_soon(carry, transport, player, frames_in.send, stalled)
+        _ = tasks.start_soon(carry, transport, player, recording.heard(frames_in.send), _stalls_told(telemetry))
+        _ = tasks.start_soon(recording.keep)
         _ = tasks.start_soon(_relay_tools, settings.tool_sound, transport.rate, player.channel(Layer.TOOLS), events_in)
         _ = tasks.start_soon(
             listen, _ears(settings, transport.rate), with_pauses(frames_out, PATIENCE), heard, anyio.current_time

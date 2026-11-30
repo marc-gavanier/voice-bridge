@@ -147,3 +147,17 @@ def test_the_mumble_connection_is_opened_only_where_the_settings_choose_the_tran
 def test_a_shell_imports_only_its_domains_the_pure_audio_libraries_and_anyio(graph: grimp.ImportGraph) -> None:
     forbidden = _forbidden_imports_of(graph, _shells(graph), _shell_may_import)
     assert not forbidden, forbidden
+
+
+def _importers_from_outside(graph: grimp.ImportGraph, package: str) -> set[str]:
+    return {
+        importer
+        for module in graph.modules
+        if _within(module, package)
+        for importer in graph.find_modules_that_directly_import(module)
+        if not _within(importer, package)
+    }
+
+
+def test_the_recording_is_plugged_in_only_where_the_settings_choose_it(graph: grimp.ImportGraph) -> None:
+    assert _importers_from_outside(graph, f"{FEATURES}.recording") == {f"{ROOT}.entrypoints.recording"}
