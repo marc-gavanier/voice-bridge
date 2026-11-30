@@ -627,6 +627,19 @@ wheels = [
 ]
 
 [[package]]
+name = "hassil"
+version = "3.12.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyyaml" },
+    { name = "unicode-rbnf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c8/9f/5908d3ec6b811f63f444d27d54b7dca58e95c8443af8814ddc4fc015b9e8/hassil-3.12.1.tar.gz", hash = "sha256:dad08f2525ad0246cfd6cc072e2c3015f1b15f918ac49a7b8e9dd07bd6ef8f5a", size = 71564, upload-time = "2026-09-14T16:00:09.703Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a7/37/395bad9bfeed5d9a78e6769941d09eb073fab6c76f65e6257fb0388b9751/hassil-3.12.1-py3-none-any.whl", hash = "sha256:d12553cccf2548a86cfedd28c8f3171690f5e8c064470c2b66170cc5848ecdef", size = 58054, upload-time = "2026-09-14T16:00:08.252Z" },
+]
+
+[[package]]
 name = "hf-xet"
 version = "1.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -648,6 +661,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/48/77/886f09e91a5eadb054ce03b8855323cd2a72f20db76ab4119e0ecda65eef/hf_xet-1.8.0-cp38-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:1ebaf248c9bef8bb0c9d1d8d71db1fdf0cac14f922cc7a936a81adbf12eb5f01", size = 4500689, upload-time = "2026-10-30T10:04:28.394Z" },
     { url = "https://files.pythonhosted.org/packages/97/4d/2c76a992b370ff77d0b5219275779f8c9a7dabb8ee649deb265dfed84d0f/hf_xet-1.8.0-cp38-abi3-win_amd64.whl", hash = "sha256:92188598dedc1e1f5609bd718d4db8687a6c89915553912571e2f587892eecec", size = 3911559, upload-time = "2026-10-30T10:04:30.165Z" },
     { url = "https://files.pythonhosted.org/packages/87/91/fdb1454a43eff8011047d176ada2f0fb4926cf3d74b87357ff35793f6d98/hf_xet-1.8.0-cp38-abi3-win_arm64.whl", hash = "sha256:42b66fdc688eaa4ff3eb77dc9275e5a0f1258ecc9fdd083ddaf43bb49bec925b", size = 3738458, upload-time = "2026-10-30T10:04:31.882Z" },
+]
+
+[[package]]
+name = "home-assistant-intents"
+version = "2026.10.27"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/04/79/edb357a4f7c617f2793b25f220fdf35254e848a4e9f7d89b200d93a9b6f8/home_assistant_intents-2026.10.27.tar.gz", hash = "sha256:5a99ec8c3b7e26089284bfa642884db40784495ce3e0d8e2dd6f74ddcba44356", size = 753699, upload-time = "2026-10-27T15:57:47.046Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fb/06/3168f3254c923cd47880424661574ee9d8a60a5a716c52a95e047b237867/home_assistant_intents-2026.10.27-py3-none-any.whl", hash = "sha256:256eb1e4fc6e6f4943d0ba4e089c9639d74d0e9d62ccddeb7148bc168de55e40", size = 775094, upload-time = "2026-10-27T15:57:45.539Z" },
 ]
 
 [[package]]
@@ -2492,6 +2514,15 @@ wheels = [
 ]
 
 [[package]]
+name = "unicode-rbnf"
+version = "2.5.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a7/a8/7fae3c3afa43a11d50a103eac8c849d5ed94fcb8c2524baefe4a0d210d18/unicode_rbnf-2.5.1.tar.gz", hash = "sha256:d0b3e77d1ce27666d3e67834518c53642ff191e674ee423faa89c37f554a7efb", size = 107263, upload-time = "2026-11-19T17:02:08.615Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1e/8d/e4bf9faeb03094d79b27da492f52f2a7972918affc96b147e1dc4da3041b/unicode_rbnf-2.5.1-py3-none-any.whl", hash = "sha256:3107f12ba9e2ffe11fc993adaed0e024e3897959c2bfa66ceeeafa7c9a2d107a", size = 152882, upload-time = "2026-11-19T17:02:07.198Z" },
+]
+
+[[package]]
 name = "urllib3"
 version = "2.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2549,6 +2580,8 @@ dependencies = [
     { name = "av" },
     { name = "dbus-fast" },
     { name = "faster-whisper" },
+    { name = "hassil" },
+    { name = "home-assistant-intents" },
     { name = "httpx" },
     { name = "huggingface-hub" },
     { name = "mcp" },
@@ -2624,6 +2657,8 @@ requires-dist = [
     { name = "av", specifier = ">=19.0.2" },
     { name = "dbus-fast", specifier = ">=5.2.0" },
     { name = "faster-whisper" },
+    { name = "hassil", specifier = ">=3.12.1" },
+    { name = "home-assistant-intents", specifier = ">=2026.10.27" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "huggingface-hub", specifier = ">=2.4.0" },
     { name = "livekit", marker = "extra == 'livekit'", specifier = ">=1.3.0" },

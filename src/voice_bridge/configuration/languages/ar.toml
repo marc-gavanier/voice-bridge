@@ -68,6 +68,10 @@ neutral_question_acknowledgements = [
   "انتظر، سأتحقق من ذلك.",
 ]
 
+[orders]
+stop = ["(أوقف|اوقف) {name}"]
+quit = ["(أغلق|اغلق) {name}"]
+
 [announcements]
 at_work = [
   "مهمتان قيد التنفيذ.",

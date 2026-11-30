@@ -73,6 +73,10 @@ neutral_question_acknowledgements = [
   "Wacht, ik controleer het.",
 ]
 
+[orders]
+stop = ["stop {name}", "{name} stop"]
+quit = ["(sluit|beëindig) {name} [af]"]
+
 [announcements]
 at_work = [
   "Twee taken lopen.",

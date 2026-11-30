@@ -47,7 +47,7 @@ from voice_bridge.features.conversation.domain.turn_trace import (
 
 
 def plain_words(text: str, *, at: float) -> Transcribed:
-    return Transcribed(text=text, at=at, noise=False, stops=False, answered=False, approving=False)
+    return Transcribed(ordered=False, text=text, at=at, noise=False, stops=False, answered=False, approving=False)
 
 
 pytestmark = pytest.mark.anyio
@@ -207,6 +207,18 @@ SPOKEN = Voices()
 WARNED = Voices(warning=warned)
 
 
+NOT_RUNNING = "Player is not running"
+
+
+@dataclass(frozen=True)
+class FakeOrders:
+    ran: list[str]
+
+    async def run(self, words: str, /) -> str | None:
+        self.ran.append(words)
+        return NOT_RUNNING if words.startswith("Broken") else None
+
+
 @dataclass(frozen=True)
 class FakeAssistant:
     prompts: MemoryObjectSendStream[Prompt]
@@ -235,6 +247,7 @@ class Talk:
     said: ObjectReceiveStream[tuple[str, float]]
     told: ObjectReceiveStream[str]
     refused: ObjectReceiveStream[str]
+    ran: list[str]
     mouth: Mouth
     rebuild: MemoryObjectSendStream[Mouth]
 
@@ -256,6 +269,7 @@ async def talking(
     said_in, said_out = anyio.create_memory_object_stream[tuple[str, float]](100)
     told_in, told_out = anyio.create_memory_object_stream[str](100)
     refused_in, refused_out = anyio.create_memory_object_stream[str](100)
+    ran: list[str] = []
     rebuild, rebuilds = anyio.create_memory_object_stream[Mouth](100)
     reports: list[Report] = []
     assistant = FakeAssistant(prompts=forwarded_in, told=told_in, closed=left_in, started=anyio.current_time())
@@ -283,6 +297,7 @@ async def talking(
         refuse_tools=Refusals(refused_in),
         news=NEWS,
         notification_voice=notification_voiced,
+        orders=FakeOrders(ran),
     )
     emit = say.clone()
     async with (
@@ -318,6 +333,7 @@ async def talking(
             said=said_out,
             told=told_out,
             refused=refused_out,
+            ran=ran,
             mouth=mouth,
             rebuild=rebuild,
         )
@@ -448,7 +464,7 @@ async def test_a_transcript_is_prompted_to_the_assistant() -> None:
     async with talking() as talk:
         await talk.say.send(plain_words("Tu en es où ?", at=LATER))
         forwarded = await talk.forwarded.receive()
-    assert forwarded == Prompt(text="Tu en es où ?", interrupted=False, acknowledgement="Voyons.")
+    assert forwarded == Prompt(text="Tu en es où ?", interrupted=False, acknowledgement="Voyons.", failure=None)
 
 
 async def test_the_assistant_learns_the_acknowledgement_that_is_played_after_its_words() -> None:
@@ -463,7 +479,7 @@ async def test_the_assistant_learns_nothing_when_no_clip_is_ready() -> None:
     async with talking(NOT_READY) as talk:
         await talk.say.send(plain_words("Tu en es où ?", at=LATER))
         forwarded = await talk.forwarded.receive()
-    assert forwarded == Prompt(text="Tu en es où ?", interrupted=False, acknowledgement=None)
+    assert forwarded == Prompt(text="Tu en es où ?", interrupted=False, acknowledgement=None, failure=None)
 
 
 async def test_the_assistant_learns_nothing_for_words_that_will_not_be_acknowledged() -> None:
@@ -473,7 +489,33 @@ async def test_the_assistant_learns_nothing_for_words_that_will_not_be_acknowled
         _ = await talk.played.receive()
         await talk.say.send(plain_words("Et les logs.", at=LATER))
         forwarded = await talk.forwarded.receive()
-    assert forwarded == Prompt(text="Et les logs.", interrupted=False, acknowledgement=None)
+    assert forwarded == Prompt(text="Et les logs.", interrupted=False, acknowledgement=None, failure=None)
+
+
+def order(text: str) -> Transcribed:
+    return Transcribed(text=text, at=LATER, noise=False, stops=False, answered=False, approving=False, ordered=True)
+
+
+async def test_an_order_is_run_by_the_bridge() -> None:
+    async with talking() as talk:
+        await talk.say.send(order("Player pause."))
+        await anyio.wait_all_tasks_blocked()
+    assert talk.ran == ["Player pause."]
+
+
+async def test_an_order_run_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    async with talking() as talk:
+        await talk.say.send(order("Player pause."))
+        await anyio.wait_all_tasks_blocked()
+    assert "ran the order 'Player pause.'" in caplog.text
+
+
+async def test_an_order_that_failed_reaches_the_assistant_with_what_failed() -> None:
+    async with talking() as talk:
+        await talk.say.send(order("Broken pause."))
+        forwarded = await talk.forwarded.receive()
+    assert forwarded == Prompt(text="Broken pause.", interrupted=False, acknowledgement=None, failure=NOT_RUNNING)
 
 
 async def test_words_said_in_pieces_reach_the_assistant_as_one_prompt() -> None:
@@ -481,7 +523,9 @@ async def test_words_said_in_pieces_reach_the_assistant_as_one_prompt() -> None:
         talk.say.send_nowait(plain_words("Je voudrais...", at=LATER))
         talk.say.send_nowait(plain_words("un ticket.", at=LATER))
         forwarded = await talk.forwarded.receive()
-    assert forwarded == Prompt(text="Je voudrais... un ticket.", interrupted=False, acknowledgement="D'accord.")
+    assert forwarded == Prompt(
+        text="Je voudrais... un ticket.", interrupted=False, acknowledgement="D'accord.", failure=None
+    )
 
 
 async def test_words_joined_from_pieces_are_logged(caplog: pytest.LogCaptureFixture) -> None:

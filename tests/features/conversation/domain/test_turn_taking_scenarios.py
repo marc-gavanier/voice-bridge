@@ -32,11 +32,13 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     NotificationSaid,
     NotificationUnvoiced,
     NotificationVoiced,
+    OrderFailed,
     Play,
     Rebuilt,
     Reconfigured,
     Recording,
     RefuseTools,
+    RunOrder,
     SayNotification,
     SilenceLasted,
     SoundDismissed,
@@ -61,8 +63,12 @@ from voice_bridge.features.conversation.domain.turn_taking import (
 )
 
 
+def order(text: str, *, stops: bool) -> Transcribed:
+    return Transcribed(text=text, at=SILENT_AT, noise=False, stops=stops, answered=False, approving=False, ordered=True)
+
+
 def plain_words(text: str, *, at: float) -> Transcribed:
-    return Transcribed(text=text, at=at, noise=False, stops=False, answered=False, approving=False)
+    return Transcribed(ordered=False, text=text, at=at, noise=False, stops=False, answered=False, approving=False)
 
 
 scenarios("turn_taking.feature")
@@ -304,7 +310,10 @@ def claude_is_saying_goodbye(turn: Turn, sentence: str) -> Turn:
 
 @given("the speaker only made a noise", target_fixture="turn")
 def the_speaker_made_a_noise(turn: Turn) -> Turn:
-    return after(turn, Transcribed(text="", at=SILENT_AT, noise=True, stops=False, answered=False, approving=False))
+    return after(
+        turn,
+        Transcribed(ordered=False, text="", at=SILENT_AT, noise=True, stops=False, answered=False, approving=False),
+    )
 
 
 @given("the speaker made a sound too short to be heard", target_fixture="turn")
@@ -432,7 +441,10 @@ def the_speaker_said(turn: Turn, words: str) -> Turn:
 
 @given(parsers.parse('the speaker said "{words}", which its acknowledgement answers'), target_fixture="turn")
 def the_speaker_said_words_the_acknowledgement_answers(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=SILENT_AT, answered=True, noise=False, stops=False, approving=False))
+    return after(
+        turn,
+        Transcribed(ordered=False, text=words, at=SILENT_AT, answered=True, noise=False, stops=False, approving=False),
+    )
 
 
 @given(parsers.parse('the speaker asked to stop with "{words}"'), target_fixture="turn")
@@ -442,7 +454,35 @@ def the_speaker_asked_to_stop(turn: Turn, words: str) -> Turn:
 
 @when(parsers.parse('the speaker asks to stop with "{words}"'), target_fixture="turn")
 def the_speaker_asks_to_stop(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=SILENT_AT, stops=True, noise=False, answered=False, approving=False))
+    return after(
+        turn,
+        Transcribed(ordered=False, text=words, at=SILENT_AT, stops=True, noise=False, answered=False, approving=False),
+    )
+
+
+@given(parsers.parse('the speaker gave the order "{words}"'), target_fixture="turn")
+def the_speaker_gave_the_order(turn: Turn, words: str) -> Turn:
+    return after(turn, order(words, stops=False))
+
+
+@when(parsers.parse('the speaker gives the order "{words}", which sounds like a stop'), target_fixture="turn")
+def the_speaker_gives_an_order_that_sounds_like_a_stop(turn: Turn, words: str) -> Turn:
+    return after(turn, order(words, stops=True))
+
+
+@when(parsers.parse('the order "{words}" fails because "{reason}"'), target_fixture="turn")
+def the_order_fails(turn: Turn, words: str, reason: str) -> Turn:
+    return after(turn, OrderFailed(text=words, reason=reason, at=SILENT_AT))
+
+
+@then(parsers.parse('the bridge runs the order "{words}"'))
+def the_bridge_runs_the_order(turn: Turn, words: str) -> None:
+    assert RunOrder(text=words) in turn.commands
+
+
+@then(parsers.parse('the assistant hears "{words}" with the failure "{reason}"'))
+def claude_hears_with_the_failure(turn: Turn, words: str, reason: str) -> None:
+    assert (forwarded(turn).text, forwarded(turn).failure) == (words, reason)
 
 
 @given("the speaker stayed silent", target_fixture="turn")
@@ -477,7 +517,10 @@ def the_speaker_starts_talking(turn: Turn) -> Turn:
 
 @when("the speaker only makes a noise", target_fixture="turn")
 def the_speaker_makes_a_noise(turn: Turn) -> Turn:
-    return after(turn, Transcribed(text="", at=SILENT_AT, noise=True, stops=False, answered=False, approving=False))
+    return after(
+        turn,
+        Transcribed(ordered=False, text="", at=SILENT_AT, noise=True, stops=False, answered=False, approving=False),
+    )
 
 
 @when(parsers.parse('the speaker says "{words}"'), target_fixture="turn")
@@ -768,7 +811,9 @@ def claude_still_has_to_say_then_the_recording(turn: Turn, first: str, second: s
 
 
 def approving(turn: Turn, words: str, at: float) -> Turn:
-    return after(turn, Transcribed(text=words, at=at, approving=True, noise=False, stops=False, answered=False))
+    return after(
+        turn, Transcribed(ordered=False, text=words, at=at, approving=True, noise=False, stops=False, answered=False)
+    )
 
 
 @given(parsers.parse('the speaker approved with "{words}"'), target_fixture="turn")

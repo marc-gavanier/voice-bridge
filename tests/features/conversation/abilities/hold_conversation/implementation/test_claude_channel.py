@@ -347,10 +347,14 @@ async def test_calling_reply_without_text_is_an_error() -> None:
     assert result.is_error
 
 
-async def notification(text: str, *, interrupted: bool, acknowledgement: str | None = None) -> types.JSONRPCMessage:
+async def notification(
+    text: str, *, interrupted: bool, acknowledgement: str | None = None, failure: str | None = None
+) -> types.JSONRPCMessage:
     sent, received = anyio.create_memory_object_stream[SessionMessage](1)
     async with sent, received:
-        await forward(sent, Prompt(text=text, interrupted=interrupted, acknowledgement=acknowledgement))
+        await forward(
+            sent, Prompt(text=text, interrupted=interrupted, acknowledgement=acknowledgement, failure=failure)
+        )
         return (await received.receive()).message
 
 
@@ -373,6 +377,16 @@ async def test_forwarding_tells_the_acknowledgement_the_speaker_hears() -> None:
         jsonrpc="2.0",
         method="notifications/claude/channel",
         params={"content": "tu en es où", "meta": {"acknowledgement": "Voyons."}},
+    )
+
+
+async def test_forwarding_an_order_that_failed_tells_what_failed() -> None:
+    assert await notification("VLC pause", interrupted=False, failure="VLC is not running") == (
+        types.JSONRPCNotification(
+            jsonrpc="2.0",
+            method="notifications/claude/channel",
+            params={"content": "VLC pause", "meta": {"order_failed": "VLC is not running"}},
+        )
     )
 
 
@@ -423,7 +437,7 @@ async def exchanged(*requests: Mapping[str, object]) -> list[types.JSONRPCMessag
     written = io.StringIO()
 
     async def converse(assistant: Assistant) -> None:
-        await assistant.prompt(Prompt(text="bonjour", interrupted=False, acknowledgement=None))
+        await assistant.prompt(Prompt(text="bonjour", interrupted=False, acknowledgement=None, failure=None))
 
     async with replies_in, replies_out:
         await serve_over_stdio(
@@ -467,7 +481,7 @@ async def test_prompting_claude_code_sends_a_channel_notification() -> None:
     sent, received = anyio.create_memory_object_stream[SessionMessage](1)
     async with sent, received:
         await ClaudeCode(write=sent, pid=None).prompt(
-            Prompt(text="tu en es où", interrupted=False, acknowledgement=None)
+            Prompt(text="tu en es où", interrupted=False, acknowledgement=None, failure=None)
         )
         message = (await received.receive()).message
     assert message == types.JSONRPCNotification(

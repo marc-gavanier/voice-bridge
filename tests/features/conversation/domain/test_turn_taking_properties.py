@@ -30,10 +30,12 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     NotificationSaid,
     NotificationUnvoiced,
     NotificationVoiced,
+    OrderFailed,
     Play,
     Rebuilt,
     Reconfigured,
     RefuseTools,
+    RunOrder,
     SayNotification,
     SilenceLasted,
     SoundDismissed,
@@ -72,6 +74,7 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
         stops=st.booleans(),
         answered=st.booleans(),
         approving=st.booleans(),
+        ordered=st.booleans(),
     ),
     st.builds(SoundDismissed),
     st.builds(SpeechStarted, at=MOMENTS),
@@ -93,6 +96,7 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(NotificationExpired, ticket=TICKETS),
     st.builds(Reconfigured, settle=MOMENTS, hold_music_delay=MOMENTS, unanswered_after=MOMENTS),
     st.builds(Rebuilt),
+    st.builds(OrderFailed, text=st.text(), reason=st.text(min_size=1), at=MOMENTS),
 )
 RECONFIGURATIONS = st.builds(Reconfigured, settle=MOMENTS, hold_music_delay=MOMENTS, unanswered_after=MOMENTS)
 START = new_conversation(
@@ -117,11 +121,13 @@ def reused_tickets(commands: tuple[Command, ...]) -> list[int]:
 
 
 def forwards(commands: tuple[Command, ...]) -> int:
-    return sum(1 for command in commands if isinstance(command, Forward))
+    return sum(1 for command in commands if isinstance(command, Forward | RunOrder))
 
 
 def words(events: list[Event]) -> int:
-    return sum(1 for event in events if isinstance(event, Transcribed) and not event.noise)
+    return sum(
+        1 for event in events if (isinstance(event, Transcribed) and not event.noise) or isinstance(event, OrderFailed)
+    )
 
 
 @given(st.lists(EVENTS, max_size=50))
@@ -146,7 +152,7 @@ def wait_tickets(commands: tuple[Command, ...]) -> list[int]:
 
 
 def test_the_flags_of_the_conversation_are_its_boolean_fields() -> None:
-    assert len(FLAGS) == 11
+    assert len(FLAGS) == 12
 
 
 @given(st.lists(EVENTS, max_size=50))

@@ -91,6 +91,17 @@ def test_every_language_names_the_users_tools_after_a_cut_while_silent(language:
     assert "mcp__tool-" in language_pack(language).local_control.cut_while_silent
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_stops_and_quits_a_tool_it_names(language: Language) -> None:
+    orders = language_pack(language).orders
+    assert [sentence for sentence in (*orders["stop"], *orders["quit"]) if "{name}" not in sentence] == []
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_tells_the_assistant_what_a_failed_order_means(language: Language) -> None:
+    assert "order_failed" in language_pack(language).instructions
+
+
 def test_english_says_that_claude_code_does_not_answer_in_english() -> None:
     assert language_pack("en").unanswered.startswith("Claude is not answering")
 
@@ -306,6 +317,10 @@ hallucination_prefixes = ["subtitles by"]
 approvals = ["yes", "mm-hmm"]
 neutral_acknowledgements = ["Okay."]
 neutral_question_acknowledgements = ["Let me see."]
+
+[orders]
+stop = ["stop {name}"]
+quit = ["quit {name}"]
 
 [announcements]
 at_work = ["Two at work."]

@@ -59,6 +59,7 @@ class LanguagePack(_Strict):
     hallucinations: frozenset[str]
     hallucination_prefixes: tuple[str, ...]
     approvals: frozenset[str]
+    orders: dict[str, tuple[str, ...]]
     instructions: str
 
     @property

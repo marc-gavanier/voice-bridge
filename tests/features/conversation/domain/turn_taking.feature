@@ -193,6 +193,64 @@ Feature: Turn taking
       When the speaker stays silent
       Then the assistant hears "Stop."
 
+  Rule: An order to one of the user's tools is run by the bridge, and reaches the assistant only when it fails
+    A sentence the bridge recognises as an order to one of the user's tools, such as « VLC pause », runs
+    once the turn settles: the assistant takes no turn and the bridge says nothing. Naming the tool wins
+    over the stop route, so « stop VLC » stops the player and leaves the assistant's voice alone. An order
+    that cannot run, or fails, reaches the assistant as the speaker's words, with what failed, so that the
+    assistant can do it another way.
+
+    Scenario: An order said alone runs once the turn settles
+      Given the assistant is silent
+      And the speaker gave the order "VLC pause."
+      When the speaker stays silent
+      Then the bridge runs the order "VLC pause."
+
+    Scenario: An order that runs does not reach the assistant
+      Given the assistant is silent
+      And the speaker gave the order "VLC pause."
+      When the speaker stays silent
+      Then the assistant hears nothing yet
+
+    Scenario: An order that runs is not acknowledged
+      Given the assistant is silent
+      And the speaker gave the order "VLC pause."
+      When the speaker stays silent
+      Then the bridge acknowledges nothing
+
+    Scenario: An order said after other words reaches the assistant with them
+      Given the assistant is silent
+      And the speaker said "Wait."
+      And the speaker gave the order "VLC pause."
+      When the speaker stays silent
+      Then the assistant hears "Wait. VLC pause."
+
+    Scenario: Words said after an order reach the assistant with it
+      Given the assistant is silent
+      And the speaker gave the order "VLC pause."
+      And the speaker said "Then tell me the time."
+      When the speaker stays silent
+      Then the assistant hears "VLC pause. Then tell me the time."
+
+    Scenario: An order naming a tool does not cut the assistant's voice, even when it sounds like a stop
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      When the speaker gives the order "Stop VLC.", which sounds like a stop
+      Then the assistant's voice is not stopped
+
+    Scenario: An order that failed reaches the assistant with what failed
+      Given the assistant is silent
+      And the speaker gave the order "VLC pause."
+      And the speaker stayed silent
+      When the order "VLC pause." fails because "VLC is not running"
+      Then the assistant hears "VLC pause." with the failure "VLC is not running"
+
+    Scenario: An order that failed is not acknowledged
+      Given the assistant is silent
+      And the speaker gave the order "VLC pause."
+      And the speaker stayed silent
+      When the order "VLC pause." fails because "VLC is not running"
+      Then the bridge acknowledges nothing
+
   Rule: A program of the user cuts everything the bridge plays and stops the assistant's work
     A program of the same user, such as a timer, may cut the bridge off through local control: the
     assistant's voice, what it still had to say, the synthesis under way, the clips and the hold music

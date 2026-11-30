@@ -29,7 +29,21 @@ from voice_bridge.configuration.telemetry import exports_telemetry, run_attribut
 from voice_bridge.entrypoints.input_processing import Processed, Unprocessed, chosen_input
 from voice_bridge.entrypoints.recording import chosen_recording
 from voice_bridge.entrypoints.telemetry import ChosenTelemetry, chosen_telemetry
+from voice_bridge.entrypoints.tools import accepted_commands, declared_tools
+from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orders import (
+    Command,
+    NotAnOrder,
+    Order,
+    ToolCommands,
+    Unrunnable,
+    names_of,
+    standard_domains,
+)
+from voice_bridge.features.control.abilities.recognize_orders.implementation.hassil_grammar import hassil_grammar
+from voice_bridge.features.control.abilities.recognize_orders.implementation.recognize_orders import DirectOrders
 from voice_bridge.features.control.abilities.take_orders.implementation.session_bus import take_orders
+from voice_bridge.features.control.domain.ports import Done, Failed
+from voice_bridge.features.control.implementation.session_bus import SessionBus
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import AgentMessageChunk
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import NewsWording
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.hold_conversation import (
@@ -656,6 +670,7 @@ class _Kit:
     echo_filter: _SwitchedEcho
     telemetry: _SwitchedTelemetry
     understanding: Understanding
+    orders: DirectOrders
     parts: _Parts
 
 
@@ -847,20 +862,69 @@ class _Hearing:
     player: Player
     understanding: Understanding
     language: LanguagePack
+    orders: DirectOrders
 
     async def heard(self, each: Heard) -> None:
         await _route(each, self.events, self.utterances, self.running.settings.end_of_turn.silence, self.player)
 
     async def transcribed(self, text: str, *, noise: bool) -> None:
+        ordered = not noise and not isinstance(self.orders.recognize(text), NotAnOrder)
         meaning = None if noise else self.understanding(text)
         stops = meaning is not None and meaning.stops
         answered = meaning is not None and meaning.answers
         approving = not noise and approves(text, self.language.approvals)
         await self.events.send(
             Transcribed(
-                text=text, at=anyio.current_time(), noise=noise, stops=stops, answered=answered, approving=approving
+                ordered=ordered,
+                text=text,
+                at=anyio.current_time(),
+                noise=noise,
+                stops=stops,
+                answered=answered,
+                approving=approving,
             )
         )
+
+
+def _tool_commands(settings: Settings) -> tuple[ToolCommands, ...]:
+    return tuple(
+        ToolCommands(
+            alias=tool.alias,
+            commands=tuple(
+                Command(name=each.tool.name, title=each.tool.title or each.tool.name, action=each.action)
+                for each in accepted_commands(settings.command_sheets, tool)
+            ),
+        )
+        for tool in declared_tools(settings)
+    )
+
+
+def _direct_orders(settings: Settings, language: LanguagePack) -> DirectOrders:
+    tools = _tool_commands(settings)
+    grammar = hassil_grammar(language.code, language.orders, standard_domains(), names_of(tools))
+    logger.info("direct orders: %d tools with %d accepted commands", len(tools), sum(len(t.commands) for t in tools))
+    return DirectOrders(grammar=grammar, tools=tools, bus=SessionBus(timeout=settings.command_sheets.dbus.timeout))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _RunningOrders:
+    direct: DirectOrders
+
+    async def run(self, words: str, /) -> str | None:
+        match self.direct.recognize(words):
+            case Order() as order:
+                return await self._outcome(order)
+            case Unrunnable(reason=reason):
+                return reason
+            case NotAnOrder():
+                return "the words are no longer an order the bridge recognises"
+
+    async def _outcome(self, order: Order) -> str | None:
+        match await self.direct.run(order):
+            case Done():
+                return None
+            case Failed(reason=reason):
+                return reason
 
 
 def _base_mouth(settings: Settings, side: AssistantSide, kit: _Kit) -> Mouth:
@@ -892,6 +956,7 @@ def _base_mouth(settings: Settings, side: AssistantSide, kit: _Kit) -> Mouth:
         refuse_tools=StopFile(settings.assistant.claude_code.stop_flag).hoist,
         news=_news(kit.language),
         notification_voice=partial(voice_of, parts.engine),
+        orders=_RunningOrders(direct=kit.orders),
     )
 
 
@@ -919,6 +984,7 @@ async def converse(
     )
     hold_music = _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
     understanding = await anyio.to_thread.run_sync(_understanding, settings, language)
+    orders = _direct_orders(settings, language)
     telemetry = _SwitchedTelemetry(current=_telemetry_of(settings, language))
     running = _Running(settings=settings)
     hearing = _Hearing(
@@ -928,6 +994,7 @@ async def converse(
         player=player,
         understanding=understanding,
         language=language,
+        orders=orders,
     )
 
     async with (
@@ -971,6 +1038,7 @@ async def converse(
             echo_filter=echo_filter,
             telemetry=telemetry,
             understanding=understanding,
+            orders=orders,
             parts=parts,
         )
         tunable = _Tunable(

@@ -71,6 +71,10 @@ neutral_question_acknowledgements = [
   "Warte, ich prüfe das.",
 ]
 
+[orders]
+stop = ["(stopp|stoppe|halte) {name} [an]", "{name} stopp"]
+quit = ["(beende|schließe) {name}"]
+
 [announcements]
 at_work = [
   "Zwei Aufgaben laufen.",

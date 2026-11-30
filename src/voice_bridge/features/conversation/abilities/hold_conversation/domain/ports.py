@@ -59,5 +59,9 @@ class ToolsRefusal(Protocol):
     def __call__(self) -> None: ...
 
 
+class Orders(Protocol):
+    async def run(self, words: str, /) -> str | None: ...
+
+
 class Telemetry(Protocol):
     def __call__(self, report: Report, /) -> None: ...

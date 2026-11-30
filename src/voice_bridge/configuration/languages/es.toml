@@ -74,6 +74,10 @@ neutral_question_acknowledgements = [
   "Espera, lo compruebo.",
 ]
 
+[orders]
+stop = ["(para|detén) {name}", "{name} para"]
+quit = ["(cierra|sal de) {name}"]
+
 [announcements]
 at_work = [
   "Dos tareas en curso.",

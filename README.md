@@ -152,6 +152,16 @@ sequenceDiagram
             bridge->>claude: channel message, marked as an interruption if it cut the reply
         end
     end
+    opt you give an order to one of your tools, such as « pause VLC » or « VLC stop »
+        bridge->>bridge: Whisper transcribes, the order is recognised from the accepted sheets
+        Note over bridge: Claude's voice is not cut, even by « stop VLC »
+        bridge->>bridge: once you stayed silent, run the command on the session bus
+        alt done
+            Note over bridge: nothing is said and Claude takes no turn
+        else not runnable or failed
+            bridge->>claude: channel message, with what failed in order_failed
+        end
+    end
     opt you ask to stop while Claude talks, too briefly to cut it off
         bridge->>bridge: Whisper transcribes, the stop route matches
         Note over bridge: the voice stops, the rest of the reply is dropped
@@ -317,6 +327,16 @@ dbus_description = [
 - `launch`, instead of `desktop`, declares the program and arguments that launch the application, such as `launch = ["cvlc", "--control", "dbus"]` for VLC without its window and with its MPRIS interface ([ADR-061](docs/decisions/ADR-061-a-tool-may-declare-the-command-that-launches-it-and-every-launch-is-told-the-bridges-output.md)). The question in the terminal shows it, a change to it asks again, and its program's file counts in the fingerprint as a `command` does. Its launch takes any number of absolute paths or addresses, put after its arguments; a program that is not installed gives no launch, and the start says so. Declaring both `desktop` and `launch` is refused.
 - The sheet holds a command for each method, a `Get` for each readable property and a `Set` for each writable one, and `launch`. It never changes while the bridge runs.
 - In a voice session, `voice-bridge-serve-tool --alias <alias>` serves over MCP on stdio the accepted commands of that sheet, and only those whose name and parameters `authorizations.state.json` attests; a tool refused, never chosen or declared another way serves nothing. A method or property is called on the session bus through a [dbus-fast](https://github.com/Bluetooth-Devices/dbus-fast) proxy built from the sheet, never by introspecting the application and never starting it through D-Bus activation, with each JSON value checked against its D-Bus type first. `launch` runs `gio launch <entry> <targets>`, or, for a declared `launch`, `setsid --fork` from util-linux with the command followed by the targets, so that the program runs in a session of its own and outlives the service; both run without a shell and with their output kept off the MCP stream, each target an absolute path or an absolute URI with its scheme, never one starting with a dash; anything else is refused before anything runs. The call returns once the program is started, without waiting for it to end; a declared program not found on the `PATH` is refused first. Either way, the launch is given `PULSE_SINK`, the variable PulseAudio clients and PipeWire's PulseAudio server read for the output to play to, set to `tool_sound.pipewire.sink`, or to `tool_sound.pipewire.target` when it is set, so that the application's sound reaches the call; with `tool_sound.adapter = "none"` it is not set. An application started through D-Bus activation, or one already running that `gio launch` only asks to open the targets, keeps its own output.
+
+### Direct orders
+
+An order to one of your running tools, such as « pause VLC », runs on the session bus without a turn of Claude's ([ADR-066](docs/decisions/ADR-066-the-bridge-runs-an-order-that-names-a-tool-from-its-accepted-sheet-recognised-with-hassil.md)). The bridge recognises:
+
+- the alias then the title of an accepted D-Bus method that takes no argument, such as « VLC stop » or « VLC play pause », in any case and punctuation;
+- the sentences of [Home Assistant's intents](https://github.com/OHF-Voice/intents) that name a tool, matched with [hassil](https://github.com/OHF-Voice/hassil), for the intents of the standard tables: pause, resume, next, previous and volume on an MPRIS player;
+- the language pack's `[orders]` sentences, `stop` for the MPRIS `Stop` and `quit` for its `Quit`, which win over Home Assistant's.
+
+Only accepted commands of accepted tools run, as with `voice-bridge-serve-tool`. Once you stay silent, the bridge runs the order and says nothing. An order it cannot run, because the tool has no such accepted command or is not running, or because the call fails, reaches Claude as your words, with the reason in the `order_failed` attribute of the channel message, so that Claude does it another way. Naming the tool wins over the stop route: « stop VLC » stops the player and leaves Claude's voice alone.
 
 ### Local control
 

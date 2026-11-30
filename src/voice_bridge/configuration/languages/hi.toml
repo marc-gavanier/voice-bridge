@@ -64,6 +64,10 @@ neutral_question_acknowledgements = [
   "रुको, मैं देखती हूँ।",
 ]
 
+[orders]
+stop = ["{name} (रोको|रोकें)"]
+quit = ["{name} (बंद करो|बंद करें)"]
+
 [announcements]
 at_work = [
   "दो काम चल रहे हैं।",

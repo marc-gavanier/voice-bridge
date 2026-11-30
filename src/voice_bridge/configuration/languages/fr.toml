@@ -88,6 +88,10 @@ neutral_question_acknowledgements = [
   "Attends, je vérifie ça.",
 ]
 
+[orders]
+stop = ["(arrête|stoppe|stop) {name}", "{name} stop"]
+quit = ["(quitte|ferme) {name}"]
+
 [announcements]
 at_work = [
   "Deux tâches en cours.",

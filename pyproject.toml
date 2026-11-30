@@ -16,6 +16,8 @@ dependencies = [
     "av>=19.0.2",
     "dbus-fast>=5.2.0",
     "faster-whisper",
+    "hassil>=3.12.1",
+    "home-assistant-intents>=2026.10.27",
     "httpx>=0.28.1",
     "huggingface-hub>=2.4.0",
     "mcp>=2.3.0",
@@ -299,6 +301,14 @@ allowed_importers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "Only the hassil adapter imports hassil and the Home Assistant intents"
+type = "protected"
+protected_modules = ["hassil", "home_assistant_intents"]
+allowed_importers = [
+    "voice_bridge.features.control.abilities.recognize_orders.implementation.hassil_grammar",
+]
+
+[[tool.importlinter.contracts]]
 name = "Only the LiveKit adapter imports LiveKit"
 type = "protected"
 protected_modules = ["livekit"]
@@ -367,6 +377,9 @@ do_not_mutate_patterns = ["assert_never\\(", "case _:"]
 
 [tool.typos.default]
 extend-ignore-re = ["«[^»]*»"]
+
+[tool.typos.default.extend-words]
+Hass = "Hass"
 
 [tool.typos.type.localized]
 extend-glob = ["ar.toml", "ar.md", "*_ar.py", "de.toml", "de.md", "*_de.py", "es.toml", "es.md", "*_es.py", "fr.toml", "fr.md", "*_fr.py", "hi.toml", "hi.md", "*_hi.py", "it.toml", "it.md", "*_it.py", "nl.toml", "nl.md", "*_nl.py", "pt.toml", "pt.md", "*_pt.py"]

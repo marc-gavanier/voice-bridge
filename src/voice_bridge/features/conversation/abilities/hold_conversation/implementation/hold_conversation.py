@@ -25,9 +25,11 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     NotificationExpired,
     NotificationUnvoiced,
     NotificationVoiced,
+    OrderFailed,
     Play,
     Recording,
     RefuseTools,
+    RunOrder,
     Said,
     SayNotification,
     SilenceLasted,
@@ -70,6 +72,7 @@ if TYPE_CHECKING:
         HoldMusic,
         Interpreter,
         NotificationVoice,
+        Orders,
         Recordings,
         SaidAloud,
         Speaker,
@@ -106,6 +109,7 @@ class Mouth:
     refuse_tools: ToolsRefusal
     news: NewsWording
     notification_voice: NotificationVoice
+    orders: Orders
 
 
 @dataclass(slots=True)
@@ -178,7 +182,18 @@ async def _forward(mouth: Mouth, shell: _Shell, command: Forward) -> None:
     shell.acknowledgement = mouth.acknowledgement(command.text) if command.acknowledging else None
     sentence = shell.acknowledgement[0] if shell.acknowledgement else None
     mouth.telemetry(forwarded(shell.trace, mouth.clock(), command, mouth.understood(command.text), sentence))
-    await mouth.assistant.prompt(Prompt(text=command.text, interrupted=command.interrupted, acknowledgement=sentence))
+    await mouth.assistant.prompt(
+        Prompt(text=command.text, interrupted=command.interrupted, acknowledgement=sentence, failure=command.failure)
+    )
+
+
+async def _run_order(mouth: Mouth, emit: ObjectSendStream[Event], order: RunOrder) -> None:
+    failure = await mouth.orders.run(order.text)
+    if failure is None:
+        logger.info("ran the order %r", order.text)
+        return
+    logger.info("the order %r failed, the assistant takes it: %s", order.text, failure)
+    await emit.send(OrderFailed(text=order.text, reason=failure, at=mouth.clock()))
 
 
 def _interject(mouth: Mouth, sentence: str, pcm: bytes) -> Interjected:
@@ -405,6 +420,8 @@ async def _execute(
             _stop_music(mouth, shell)
         case Forward():
             await _forward(mouth, shell, command)
+        case RunOrder():
+            _ = tasks.start_soon(_run_order, mouth, emit, command)
         case CutOff() | RefuseTools() | Tell():
             await _local(mouth, command)
         case TakeRebuilt():

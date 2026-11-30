@@ -13,6 +13,7 @@ class Prompt:
     text: str
     interrupted: bool
     acknowledgement: str | None
+    failure: str | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

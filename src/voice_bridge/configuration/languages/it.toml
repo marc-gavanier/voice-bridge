@@ -71,6 +71,10 @@ neutral_question_acknowledgements = [
   "Aspetta, controllo.",
 ]
 
+[orders]
+stop = ["(ferma|stoppa) {name}", "{name} stop"]
+quit = ["(chiudi|esci da) {name}"]
+
 [announcements]
 at_work = [
   "Due attività in corso.",
