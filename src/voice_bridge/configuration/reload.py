@@ -245,3 +245,37 @@ def taken(reload: Reloaded, *, running: Settings, settings: Settings) -> Reloade
         applied=changed(_values(running), _values(settings)),
         refused=changed(_values(settings), _values(reload.settings)),
     )
+
+
+def voice_changed(before: Settings, after: Settings) -> bool:
+    return (before.speech_synthesis, before.post_processing, before.cache_directory) != (
+        after.speech_synthesis,
+        after.post_processing,
+        after.cache_directory,
+    )
+
+
+def kept_voice(settings: Settings, *, running: Settings) -> Settings:
+    return settings.model_copy(
+        update={
+            "speech_synthesis": running.speech_synthesis,
+            "post_processing": running.post_processing,
+            "cache_directory": running.cache_directory,
+        }
+    )
+
+
+def _without_delay(settings: Settings) -> HoldMusicSettings:
+    return settings.hold_music.model_copy(update={"delay": 0.0})
+
+
+def hold_music_changed(before: Settings, after: Settings) -> bool:
+    return _without_delay(before) != _without_delay(after)
+
+
+def logging_changed(before: Settings, after: Settings) -> bool:
+    return (before.logging, before.log_retention) != (after.logging, after.log_retention)
+
+
+def kept_logging(settings: Settings, *, running: Settings) -> Settings:
+    return settings.model_copy(update={"logging": running.logging, "log_retention": running.log_retention})

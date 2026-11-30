@@ -7,8 +7,13 @@ from voice_bridge.configuration.reload import (
     Overridden,
     Reloaded,
     Unreadable,
+    hold_music_changed,
+    kept_logging,
+    kept_voice,
+    logging_changed,
     read_settings,
     reloaded,
+    voice_changed,
 )
 from voice_bridge.configuration.settings import Settings
 
@@ -369,3 +374,54 @@ def test_an_invalid_value_is_refused_without_the_value(tmp_path: Path) -> None:
 def test_an_invalid_value_is_refused_with_the_path_to_it(tmp_path: Path) -> None:
     text = MUMBLE.replace('password = "secret"', 'password = ["hunter2"]')
     assert "transport.mumble.mumble.password" in reason_of(read_settings(written(tmp_path, text)))
+
+
+def settings_of(*sections: str) -> Settings:
+    return Settings.model_validate(file_of(*sections))
+
+
+def test_another_voice_changes_the_voice() -> None:
+    assert voice_changed(settings_of(), settings_of(ANOTHER_VOICE))
+
+
+def test_another_cache_directory_changes_the_voice() -> None:
+    assert voice_changed(settings_of(), settings_of('cache_directory = "/tmp/cache"'))
+
+
+def test_a_free_setting_leaves_the_voice() -> None:
+    assert not voice_changed(settings_of(), settings_of("[end_of_turn]\nsettle = 2.0"))
+
+
+def test_another_hold_music_changes_the_hold_music() -> None:
+    assert hold_music_changed(settings_of(), settings_of(ANOTHER_HOLD_MUSIC))
+
+
+def test_the_delay_of_the_hold_music_leaves_the_hold_music() -> None:
+    assert not hold_music_changed(settings_of(), settings_of("[hold_music]\ndelay = 3.0"))
+
+
+def test_another_retention_changes_the_logging() -> None:
+    assert logging_changed(settings_of(), settings_of("log_retention = 3"))
+
+
+def test_a_logging_section_changes_the_logging() -> None:
+    assert logging_changed(settings_of(), settings_of('[logging.root]\nlevel = "DEBUG"'))
+
+
+def test_a_free_setting_leaves_the_logging() -> None:
+    assert not logging_changed(settings_of(), settings_of("[end_of_turn]\nsettle = 2.0"))
+
+
+def test_a_kept_voice_keeps_the_running_voice() -> None:
+    kept = kept_voice(settings_of('cache_directory = "/tmp/cache"', ANOTHER_VOICE), running=settings_of())
+    assert not voice_changed(kept, settings_of())
+
+
+def test_a_kept_voice_keeps_the_other_settings() -> None:
+    kept = kept_voice(settings_of(ANOTHER_VOICE, "[end_of_turn]\nsettle = 2.0"), running=settings_of())
+    assert kept.end_of_turn.settle == 2.0
+
+
+def test_a_kept_logging_keeps_the_running_logging() -> None:
+    kept = kept_logging(settings_of('log_retention = 3\n[logging.root]\nlevel = "DEBUG"'), running=settings_of())
+    assert not logging_changed(kept, settings_of())

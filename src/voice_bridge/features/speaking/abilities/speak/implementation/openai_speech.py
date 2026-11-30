@@ -2,7 +2,6 @@ import math
 import wave
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from functools import partial
 from typing import TYPE_CHECKING, Final
 
 import anyio
@@ -166,6 +165,10 @@ async def openai_speech(setup: SpeechSetup, post_processing: PostProcessing) -> 
 
 
 @asynccontextmanager
-async def voice_readiness(url: str, health: str) -> AsyncGenerator[Callable[[], Awaitable[bool]]]:
+async def voice_readiness(url: str, health: Callable[[], str]) -> AsyncGenerator[Callable[[], Awaitable[bool]]]:
     async with httpx.AsyncClient(base_url=url) as http:
-        yield partial(health_answers, http, health)
+
+        async def ready() -> bool:
+            return await health_answers(http, health())
+
+        yield ready

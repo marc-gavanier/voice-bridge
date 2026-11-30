@@ -509,11 +509,29 @@ async def test_the_engine_opened_from_its_setup_asks_its_health_route() -> None:
 
 
 async def test_the_voice_is_ready_without_a_health_route_to_ask() -> None:
-    async with voice_readiness("http://speech", "") as ready:
+    async with voice_readiness("http://speech", lambda: "") as ready:
         assert await ready()
 
 
 async def test_the_voice_is_not_ready_while_its_server_is_unreachable() -> None:
     with unreachable() as url, anyio.fail_after(LONG_TIMEOUT):
-        async with voice_readiness(url, "/health") as ready:
+        async with voice_readiness(url, lambda: "/health") as ready:
             assert not await ready()
+
+
+class Routes:
+    def __init__(self, *routes: str) -> None:
+        self.routes: list[str] = list(routes)
+
+    def __call__(self) -> str:
+        return self.routes.pop(0)
+
+
+async def ready_twice_while_unreachable(routes: Routes) -> list[bool]:
+    with unreachable() as url, anyio.fail_after(LONG_TIMEOUT):
+        async with voice_readiness(url, routes) as ready:
+            return [await ready(), await ready()]
+
+
+async def test_the_voice_asks_the_health_route_it_is_given_at_each_check() -> None:
+    assert await ready_twice_while_unreachable(Routes("/health", "")) == [False, True]

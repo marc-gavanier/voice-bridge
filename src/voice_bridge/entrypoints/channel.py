@@ -6,12 +6,13 @@ import sys
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from typing import TYPE_CHECKING, assert_never
+from typing import TYPE_CHECKING, assert_never, cast
 
 import anyio
 
 from voice_bridge.configuration.language import LanguagePack, language_pack, load_instructions
-from voice_bridge.configuration.reload import Loaded
+from voice_bridge.configuration.log_config import logging_of, reapply_logging
+from voice_bridge.configuration.reload import Loaded, kept_logging, logging_changed
 from voice_bridge.configuration.settings import Settings, read_config
 from voice_bridge.entrypoints.arguments import config_file
 from voice_bridge.entrypoints.crashes import crash_file_of, watching_crashes, watching_hangs
@@ -20,7 +21,7 @@ from voice_bridge.entrypoints.logs import configure_logging, run_logged
 from voice_bridge.entrypoints.reload import PID_FILE
 from voice_bridge.entrypoints.telemetry import report_errors
 from voice_bridge.entrypoints.transport import Role, build_transport
-from voice_bridge.entrypoints.voice import AssistantSide, audio_source, converse
+from voice_bridge.entrypoints.voice import AssistantSide, Retune, audio_source, converse
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import SessionUpdate
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.claude_activity import (
     listen_to_claude,
@@ -42,6 +43,8 @@ from voice_bridge.libraries.pid_file.pid_file import Taken, Written, written
 if TYPE_CHECKING:
     from collections.abc import AsyncIterable, Callable
     from pathlib import Path
+
+    from anyio.abc import TaskStatus
 
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import Prompt
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import Assistant
@@ -109,18 +112,47 @@ class _Reloading:
     rewatch: Callable[[float], None]
 
 
+@dataclass(slots=True, kw_only=True)
+class _Serving:
+    settings: Settings
+
+
+def _relogged(running: Settings, settings: Settings) -> Settings:
+    if not logging_changed(running, settings):
+        return settings
+    refused = reapply_logging(
+        logging_of(settings.log_file, settings.log_retention, settings.logging),
+        running=logging_of(running.log_file, running.log_retention, running.logging),
+    )
+    if refused is not None:
+        logger.warning("the logging is kept: %s", refused.reason)
+        return kept_logging(settings, running=running)
+    logger.info("logging reapplied")
+    return settings
+
+
+async def _retune_all(
+    serving: _Serving, rewatch: Callable[[float], None], retune: Retune, settings: Settings
+) -> Settings:
+    logged = _relogged(serving.settings, settings)
+    rewatch(logged.hang_after)
+    serving.settings = await retune(logged)
+    return serving.settings
+
+
 async def serve(settings: Settings, language: LanguagePack, reloading: _Reloading) -> None:
     updates_in, updates_out = anyio.create_memory_object_stream[SessionUpdate](math.inf)
-    reloads_in, reloads_out = anyio.create_memory_object_stream[Settings](math.inf)
     board = WorkBoard(clock=now)
     transport = build_transport(settings.transport, Role.BRIDGE, anyio.current_time)
-    openai = settings.speech_synthesis.openai
+    serving = _Serving(settings=settings)
+
+    def health() -> str:
+        return serving.settings.speech_synthesis.openai.health
+
     async with (
         updates_in,
         updates_out,
-        reloads_in,
-        reloads_out,
-        voice_readiness(str(openai.url), openai.health) as voice_ready,
+        voice_readiness(str(settings.speech_synthesis.openai.url), health) as voice_ready,
     ):
         server = channel_server(
             instructions=load_instructions(
@@ -141,27 +173,26 @@ async def serve(settings: Settings, language: LanguagePack, reloading: _Reloadin
             updates=updates_in,
         )
 
-        async def forward(reloaded: Settings) -> Settings:
-            reloading.rewatch(reloaded.hang_after)
-            await reloads_in.send(reloaded)
-            return reloaded
-
         async def talk_to(claude_code: Assistant) -> None:
             side = AssistantSide(
                 assistant=_Logged(assistant=claude_code, board=board), updates=updates_out, board=board
             )
             async with anyio.create_task_group() as tasks:
                 _ = tasks.start_soon(listen_to_claude, settings.assistant.claude_code.activity_socket, updates_in.send)
+
+                async def conversing(*, task_status: TaskStatus[Retune]) -> None:
+                    await converse(settings, language, side, transport, task_status=task_status)
+                    tasks.cancel_scope.cancel()
+
+                retune = cast("Retune", await tasks.start(conversing))
                 _ = tasks.start_soon(
                     reload_on,
                     reloading.hangups,
                     reloading.config_file,
                     reloading.running,
                     os.environ,
-                    forward,
+                    partial(_retune_all, serving, reloading.rewatch, retune),
                 )
-                await converse(settings, language, side, transport, reloads_out)
-                tasks.cancel_scope.cancel()
 
         await serve_over_stdio(server, talk_to, pid=settings.assistant.claude_code.claude_pid)
 
