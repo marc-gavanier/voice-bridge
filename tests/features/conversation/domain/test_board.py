@@ -2,6 +2,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from voice_bridge.features.conversation.domain.board import (
+    EMPTY_BOARD,
     TOLERATED_SILENCE,
     Agent,
     Board,
@@ -19,22 +20,44 @@ from voice_bridge.features.conversation.domain.turn_taking import AgentsChanged
 
 MORNING = datetime(2026, 11, 13, 9, 0, tzinfo=UTC)
 LATER = MORNING + timedelta(minutes=3)
-SEARCHER = Agent(id="a1", kind="general-purpose", since=MORNING)
-WRITER = Agent(id="a2", kind="Explore", since=MORNING)
-AT_WORK = Board(at_work=(SEARCHER, WRITER))
+SEARCHER = Agent(
+    id="a1",
+    kind="general-purpose",
+    since=MORNING,
+    description="",
+    background=False,
+    resumed=0,
+    resumed_at=None,
+    last_action="",
+    last_action_at=None,
+    actions=0,
+)
+WRITER = Agent(
+    id="a2",
+    kind="Explore",
+    since=MORNING,
+    description="",
+    background=False,
+    resumed=0,
+    resumed_at=None,
+    last_action="",
+    last_action_at=None,
+    actions=0,
+)
+AT_WORK = Board(at_work=(SEARCHER, WRITER), finished=(), unheard_since=None, gap_since=None)
 
 
 def started_once() -> Board:
-    return start(Board(), agent_id="a1", kind="general-purpose", at=MORNING)[0]
+    return start(EMPTY_BOARD, agent_id="a1", kind="general-purpose", at=MORNING)[0]
 
 
 def finished_many(count: int) -> Board:
     finished = tuple(Finished(agent=SEARCHER, ended=LATER, last_message=str(index)) for index in range(count))
-    return Board(at_work=(WRITER,), finished=finished)
+    return Board(at_work=(WRITER,), finished=finished, unheard_since=None, gap_since=None)
 
 
 def test_an_agent_started_is_at_work_since_it_started() -> None:
-    assert started_once() == Board(at_work=(SEARCHER,))
+    assert started_once() == Board(at_work=(SEARCHER,), finished=(), unheard_since=None, gap_since=None)
 
 
 def test_an_agent_started_has_no_description_until_its_task_tells_one() -> None:
@@ -42,9 +65,12 @@ def test_an_agent_started_has_no_description_until_its_task_tells_one() -> None:
 
 
 def test_an_agent_started_changes_the_count_at_work() -> None:
-    assert start(Board(at_work=(WRITER,)), agent_id="a1", kind="general-purpose", at=MORNING)[1] == AgentsChanged(
-        at_work=2
-    )
+    assert start(
+        Board(at_work=(WRITER,), finished=(), unheard_since=None, gap_since=None),
+        agent_id="a1",
+        kind="general-purpose",
+        at=MORNING,
+    )[1] == AgentsChanged(at_work=2)
 
 
 def test_an_agent_started_twice_is_counted_once() -> None:
@@ -52,7 +78,7 @@ def test_an_agent_started_twice_is_counted_once() -> None:
 
 
 def test_an_internal_agent_without_a_type_is_not_counted() -> None:
-    assert start(Board(), agent_id="a1", kind="", at=MORNING) == (Board(), None)
+    assert start(EMPTY_BOARD, agent_id="a1", kind="", at=MORNING) == (EMPTY_BOARD, None)
 
 
 def test_an_agent_finished_leaves_the_others_at_work() -> None:
@@ -84,7 +110,7 @@ def test_only_the_latest_finished_agents_are_kept() -> None:
 
 SEARCH = Task(id="a1", description="Search the notes", kind="general-purpose")
 BACKGROUND = replace(SEARCHER, description="Search the notes", background=True)
-IN_BACKGROUND = Board(at_work=(BACKGROUND, WRITER))
+IN_BACKGROUND = Board(at_work=(BACKGROUND, WRITER), finished=(), unheard_since=None, gap_since=None)
 
 
 def test_an_agent_at_work_takes_the_description_of_its_task() -> None:
@@ -104,7 +130,10 @@ def test_the_finished_agents_keep_their_description() -> None:
 
 def test_a_background_agent_no_longer_running_is_finished() -> None:
     assert reconcile(IN_BACKGROUND, (), at=LATER, leaving="")[0] == Board(
-        at_work=(WRITER,), finished=(Finished(agent=BACKGROUND, ended=LATER, last_message=""),)
+        at_work=(WRITER,),
+        finished=(Finished(agent=BACKGROUND, ended=LATER, last_message=""),),
+        unheard_since=None,
+        gap_since=None,
     )
 
 
@@ -121,30 +150,37 @@ def test_the_agent_stopping_is_left_to_its_own_stop() -> None:
 
 
 def test_a_running_task_missing_from_the_board_is_added_with_its_description() -> None:
-    assert reconcile(Board(at_work=(WRITER,)), (SEARCH,), at=LATER, leaving="")[0] == Board(
-        at_work=(WRITER, replace(BACKGROUND, since=LATER))
-    )
+    assert reconcile(
+        Board(at_work=(WRITER,), finished=(), unheard_since=None, gap_since=None), (SEARCH,), at=LATER, leaving=""
+    )[0] == Board(at_work=(WRITER, replace(BACKGROUND, since=LATER)), finished=(), unheard_since=None, gap_since=None)
 
 
 def test_a_running_task_added_changes_the_count_at_work() -> None:
-    assert reconcile(Board(at_work=(WRITER,)), (SEARCH,), at=LATER, leaving="")[1] == AgentsChanged(at_work=2)
+    assert reconcile(
+        Board(at_work=(WRITER,), finished=(), unheard_since=None, gap_since=None), (SEARCH,), at=LATER, leaving=""
+    )[1] == AgentsChanged(at_work=2)
 
 
 def test_a_running_task_already_finished_is_not_added_again() -> None:
-    board = Board(finished=(Finished(agent=SEARCHER, ended=LATER, last_message="Found."),))
+    board = Board(
+        finished=(Finished(agent=SEARCHER, ended=LATER, last_message="Found."),),
+        at_work=(),
+        unheard_since=None,
+        gap_since=None,
+    )
     assert reconcile(board, (SEARCH,), at=LATER, leaving="") == (board, None)
 
 
 def test_the_agent_stopping_is_not_added_when_still_listed() -> None:
-    assert reconcile(Board(), (SEARCH,), at=LATER, leaving="a1") == (Board(), None)
+    assert reconcile(EMPTY_BOARD, (SEARCH,), at=LATER, leaving="a1") == (EMPTY_BOARD, None)
 
 
 def test_a_running_task_without_an_agent_type_is_not_added() -> None:
-    assert reconcile(Board(), (replace(SEARCH, kind=""),), at=LATER, leaving="") == (Board(), None)
+    assert reconcile(EMPTY_BOARD, (replace(SEARCH, kind=""),), at=LATER, leaving="") == (EMPTY_BOARD, None)
 
 
 def test_a_task_listed_twice_is_added_once() -> None:
-    assert len(reconcile(Board(), (SEARCH, SEARCH), at=LATER, leaving="")[0].at_work) == 1
+    assert len(reconcile(EMPTY_BOARD, (SEARCH, SEARCH), at=LATER, leaving="")[0].at_work) == 1
 
 
 RESUMED_AT = LATER + timedelta(minutes=1)
@@ -164,7 +200,23 @@ def finished_after_a_resume() -> Board:
 
 def test_a_resumed_agent_is_at_work_again_since_its_first_start() -> None:
     assert resumed_once() == Board(
-        at_work=(Agent(id="a1", kind="general-purpose", since=MORNING, resumed=1, resumed_at=RESUMED_AT),)
+        at_work=(
+            Agent(
+                id="a1",
+                kind="general-purpose",
+                since=MORNING,
+                resumed=1,
+                resumed_at=RESUMED_AT,
+                description="",
+                background=False,
+                last_action="",
+                last_action_at=None,
+                actions=0,
+            ),
+        ),
+        finished=(),
+        unheard_since=None,
+        gap_since=None,
     )
 
 
@@ -175,7 +227,18 @@ def test_a_resumed_agent_changes_the_count_at_work() -> None:
 def test_an_agent_finished_after_a_resume_has_a_single_entry() -> None:
     assert finished_after_a_resume().finished == (
         Finished(
-            agent=Agent(id="a1", kind="general-purpose", since=MORNING, resumed=1, resumed_at=RESUMED_AT),
+            agent=Agent(
+                id="a1",
+                kind="general-purpose",
+                since=MORNING,
+                resumed=1,
+                resumed_at=RESUMED_AT,
+                description="",
+                background=False,
+                last_action="",
+                last_action_at=None,
+                actions=0,
+            ),
             ended=RESUMED_AT + timedelta(minutes=1),
             last_message="Done.",
         ),
@@ -192,7 +255,12 @@ def test_a_resume_of_an_agent_at_work_changes_nothing() -> None:
 
 
 def test_a_resume_leaves_the_other_finished_agents() -> None:
-    board = Board(finished=(Finished(agent=WRITER, ended=LATER, last_message="Written."),))
+    board = Board(
+        finished=(Finished(agent=WRITER, ended=LATER, last_message="Written."),),
+        at_work=(),
+        unheard_since=None,
+        gap_since=None,
+    )
     paused = finish(
         start(board, agent_id="a1", kind="general-purpose", at=MORNING)[0], agent_id="a1", last_message="", at=LATER
     )[0]
@@ -203,19 +271,19 @@ SILENT_TOO_LONG = MORNING + TOLERATED_SILENCE + timedelta(seconds=1)
 
 
 def forwarded_twice() -> Board:
-    return forwarded(forwarded(Board(), at=MORNING), at=LATER)
+    return forwarded(forwarded(EMPTY_BOARD, at=MORNING), at=LATER)
 
 
 def test_a_board_without_news_awaited_is_reliable() -> None:
-    assert unreliable_since(Board(), now=SILENT_TOO_LONG) is None
+    assert unreliable_since(EMPTY_BOARD, now=SILENT_TOO_LONG) is None
 
 
 def test_a_message_forwarded_without_news_for_a_short_while_leaves_the_board_reliable() -> None:
-    assert unreliable_since(forwarded(Board(), at=MORNING), now=MORNING + TOLERATED_SILENCE) is None
+    assert unreliable_since(forwarded(EMPTY_BOARD, at=MORNING), now=MORNING + TOLERATED_SILENCE) is None
 
 
 def test_a_message_forwarded_without_news_for_too_long_makes_the_board_unreliable() -> None:
-    assert unreliable_since(forwarded(Board(), at=MORNING), now=SILENT_TOO_LONG) == MORNING
+    assert unreliable_since(forwarded(EMPTY_BOARD, at=MORNING), now=SILENT_TOO_LONG) == MORNING
 
 
 def test_the_silence_counts_from_the_first_message_left_without_news() -> None:
@@ -223,21 +291,21 @@ def test_the_silence_counts_from_the_first_message_left_without_news() -> None:
 
 
 def test_claude_busy_in_time_keeps_the_board_reliable() -> None:
-    in_time = heard(forwarded(Board(), at=MORNING), at=MORNING + TOLERATED_SILENCE)
+    in_time = heard(forwarded(EMPTY_BOARD, at=MORNING), at=MORNING + TOLERATED_SILENCE)
     assert unreliable_since(in_time, now=SILENT_TOO_LONG) is None
 
 
 def test_claude_busy_too_late_leaves_the_board_unreliable() -> None:
-    late = heard(forwarded(Board(), at=MORNING), at=SILENT_TOO_LONG)
+    late = heard(forwarded(EMPTY_BOARD, at=MORNING), at=SILENT_TOO_LONG)
     assert unreliable_since(late, now=SILENT_TOO_LONG + timedelta(hours=1)) == MORNING
 
 
 def test_claude_busy_without_a_message_forwarded_changes_nothing() -> None:
-    assert heard(Board(), at=LATER) == Board()
+    assert heard(EMPTY_BOARD, at=LATER) == EMPTY_BOARD
 
 
 def test_a_reconciliation_makes_the_board_reliable_again() -> None:
-    late = heard(forwarded(Board(), at=MORNING), at=SILENT_TOO_LONG)
+    late = heard(forwarded(EMPTY_BOARD, at=MORNING), at=SILENT_TOO_LONG)
     assert unreliable_since(reconcile(late, (), at=SILENT_TOO_LONG, leaving="")[0], now=SILENT_TOO_LONG) is None
 
 

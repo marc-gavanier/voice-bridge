@@ -12,6 +12,7 @@ from voice_bridge.features.conversation.abilities.hold_conversation.domain.assis
     TurnStarted,
 )
 from voice_bridge.features.conversation.domain.board import (
+    EMPTY_BOARD,
     Agent,
     Board,
     Finished,
@@ -69,7 +70,7 @@ def _finished(finished: Finished) -> dict[str, str | int | None]:
 @dataclass(slots=True, kw_only=True)
 class WorkBoard:
     clock: Callable[[], datetime]
-    board: Board = field(default_factory=Board)
+    board: Board = field(default=EMPTY_BOARD)
 
     def _counted(self, board: Board) -> tuple[Event, ...]:
         before = len(self.board.at_work)

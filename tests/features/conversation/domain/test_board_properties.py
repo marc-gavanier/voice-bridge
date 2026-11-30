@@ -6,6 +6,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from voice_bridge.features.conversation.domain.board import (
+    EMPTY_BOARD,
     KEPT_FINISHED,
     Agent,
     Board,
@@ -39,7 +40,7 @@ def history(moves: list[Move]) -> list[Changed]:
     def advance(changes: list[Changed], move: Move) -> list[Changed]:
         return [*changes, moved(changes[-1][0], move)]
 
-    return reduce(advance, moves, [(Board(), None)])
+    return reduce(advance, moves, [(EMPTY_BOARD, None)])
 
 
 def miscounted(changes: list[Changed]) -> list[tuple[AgentsChanged, int]]:
@@ -83,7 +84,24 @@ def test_the_finished_agents_kept_never_exceed_the_limit(moves: list[Move]) -> N
 type Action = tuple[str, int]
 ACTIONS = st.lists(st.tuples(IDS, st.integers(min_value=0, max_value=600)), max_size=40)
 STARTED = Board(
-    at_work=tuple(Agent(id=agent_id, kind="Explore", since=MORNING) for agent_id in ("a1", "a2", "a3", "a4"))
+    at_work=tuple(
+        Agent(
+            id=agent_id,
+            kind="Explore",
+            since=MORNING,
+            description="",
+            background=False,
+            resumed=0,
+            resumed_at=None,
+            last_action="",
+            last_action_at=None,
+            actions=0,
+        )
+        for agent_id in ("a1", "a2", "a3", "a4")
+    ),
+    finished=(),
+    unheard_since=None,
+    gap_since=None,
 )
 NEVER = MORNING - timedelta(days=1)
 

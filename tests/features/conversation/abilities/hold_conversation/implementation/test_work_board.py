@@ -131,7 +131,7 @@ def board_finished_with_its_task() -> WorkBoard:
     work = board()
     _ = work.events_of(STARTED, 0.0)
     _ = work.events_of(
-        ToolCallCompleted(tool_call_id="a1", agents=(Task(id="a1", description="Search"),), content=""), 0.0
+        ToolCallCompleted(tool_call_id="a1", agents=(Task(id="a1", description="Search", kind=""),), content=""), 0.0
     )
     return work
 

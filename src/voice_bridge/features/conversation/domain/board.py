@@ -16,13 +16,13 @@ class Agent:
     id: str
     kind: str
     since: datetime
-    description: str = ""
-    background: bool = False
-    resumed: int = 0
-    resumed_at: datetime | None = None
-    last_action: str = ""
-    last_action_at: datetime | None = None
-    actions: int = 0
+    description: str
+    background: bool
+    resumed: int
+    resumed_at: datetime | None
+    last_action: str
+    last_action_at: datetime | None
+    actions: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -36,18 +36,35 @@ class Finished:
 class Task:
     id: str
     description: str
-    kind: str = ""
+    kind: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Board:
-    at_work: tuple[Agent, ...] = ()
-    finished: tuple[Finished, ...] = ()
-    unheard_since: datetime | None = None
-    gap_since: datetime | None = None
+    at_work: tuple[Agent, ...]
+    finished: tuple[Finished, ...]
+    unheard_since: datetime | None
+    gap_since: datetime | None
 
+
+EMPTY_BOARD: Final = Board(at_work=(), finished=(), unheard_since=None, gap_since=None)
 
 type Changed = tuple[Board, AgentsChanged | None]
+
+
+def _starting(*, agent_id: str, kind: str, at: datetime, description: str, background: bool) -> Agent:
+    return Agent(
+        id=agent_id,
+        kind=kind,
+        since=at,
+        description=description,
+        background=background,
+        resumed=0,
+        resumed_at=None,
+        last_action="",
+        last_action_at=None,
+        actions=0,
+    )
 
 
 def _resumed(paused: Finished, at: datetime) -> Agent:
@@ -58,7 +75,11 @@ def start(board: Board, *, agent_id: str, kind: str, at: datetime) -> Changed:
     if not kind or any(agent.id == agent_id for agent in board.at_work):
         return board, None
     paused = tuple(finished for finished in board.finished if finished.agent.id == agent_id)
-    agent = _resumed(paused[0], at) if paused else Agent(id=agent_id, kind=kind, since=at)
+    agent = (
+        _resumed(paused[0], at)
+        if paused
+        else _starting(agent_id=agent_id, kind=kind, at=at, description="", background=False)
+    )
     started = replace(
         board,
         at_work=(*board.at_work, agent),
@@ -98,7 +119,7 @@ def _listed(agent: Agent, running: dict[str, Task]) -> Agent:
 
 
 def _new(task: Task, at: datetime) -> Agent:
-    return Agent(id=task.id, kind=task.kind, since=at, description=task.description, background=True)
+    return _starting(agent_id=task.id, kind=task.kind, at=at, description=task.description, background=True)
 
 
 def reconcile(board: Board, running: tuple[Task, ...], *, at: datetime, leaving: str) -> Changed:
