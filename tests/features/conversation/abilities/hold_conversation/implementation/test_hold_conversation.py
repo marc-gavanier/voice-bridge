@@ -25,6 +25,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     AssistantBusy,
     CutAsked,
     Event,
+    NotificationAsked,
     Recording,
     SilenceLasted,
     SoundDismissed,
@@ -88,7 +89,17 @@ class Refusals:
         self.refused.send_nowait("refused")
 
 
-NEWS = NewsWording(cut_while_talking="Cut while talking.", cut_while_silent="Cut while silent.")
+NEWS = NewsWording(
+    cut_while_talking="Cut while talking.",
+    cut_while_silent="Cut while silent.",
+    notification_said="Said a {kind}.",
+    notification_missed="Missed a {kind}.",
+)
+NOTIFICATION_CLIP = b"\x09\x00" * 480
+
+
+async def notification_voiced(sentence: str) -> bytes | None:
+    return None if sentence.startswith("Silent") else NOTIFICATION_CLIP
 
 
 @dataclass(frozen=True)
@@ -253,6 +264,7 @@ async def talking(
         said_aloud=Diary(said_in),
         refuse_tools=Refusals(refused_in),
         news=NEWS,
+        notification_voice=notification_voiced,
     )
     emit = say.clone()
     async with (
@@ -734,3 +746,47 @@ async def test_a_cut_is_logged(caplog: pytest.LogCaptureFixture) -> None:
         await talk.say.send(CutAsked(at=0.0))
         _ = await talk.told.receive()
     assert "cut off by a local program: tools refused until the next message" in caplog.text
+
+
+async def test_a_notification_asked_while_all_is_silent_is_played() -> None:
+    async with talking() as talk:
+        await talk.say.send(NotificationAsked(sentence="Your tea is ready.", kind="timer", expires_after=LATER))
+        played = await talk.played.receive()
+    assert played == NOTIFICATION_CLIP
+
+
+async def test_a_notification_played_is_said_aloud() -> None:
+    async with talking() as talk:
+        await talk.say.send(NotificationAsked(sentence="Your tea is ready.", kind="timer", expires_after=LATER))
+        said = await talk.said.receive()
+    assert said == ("Your tea is ready.", 0.0)
+
+
+async def test_the_assistant_is_told_the_kind_of_a_notification_said() -> None:
+    async with talking() as talk:
+        await talk.say.send(NotificationAsked(sentence="Your tea is ready.", kind="timer", expires_after=LATER))
+        told = await talk.told.receive()
+    assert told == "Said a timer."
+
+
+async def test_the_assistant_is_told_of_a_notification_that_could_not_be_voiced() -> None:
+    async with talking() as talk:
+        await talk.say.send(NotificationAsked(sentence="Silent tea.", kind="timer", expires_after=LATER))
+        told = await talk.told.receive()
+    assert told == "Missed a timer."
+
+
+async def test_the_assistant_is_told_of_a_notification_that_expired_before_a_pause() -> None:
+    async with talking() as talk:
+        await talk.say.send(VoiceDetected(at=0.0))
+        await talk.say.send(NotificationAsked(sentence="Your tea is ready.", kind="task", expires_after=0.0))
+        told = await talk.told.receive()
+    assert told == "Missed a task."
+
+
+async def test_a_notification_that_could_not_be_voiced_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    async with talking() as talk:
+        await talk.say.send(NotificationAsked(sentence="Silent tea.", kind="timer", expires_after=LATER))
+        _ = await talk.told.receive()
+    assert "the notification 'Silent tea.' could not be voiced" in caplog.text

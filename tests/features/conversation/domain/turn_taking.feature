@@ -936,6 +936,161 @@ Feature: Turn taking
       When an agent starts and 2 are at work
       Then nothing happens
 
+  Rule: A program of the user has the bridge say a notification at the first pause
+    A program of the same user, such as a timer that rings or a task that ends, may ask the bridge to say a
+    sentence, with its kind. What is heard has three priorities, set by the bridge from the kind of sound
+    and never by the program: the speaker's voice and the assistant's first, then the notifications,
+    then the hold music and the sound of the user's tools. A notification is voiced at once, never plays
+    over a voice, and is said at the first pause, once nobody speaks and the assistant has nothing left
+    to say; the hold music gives way to it. One that finds no pause before the delay set for its kind
+    is never said. The assistant is told, from fixed sentences, the kind of each notification said or
+    never said, never its words.
+
+    Scenario: A notification is voiced as soon as it is asked
+      Given the assistant is silent
+      When a program asks to say "Your tea is ready." as a timer
+      Then the bridge voices the notification "Your tea is ready."
+
+    Scenario: A notification waits for a pause no longer than the delay of its kind
+      Given the assistant is silent
+      When a program asks to say "Your tea is ready." as a timer
+      Then the notification waits for a pause at most 60.0 s
+
+    Scenario: A notification voiced while all is silent is said at once
+      Given the assistant is silent
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." is ready
+      Then the bridge says the notification "Your tea is ready."
+
+    Scenario: The assistant is told the kind of a notification said
+      Given the assistant is silent
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." is ready
+      Then the assistant is told that a timer notification was said
+
+    Scenario: A notification is not said over the speaker
+      Given the speaker is talking
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." is ready
+      Then the bridge says no notification
+
+    Scenario: A notification is not said while the speaker begins some words
+      Given the assistant is silent
+      And the speaker began some words
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." is ready
+      Then the bridge says no notification
+
+    Scenario: A notification follows the acknowledgement of the speaker's words
+      Given the speaker is talking
+      And a program asked to say "Your tea is ready." as a timer
+      And the voice of the notification "Your tea is ready." was ready
+      And the speaker said "Where are we?"
+      When the speaker stays silent
+      Then the notification follows the acknowledgement
+
+    Scenario: A notification is not said over the assistant's reply
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." is ready
+      Then the bridge says no notification
+
+    Scenario: A notification follows the last sentence of the assistant's reply
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      And a program asked to say "Your tea is ready." as a timer
+      And the voice of the notification "Your tea is ready." was ready
+      When the assistant's voice for "I found three of them." is ready
+      Then the notification follows the assistant's voice
+
+    Scenario: A notification is not said during the goodbye
+      Given the assistant is silent
+      And the assistant said goodbye with "See you tomorrow."
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." is ready
+      Then the bridge says no notification
+
+    Scenario: The hold music stops before a notification
+      Given the hold music plays
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." is ready
+      Then the hold music stops before the notification
+
+    Scenario: The hold music comes back after a notification
+      Given the hold music plays
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." is ready
+      Then the bridge waits for the hold music from now on
+
+    Scenario: A reply after a notification plays after it
+      Given the assistant is silent
+      And a program asked to say "Your tea is ready." as a timer
+      And the voice of the notification "Your tea is ready." was ready
+      And the notification played for 2.0 s
+      And the assistant replied "I found three of them."
+      When the assistant's voice for "I found three of them." is ready
+      Then the bridge tells it says "I found three of them." from 7.0 s
+
+    Scenario: Notifications are said in the order they were asked
+      Given the speaker is talking
+      And a program asked to say "Your tea is ready." as a timer
+      And a program asked to say "The tests pass." as a task
+      And the voice of the notification "The tests pass." was ready
+      And the voice of the notification "Your tea is ready." was ready
+      And the speaker said "Where are we?"
+      When the speaker stays silent
+      Then the bridge says "Your tea is ready." then "The tests pass."
+
+    Scenario: A notification is said once
+      Given the assistant is silent
+      And a program asked to say "Your tea is ready." as a timer
+      And the voice of the notification "Your tea is ready." was ready
+      When the speaker only makes a noise
+      Then nothing happens
+
+    Scenario: A notification still waiting after a cut is said at the next pause
+      Given the speaker is talking
+      And a program asked to say "Your tea is ready." as a timer
+      And the voice of the notification "Your tea is ready." was ready
+      And a program cut the bridge off
+      And the speaker said "Where are we?"
+      When the speaker stays silent
+      Then the bridge says the notification "Your tea is ready."
+
+    Scenario: A notification that finds no pause before its delay is never said
+      Given the speaker is talking
+      And a program asked to say "Your tea is ready." as a timer
+      And the voice of the notification "Your tea is ready." was ready
+      And the notification "Your tea is ready." expired
+      And the speaker said "Where are we?"
+      When the speaker stays silent
+      Then the bridge says no notification
+
+    Scenario: The assistant is told the kind of a notification never said
+      Given the speaker is talking
+      And a program asked to say "Your tea is ready." as a timer
+      When the notification "Your tea is ready." expires
+      Then the assistant is told that a timer notification was never said
+
+    Scenario: A notification already said does not expire
+      Given the assistant is silent
+      And a program asked to say "Your tea is ready." as a timer
+      And the voice of the notification "Your tea is ready." was ready
+      When the notification "Your tea is ready." expires
+      Then nothing happens
+
+    Scenario: A notification whose voice fails is never said
+      Given the assistant is silent
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." fails
+      Then the assistant is told that a timer notification was never said
+
+    Scenario: A voice that comes for a notification already expired is not said
+      Given the speaker is talking
+      And a program asked to say "Your tea is ready." as a timer
+      And the notification "Your tea is ready." expired
+      When the voice of the notification "Your tea is ready." is ready
+      Then nothing happens
+
   Rule: The acknowledgements and announcements the bridge plays count in what it plays
     The bridge plays its acknowledgements, announcements and warnings itself, from clips voiced at startup,
     then tells turn taking how long each one lasts. The reply plays after them, the hold music waits for

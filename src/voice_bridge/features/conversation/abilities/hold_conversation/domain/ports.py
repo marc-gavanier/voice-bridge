@@ -51,6 +51,10 @@ class HoldMusic(Protocol):
     def fade(self) -> None: ...
 
 
+class NotificationVoice(Protocol):
+    async def __call__(self, sentence: str, /) -> bytes | None: ...
+
+
 class ToolsRefusal(Protocol):
     def __call__(self) -> None: ...
 

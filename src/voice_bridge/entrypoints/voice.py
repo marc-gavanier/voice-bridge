@@ -392,7 +392,12 @@ def _wording(language: LanguagePack) -> Wording:
 
 def _news(language: LanguagePack) -> NewsWording:
     wording = language.local_control
-    return NewsWording(cut_while_talking=wording.cut_while_talking, cut_while_silent=wording.cut_while_silent)
+    return NewsWording(
+        cut_while_talking=wording.cut_while_talking,
+        cut_while_silent=wording.cut_while_silent,
+        notification_said=wording.notification_said,
+        notification_missed=wording.notification_missed,
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -533,6 +538,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             said_aloud=echo_filter.said,
             refuse_tools=stop_flag.hoist,
             news=_news(language),
+            notification_voice=partial(voice_of, engine),
         )
 
         def cached(directory: str) -> CachedVoice:

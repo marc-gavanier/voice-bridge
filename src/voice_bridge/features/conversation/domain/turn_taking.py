@@ -118,6 +118,29 @@ class CutAsked:
     at: float
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NotificationAsked:
+    sentence: str
+    kind: str
+    expires_after: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NotificationVoiced:
+    ticket: int
+    pcm: bytes
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NotificationUnvoiced:
+    ticket: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NotificationExpired:
+    ticket: int
+
+
 type Event = (
     Asked
     | Voiced
@@ -137,6 +160,10 @@ type Event = (
     | Interjected
     | ToolsSounded
     | CutAsked
+    | NotificationAsked
+    | NotificationVoiced
+    | NotificationUnvoiced
+    | NotificationExpired
 )
 
 
@@ -239,12 +266,40 @@ class BridgeCut:
     talking: bool
 
 
-type News = BridgeCut
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NotificationSaid:
+    kind: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NotificationMissed:
+    kind: str
+
+
+type News = BridgeCut | NotificationSaid | NotificationMissed
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Tell:
     news: News
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VoiceNotification:
+    ticket: int
+    sentence: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AwaitExpiry:
+    ticket: int
+    after: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SayNotification:
+    sentence: str
+    pcm: bytes
 
 
 type Command = (
@@ -266,6 +321,9 @@ type Command = (
     | CutOff
     | RefuseTools
     | Tell
+    | VoiceNotification
+    | AwaitExpiry
+    | SayNotification
 )
 
 
@@ -283,6 +341,21 @@ class Scheduled:
 
     def plays_at(self, at: float) -> bool:
         return self.ends_at > at
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Notification:
+    ticket: int
+    sentence: str
+    kind: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VoicedNotification:
+    ticket: int
+    sentence: str
+    kind: str
+    pcm: bytes
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -316,6 +389,8 @@ class Conversation:
     unanswered_after: float
     interjected_until: float
     tools_sounded_at: float
+    notifications: tuple[Notification | VoicedNotification, ...]
+    next_notification: int
 
 
 def new_conversation(
@@ -351,6 +426,8 @@ def new_conversation(
         unanswered_after=unanswered_after,
         interjected_until=0.0,
         tools_sounded_at=-math.inf,
+        notifications=(),
+        next_notification=0,
     )
 
 
@@ -433,12 +510,37 @@ def _is_quiet(state: Conversation) -> bool:
     return not (state.hearing or state.utterances or state.ending or unspoken(state))
 
 
-def _announce(state: Conversation, commands: tuple[Command, ...]) -> Step:
+def _announce_agents(state: Conversation, commands: tuple[Command, ...]) -> Step:
     if state.announcing is None or not _is_quiet(state):
         return state, commands
     announced, music = _stop_holding(replace(state, announcing=None), commands=())
     said = (*commands, *music, state.announcing)
     return _await_hold(announced, said, after=0.0) if music else (announced, said)
+
+
+def _voiced(state: Conversation) -> tuple[VoicedNotification, ...]:
+    return tuple(each for each in state.notifications if isinstance(each, VoicedNotification))
+
+
+def _notify(state: Conversation, commands: tuple[Command, ...]) -> Step:
+    ready = _voiced(state)
+    if not ready or not _is_quiet(state):
+        return state, commands
+    left = tuple(each for each in state.notifications if not isinstance(each, VoicedNotification))
+    notified, music = _stop_holding(replace(state, notifications=left), commands=())
+    said = tuple(
+        command
+        for each in ready
+        for command in (
+            SayNotification(sentence=each.sentence, pcm=each.pcm),
+            Tell(news=NotificationSaid(kind=each.kind)),
+        )
+    )
+    return _await_hold(notified, (*commands, *music, *said), after=0.0) if music else (notified, (*commands, *said))
+
+
+def _announce(state: Conversation, commands: tuple[Command, ...]) -> Step:
+    return _notify(*_announce_agents(state, commands))
 
 
 def _synthesize_next(state: Conversation, commands: tuple[Command, ...]) -> Step:
@@ -754,6 +856,53 @@ def _cut_off(state: Conversation, at: float) -> Step:
     return _stop_holding(silenced, (*_cancelled(state), CutOff(at=at), RefuseTools(), told))
 
 
+def _ask(state: Conversation, event: NotificationAsked) -> Step:
+    ticket = state.next_notification
+    asked = Notification(ticket=ticket, sentence=event.sentence, kind=event.kind)
+    return replace(state, notifications=(*state.notifications, asked), next_notification=ticket + 1), (
+        VoiceNotification(ticket=ticket, sentence=event.sentence),
+        AwaitExpiry(ticket=ticket, after=event.expires_after),
+    )
+
+
+def _with_voice(
+    each: Notification | VoicedNotification, event: NotificationVoiced
+) -> Notification | VoicedNotification:
+    if each.ticket != event.ticket:
+        return each
+    return VoicedNotification(ticket=each.ticket, sentence=each.sentence, kind=each.kind, pcm=event.pcm)
+
+
+def _ready(state: Conversation, event: NotificationVoiced) -> Step:
+    voiced = tuple(_with_voice(each, event) for each in state.notifications)
+    return _notify(replace(state, notifications=voiced), commands=())
+
+
+def _miss(state: Conversation, ticket: int) -> Step:
+    missed = tuple(each for each in state.notifications if each.ticket == ticket)
+    if not missed:
+        return state, ()
+    left = tuple(each for each in state.notifications if each.ticket != ticket)
+    return replace(state, notifications=left), (Tell(news=NotificationMissed(kind=missed[0].kind)),)
+
+
+def _on_program(
+    state: Conversation,
+    event: CutAsked | NotificationAsked | NotificationVoiced | NotificationUnvoiced | NotificationExpired,
+) -> Step:
+    match event:
+        case CutAsked(at=at):
+            return _cut_off(state, at)
+        case NotificationAsked():
+            return _ask(state, event)
+        case NotificationVoiced():
+            return _ready(state, event)
+        case NotificationUnvoiced(ticket=ticket) | NotificationExpired(ticket=ticket):
+            return _miss(state, ticket)
+        case _:
+            assert_never(event)
+
+
 def step(state: Conversation, event: Event) -> Step:
     match event:
         case Asked() | Voiced() | Synthesized() | SynthesisFailed():
@@ -766,7 +915,7 @@ def step(state: Conversation, event: Event) -> Step:
             return _on_activity(state, event)
         case AgentsChanged() | Interjected() | ToolsSounded():
             return _on_bridge(state, event)
-        case CutAsked(at=at):
-            return _cut_off(state, at)
+        case CutAsked() | NotificationAsked() | NotificationVoiced() | NotificationUnvoiced() | NotificationExpired():
+            return _on_program(state, event)
         case _:
             assert_never(event)

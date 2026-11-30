@@ -91,6 +91,8 @@ many_at_work = "Más de diez tareas en curso."
 [local_control]
 cut_while_talking = "No son palabras de la persona: un programa de la persona cortó el puente, y no oyó el final de tu respuesta. Todas las herramientas salvo reply y TaskStop quedan rechazadas hasta su próximo mensaje: detén el trabajo en curso, detén sus tareas en segundo plano con TaskStop y espera su próximo mensaje sin llamar a reply."
 cut_while_silent = "No son palabras de la persona: un programa de la persona cortó el puente mientras estaba en silencio. Todas las herramientas salvo reply y TaskStop quedan rechazadas hasta su próximo mensaje: detén el trabajo en curso, detén sus tareas en segundo plano con TaskStop y espera su próximo mensaje sin llamar a reply."
+notification_said = "No son palabras de la persona: un programa de la persona hizo que el puente dijera una notificación de tipo {kind}, que la persona oyó. No la repitas y no llames a reply por este mensaje."
+notification_missed = "No son palabras de la persona: un programa de la persona pidió al puente decir una notificación de tipo {kind}, que la persona nunca oyó: no encontró ninguna pausa antes de caducar, o su voz no se pudo generar. En el próximo momento oportuno, dile brevemente que llegó una notificación de tipo {kind} cuando no podía oírla."
 
 [[acknowledgements]]
 name = "stop"

@@ -11,6 +11,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Announce,
     AnswerLasted,
     AwaitAnswer,
+    AwaitExpiry,
     AwaitHold,
     AwaitSilence,
     CancelSynthesis,
@@ -21,10 +22,14 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     HoldLasted,
     Interjected,
     Leave,
+    NotificationExpired,
+    NotificationUnvoiced,
+    NotificationVoiced,
     Play,
     Recording,
     RefuseTools,
     Said,
+    SayNotification,
     SilenceLasted,
     Spoken,
     StartHoldMusic,
@@ -35,6 +40,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Synthesized,
     Tell,
     Voiced,
+    VoiceNotification,
     WarnVoiceLost,
     new_conversation,
     step,
@@ -61,6 +67,7 @@ if TYPE_CHECKING:
         Assistant,
         HoldMusic,
         Interpreter,
+        NotificationVoice,
         Recordings,
         SaidAloud,
         Speaker,
@@ -95,6 +102,7 @@ class Mouth:
     said_aloud: SaidAloud
     refuse_tools: ToolsRefusal
     news: NewsWording
+    notification_voice: NotificationVoice
 
 
 @dataclass(slots=True)
@@ -223,6 +231,21 @@ async def _await_answer(emit: ObjectSendStream[Event], order: AwaitAnswer) -> No
     await emit.send(AnswerLasted(ticket=order.ticket))
 
 
+async def _await_expiry(emit: ObjectSendStream[Event], order: AwaitExpiry) -> None:
+    await anyio.sleep(order.after)
+    await emit.send(NotificationExpired(ticket=order.ticket))
+
+
+async def _voice_notification(mouth: Mouth, emit: ObjectSendStream[Event], order: VoiceNotification) -> None:
+    pcm = await mouth.notification_voice(order.sentence)
+    if pcm is None:
+        logger.warning("the notification %r could not be voiced", order.sentence)
+        await emit.send(NotificationUnvoiced(ticket=order.ticket))
+        return
+    logger.info("notification voiced: %r", order.sentence)
+    await emit.send(NotificationVoiced(ticket=order.ticket, pcm=pcm))
+
+
 async def _leave(mouth: Mouth, order: Leave) -> None:
     await anyio.sleep(max(0.0, order.until - mouth.clock()))
     logger.info("leaving: the goodbye has been said")
@@ -253,7 +276,9 @@ def _stop_music(mouth: Mouth, shell: _Shell) -> None:
 
 
 async def _later(
-    mouth: Mouth, emit: ObjectSendStream[Event], command: AwaitSilence | AwaitHold | AwaitAnswer | Leave
+    mouth: Mouth,
+    emit: ObjectSendStream[Event],
+    command: AwaitSilence | AwaitHold | AwaitAnswer | AwaitExpiry | Leave | VoiceNotification,
 ) -> None:
     match command:
         case AwaitSilence():
@@ -262,6 +287,10 @@ async def _later(
             await _await_hold(mouth, emit, command)
         case AwaitAnswer():
             await _await_answer(emit, command)
+        case AwaitExpiry():
+            await _await_expiry(emit, command)
+        case VoiceNotification():
+            await _voice_notification(mouth, emit, command)
         case Leave():
             await _leave(mouth, command)
         case _:
@@ -304,7 +333,29 @@ def _refuse_tools(mouth: Mouth) -> None:
 
 
 async def _tell(mouth: Mouth, command: Tell) -> None:
+    logger.info("telling the assistant of %s", command.news)
     await mouth.assistant.tell(told(command.news, mouth.news))
+
+
+def _say_notification(mouth: Mouth, order: SayNotification) -> Interjected:
+    logger.info("said the notification %r", order.sentence)
+    return _interject(mouth, order.sentence, order.pcm)
+
+
+def _clip(
+    mouth: Mouth, shell: _Shell, command: Acknowledge | Announce | WarnVoiceLost | SayNotification
+) -> Interjected | None:
+    match command:
+        case Acknowledge():
+            return _acknowledge(mouth, shell, command)
+        case Announce():
+            return _announce(mouth, command)
+        case WarnVoiceLost():
+            return _warn_voice_lost(mouth)
+        case SayNotification():
+            return _say_notification(mouth, command)
+        case _:
+            assert_never(command)
 
 
 async def _local(mouth: Mouth, command: CutOff | RefuseTools | Tell) -> None:
@@ -325,14 +376,10 @@ async def _execute(
     match command:
         case Synthesize() | CancelSynthesis() | Play() | Spoken() | StopPlaying():
             _voice(mouth, emit, tasks, shell, command)
-        case AwaitSilence() | AwaitHold() | AwaitAnswer() | Leave():
+        case AwaitSilence() | AwaitHold() | AwaitAnswer() | AwaitExpiry() | Leave() | VoiceNotification():
             _ = tasks.start_soon(_later, mouth, emit, command)
-        case Acknowledge():
-            return _acknowledge(mouth, shell, command)
-        case Announce():
-            return _announce(mouth, command)
-        case WarnVoiceLost():
-            return _warn_voice_lost(mouth)
+        case Acknowledge() | Announce() | WarnVoiceLost() | SayNotification():
+            return _clip(mouth, shell, command)
         case StartHoldMusic():
             await _start_music(mouth, shell, tasks)
         case StopHoldMusic():

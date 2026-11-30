@@ -24,8 +24,15 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Forward,
     HoldLasted,
     Interjected,
+    NotificationAsked,
+    NotificationExpired,
+    NotificationMissed,
+    NotificationSaid,
+    NotificationUnvoiced,
+    NotificationVoiced,
     Play,
     RefuseTools,
+    SayNotification,
     SilenceLasted,
     SoundDismissed,
     SpeechEnded,
@@ -74,6 +81,15 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(Interjected, duration=st.floats(min_value=0.0, max_value=5.0), at=MOMENTS),
     st.builds(ToolsSounded, at=MOMENTS),
     st.builds(CutAsked, at=MOMENTS),
+    st.builds(
+        NotificationAsked,
+        sentence=st.text(min_size=1),
+        kind=st.sampled_from(("timer", "task")),
+        expires_after=st.floats(min_value=0.0, max_value=600.0),
+    ),
+    st.builds(NotificationVoiced, ticket=TICKETS, pcm=st.just(b"notice")),
+    st.builds(NotificationUnvoiced, ticket=TICKETS),
+    st.builds(NotificationExpired, ticket=TICKETS),
 )
 START = new_conversation(
     unanswered=("Claude Code does not answer.",), settle=0.0, hold_music_delay=0.0, unanswered_after=0.0
@@ -271,3 +287,46 @@ def test_a_cut_always_refuses_the_tools_and_tells_the_assistant(events: list[Eve
     _, commands = step(state_after(events), CutAsked(at=at))
     told = [command for command in commands if isinstance(command, Tell)]
     assert (RefuseTools() in commands, len(told)) == (True, 1)
+
+
+def notified_while_heard(events: list[Event]) -> list[SayNotification]:
+    def advance(
+        history: tuple[Conversation, list[SayNotification]], event: Event
+    ) -> tuple[Conversation, list[SayNotification]]:
+        state, commands = step(history[0], event)
+        heard = state.hearing or state.utterances > 0
+        said = (command for command in commands if heard and isinstance(command, SayNotification))
+        return state, [*history[1], *said]
+
+    return reduce(advance, events, (START, list[SayNotification]()))[1]
+
+
+@given(st.lists(EVENTS, max_size=50))
+def test_no_notification_is_said_while_the_speaker_is_heard(events: list[Event]) -> None:
+    assert notified_while_heard(events) == []
+
+
+def asked(events: list[Event]) -> int:
+    return sum(1 for event in events if isinstance(event, NotificationAsked))
+
+
+def told_about_notifications(commands: tuple[Command, ...]) -> int:
+    news = (command.news for command in commands if isinstance(command, Tell))
+    return sum(1 for each in news if isinstance(each, NotificationSaid | NotificationMissed))
+
+
+@given(st.lists(EVENTS, max_size=50))
+def test_the_assistant_is_told_of_each_notification_at_most_once(events: list[Event]) -> None:
+    assert told_about_notifications(commands_of(events)) <= asked(events)
+
+
+def said_and_told(commands: tuple[Command, ...]) -> tuple[int, int]:
+    said = sum(1 for command in commands if isinstance(command, SayNotification))
+    news = (command.news for command in commands if isinstance(command, Tell))
+    return said, sum(1 for each in news if isinstance(each, NotificationSaid))
+
+
+@given(st.lists(EVENTS, max_size=50))
+def test_every_notification_said_is_told_to_the_assistant(events: list[Event]) -> None:
+    said, told = said_and_told(commands_of(events))
+    assert said == told

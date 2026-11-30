@@ -90,6 +90,8 @@ many_at_work = "Meer dan tien taken lopen."
 [local_control]
 cut_while_talking = "Dit zijn niet de woorden van de gebruiker: een programma van de gebruiker heeft de brug onderbroken, en de gebruiker heeft het einde van je antwoord niet gehoord. Elk hulpmiddel behalve reply en TaskStop wordt geweigerd tot het volgende bericht: stop het lopende werk, stop de achtergrondtaken ervan met TaskStop en wacht dan op het volgende bericht zonder reply aan te roepen."
 cut_while_silent = "Dit zijn niet de woorden van de gebruiker: een programma van de gebruiker heeft de brug onderbroken terwijl die stil was. Elk hulpmiddel behalve reply en TaskStop wordt geweigerd tot het volgende bericht: stop het lopende werk, stop de achtergrondtaken ervan met TaskStop en wacht dan op het volgende bericht zonder reply aan te roepen."
+notification_said = "Dit zijn niet de woorden van de gebruiker: een programma van de gebruiker liet de brug een melding van het soort {kind} zeggen, die de gebruiker heeft gehoord. Herhaal die niet en roep voor dit bericht geen reply aan."
+notification_missed = "Dit zijn niet de woorden van de gebruiker: een programma van de gebruiker vroeg de brug een melding van het soort {kind} te zeggen, die de gebruiker nooit heeft gehoord: ze vond geen pauze voordat ze verliep, of haar stem kon niet worden gemaakt. Zeg de gebruiker op het volgende geschikte moment kort dat er een melding van het soort {kind} kwam toen die haar niet kon horen."
 
 [[acknowledgements]]
 name = "stop"

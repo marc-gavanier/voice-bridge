@@ -32,6 +32,8 @@ class AgentAnnouncements(_Strict):
 class LocalControlWording(_Strict):
     cut_while_talking: str
     cut_while_silent: str
+    notification_said: str
+    notification_missed: str
 
 
 class LanguagePack(_Strict):

@@ -12,6 +12,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     AssistantBusy,
     AssistantIdle,
     AwaitAnswer,
+    AwaitExpiry,
     AwaitHold,
     AwaitSilence,
     BridgeCut,
@@ -25,9 +26,16 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     HoldLasted,
     Interjected,
     Leave,
+    NotificationAsked,
+    NotificationExpired,
+    NotificationMissed,
+    NotificationSaid,
+    NotificationUnvoiced,
+    NotificationVoiced,
     Play,
     Recording,
     RefuseTools,
+    SayNotification,
     SilenceLasted,
     SoundDismissed,
     SpeechStarted,
@@ -43,6 +51,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Transcribed,
     Voiced,
     VoiceDetected,
+    VoiceNotification,
     WarnVoiceLost,
     new_conversation,
     step,
@@ -64,6 +73,8 @@ UNANSWERED = "The assistant waits for a confirmation on its screen."
 FIRST_TICKET = 0
 OVER_THE_ACKNOWLEDGEMENT = SILENT_AT + 1.0
 CUT_AT = 2.0
+NOTICE = b"notice"
+EXPIRY = 60.0
 
 
 @dataclass(frozen=True)
@@ -73,6 +84,7 @@ class Turn:
     silences: tuple[int, ...] = ()
     holds: tuple[int, ...] = ()
     answers: tuple[int, ...] = ()
+    notifications: tuple[tuple[str, int], ...] = ()
 
 
 def acknowledgements(commands: tuple[Command, ...]) -> tuple[Acknowledge, ...]:
@@ -84,12 +96,16 @@ def after(turn: Turn, event: Event) -> Turn:
     awaited = tuple(command.ticket for command in commands if isinstance(command, AwaitSilence))
     holds = tuple(command.ticket for command in commands if isinstance(command, AwaitHold))
     answers = tuple(command.ticket for command in commands if isinstance(command, AwaitAnswer))
+    notifications = tuple(
+        (command.sentence, command.ticket) for command in commands if isinstance(command, VoiceNotification)
+    )
     return Turn(
         state=state,
         commands=commands,
         silences=(*turn.silences, *awaited),
         holds=(*turn.holds, *holds),
         answers=(*turn.answers, *answers),
+        notifications=(*turn.notifications, *notifications),
     )
 
 
@@ -790,7 +806,10 @@ def the_speakers_voice_is_detected_over_the_acknowledgement(turn: Turn) -> Turn:
     return after(turn, VoiceDetected(at=OVER_THE_ACKNOWLEDGEMENT))
 
 
-@given(parsers.re(r"the (?:acknowledgement|announcement) played for (?P<duration>[\d.]+) s"), target_fixture="turn")
+@given(
+    parsers.re(r"the (?:acknowledgement|announcement|notification) played for (?P<duration>[\d.]+) s"),
+    target_fixture="turn",
+)
 def a_clip_played(turn: Turn, duration: str) -> Turn:
     return after(turn, Interjected(duration=float(duration), at=SILENT_AT))
 
@@ -863,3 +882,104 @@ def the_assistant_is_told_that_its_reply_was_cut_off(turn: Turn) -> None:
 @then("the assistant is told that the bridge was cut off while silent")
 def the_assistant_is_told_that_the_bridge_was_cut_off_while_silent(turn: Turn) -> None:
     assert Tell(news=BridgeCut(talking=False)) in turn.commands
+
+
+def notification_ticket(turn: Turn, sentence: str) -> int:
+    return dict(turn.notifications)[sentence]
+
+
+def asked_to_say(turn: Turn, sentence: str, kind: str) -> Turn:
+    return after(turn, NotificationAsked(sentence=sentence, kind=kind, expires_after=EXPIRY))
+
+
+@given(parsers.parse('a program asked to say "{sentence}" as a {kind}'), target_fixture="turn")
+def a_program_asked_to_say(turn: Turn, sentence: str, kind: str) -> Turn:
+    return asked_to_say(turn, sentence, kind)
+
+
+@when(parsers.parse('a program asks to say "{sentence}" as a {kind}'), target_fixture="turn")
+def a_program_asks_to_say(turn: Turn, sentence: str, kind: str) -> Turn:
+    return asked_to_say(turn, sentence, kind)
+
+
+def notification_voiced(turn: Turn, sentence: str) -> Turn:
+    return after(turn, NotificationVoiced(ticket=notification_ticket(turn, sentence), pcm=NOTICE))
+
+
+@given(parsers.parse('the voice of the notification "{sentence}" was ready'), target_fixture="turn")
+def the_voice_of_the_notification_was_ready(turn: Turn, sentence: str) -> Turn:
+    return notification_voiced(turn, sentence)
+
+
+@when(parsers.parse('the voice of the notification "{sentence}" is ready'), target_fixture="turn")
+def the_voice_of_the_notification_is_ready(turn: Turn, sentence: str) -> Turn:
+    return notification_voiced(turn, sentence)
+
+
+@when(parsers.parse('the voice of the notification "{sentence}" fails'), target_fixture="turn")
+def the_voice_of_the_notification_fails(turn: Turn, sentence: str) -> Turn:
+    return after(turn, NotificationUnvoiced(ticket=notification_ticket(turn, sentence)))
+
+
+@given(parsers.parse('the notification "{sentence}" expired'), target_fixture="turn")
+def the_notification_expired(turn: Turn, sentence: str) -> Turn:
+    return after(turn, NotificationExpired(ticket=notification_ticket(turn, sentence)))
+
+
+@when(parsers.parse('the notification "{sentence}" expires'), target_fixture="turn")
+def the_notification_expires(turn: Turn, sentence: str) -> Turn:
+    return after(turn, NotificationExpired(ticket=notification_ticket(turn, sentence)))
+
+
+def notifications_said(commands: tuple[Command, ...]) -> list[str]:
+    return [command.sentence for command in commands if isinstance(command, SayNotification)]
+
+
+@then(parsers.parse('the bridge voices the notification "{sentence}"'))
+def the_bridge_voices_the_notification(turn: Turn, sentence: str) -> None:
+    assert VoiceNotification(ticket=notification_ticket(turn, sentence), sentence=sentence) in turn.commands
+
+
+@then(parsers.parse("the notification waits for a pause at most {seconds:f} s"))
+def the_notification_waits_at_most(turn: Turn, seconds: float) -> None:
+    assert [command.after for command in turn.commands if isinstance(command, AwaitExpiry)] == [seconds]
+
+
+@then(parsers.parse('the bridge says the notification "{sentence}"'))
+def the_bridge_says_the_notification(turn: Turn, sentence: str) -> None:
+    assert SayNotification(sentence=sentence, pcm=NOTICE) in turn.commands
+
+
+@then("the bridge says no notification")
+def the_bridge_says_no_notification(turn: Turn) -> None:
+    assert notifications_said(turn.commands) == []
+
+
+@then(parsers.parse('the bridge says "{first}" then "{second}"'))
+def the_bridge_says_in_order(turn: Turn, first: str, second: str) -> None:
+    assert notifications_said(turn.commands) == [first, second]
+
+
+@then(parsers.parse("the assistant is told that a {kind} notification was said"))
+def the_assistant_is_told_a_notification_was_said(turn: Turn, kind: str) -> None:
+    assert Tell(news=NotificationSaid(kind=kind)) in turn.commands
+
+
+@then(parsers.parse("the assistant is told that a {kind} notification was never said"))
+def the_assistant_is_told_a_notification_was_never_said(turn: Turn, kind: str) -> None:
+    assert Tell(news=NotificationMissed(kind=kind)) in turn.commands
+
+
+@then("the notification follows the acknowledgement")
+def the_notification_follows_the_acknowledgement(turn: Turn) -> None:
+    assert position(turn.commands, Acknowledge) < position(turn.commands, SayNotification)
+
+
+@then("the notification follows the assistant's voice")
+def the_notification_follows_the_assistants_voice(turn: Turn) -> None:
+    assert position(turn.commands, Play) < position(turn.commands, SayNotification)
+
+
+@then("the hold music stops before the notification")
+def the_hold_music_stops_before_the_notification(turn: Turn) -> None:
+    assert turn.commands[:2] == (StopHoldMusic(), SayNotification(sentence="Your tea is ready.", pcm=NOTICE))

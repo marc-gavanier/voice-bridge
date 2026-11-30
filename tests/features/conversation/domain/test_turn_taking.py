@@ -776,4 +776,6 @@ def test_a_conversation_starts_silent_idle_and_with_the_rules_it_is_given() -> N
         unanswered_after=10.0,
         interjected_until=0.0,
         tools_sounded_at=-math.inf,
+        notifications=(),
+        next_notification=0,
     )

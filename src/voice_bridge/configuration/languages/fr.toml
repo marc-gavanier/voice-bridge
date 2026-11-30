@@ -105,6 +105,8 @@ many_at_work = "Plus de dix tâches en cours."
 [local_control]
 cut_while_talking = "Ce ne sont pas les mots de l'utilisateur : un programme de l'utilisateur a coupé le pont, et l'utilisateur n'a pas entendu la fin de ta réponse. Tous les outils sauf reply et TaskStop sont refusés jusqu'à son prochain message : arrête le travail en cours, arrête ses tâches en arrière-plan avec TaskStop, puis attends son prochain message sans appeler reply."
 cut_while_silent = "Ce ne sont pas les mots de l'utilisateur : un programme de l'utilisateur a coupé le pont alors qu'il était silencieux. Tous les outils sauf reply et TaskStop sont refusés jusqu'à son prochain message : arrête le travail en cours, arrête ses tâches en arrière-plan avec TaskStop, puis attends son prochain message sans appeler reply."
+notification_said = "Ce ne sont pas les mots de l'utilisateur : un programme de l'utilisateur a fait dire au pont une notification de type {kind}, que l'utilisateur a entendue. Ne la répète pas et n'appelle pas reply pour ce message."
+notification_missed = "Ce ne sont pas les mots de l'utilisateur : un programme de l'utilisateur a demandé au pont de dire une notification de type {kind}, que l'utilisateur n'a jamais entendue : elle n'a trouvé aucune pause avant d'expirer, ou sa voix n'a pas pu être produite. Au prochain moment opportun, dis-lui brièvement qu'une notification de type {kind} est arrivée sans qu'il puisse l'entendre."
 
 [[acknowledgements]]
 name = "stop"

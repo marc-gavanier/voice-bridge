@@ -96,6 +96,8 @@ many_at_work = "More than ten tasks running."
 [local_control]
 cut_while_talking = "Not the user's words: a program of the user cut the bridge off, and the user did not hear the end of your reply. Every tool but reply and TaskStop is refused until the user's next message: stop the work in progress, stop its background tasks with TaskStop, then wait for the user's next message without calling reply."
 cut_while_silent = "Not the user's words: a program of the user cut the bridge off while it was silent. Every tool but reply and TaskStop is refused until the user's next message: stop the work in progress, stop its background tasks with TaskStop, then wait for the user's next message without calling reply."
+notification_said = "Not the user's words: a program of the user had the bridge say a notification of kind {kind}, which the user heard. Do not repeat it and do not call reply for this message."
+notification_missed = "Not the user's words: a program of the user asked the bridge to say a notification of kind {kind}, which the user never heard: it found no pause before it expired, or its voice could not be made. At the next suitable moment, tell the user briefly that a {kind} notification came while they could not hear it."
 
 [[acknowledgements]]
 name = "stop"

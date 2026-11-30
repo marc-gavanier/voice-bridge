@@ -66,6 +66,20 @@ def test_english_tells_the_assistant_a_cut_came_while_the_bridge_was_silent() ->
     assert "while it was silent" in language_pack("en").local_control.cut_while_silent
 
 
+def test_english_tells_the_assistant_not_to_repeat_a_notification_said() -> None:
+    assert "Do not repeat it" in language_pack("en").local_control.notification_said
+
+
+def test_english_asks_the_assistant_to_tell_the_user_of_a_notification_never_said() -> None:
+    assert "tell the user briefly" in language_pack("en").local_control.notification_missed
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_names_the_kind_of_a_notification_said_and_missed(language: Language) -> None:
+    wording = language_pack(language).local_control
+    assert ("{kind}" in wording.notification_said, "{kind}" in wording.notification_missed) == (True, True)
+
+
 def test_english_describes_the_end_of_session_tool_in_english() -> None:
     assert language_pack("en").end_tool_description.startswith("Say goodbye")
 
@@ -242,6 +256,8 @@ many_at_work = "Many at work."
 [local_control]
 cut_while_talking = "Cut while talking."
 cut_while_silent = "Cut while silent."
+notification_said = "Said a {kind}."
+notification_missed = "Missed a {kind}."
 
 [[acknowledgements]]
 name = "yes"
