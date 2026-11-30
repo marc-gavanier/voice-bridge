@@ -1,13 +1,14 @@
 from array import array
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 import numpy as np
 import pytest
 
 from voice_bridge.features.speaking.abilities.hold_music.domain.ports import Speaker
-from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic, track_of
+from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic
 from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
-from voice_bridge.features.speaking.domain.track import Track
+from voice_bridge.features.speaking.domain.ports import AudioSource
 
 pytestmark = pytest.mark.anyio
 
@@ -37,57 +38,147 @@ class Clock:
         self.slept.append(seconds)
 
 
+@dataclass
+class Tracks:
+    tracks: list[Callable[[], Iterator[bytes | AudioUnreadable]]]
+    picked: list[str] = field(default_factory=list)
+
+    def find(self, asked: str, /) -> Audio | AudioRefused:
+        return AudioRefused(reason=asked)
+
+    def pick(self) -> Audio | AudioRefused:
+        name = f"track {len(self.picked) + 1}"
+        self.picked.append(name)
+        return Audio(name=name, frames=self.tracks[(len(self.picked) - 1) % len(self.tracks)]())
+
+
+@dataclass
+class Refusing:
+    def find(self, asked: str, /) -> Audio | AudioRefused:
+        return AudioRefused(reason=asked)
+
+    def pick(self) -> Audio | AudioRefused:
+        return AudioRefused(reason="the folder holds no audio file")
+
+
+def pcm(*samples: int) -> bytes:
+    return array("h", samples).tobytes()
+
+
+def frames(*pieces: bytes) -> Callable[[], Iterator[bytes | AudioUnreadable]]:
+    return lambda: iter(pieces)
+
+
+def failing_after(*pieces: bytes) -> Callable[[], Iterator[bytes | AudioUnreadable]]:
+    return lambda: iter((*pieces, AudioUnreadable(reason="the stream was cut")))
+
+
+def music(source: AudioSource, speaker: Speaker, *, fade_in: float = 0.0, fade_out: float = 0.0) -> HoldMusic:
+    return HoldMusic(
+        source=source, speaker=speaker, rate=RATE, volume=1.0, chunk=0.5, fade_in=fade_in, fade_out=fade_out
+    )
+
+
 def eight_bytes_for(speaker: Speaker) -> HoldMusic:
-    return HoldMusic(track=Track(pcm=b"abcdefgh", position=0), speaker=speaker, rate=RATE, chunk=0.5)
+    return music(Tracks(tracks=[frames(pcm(1, 2), pcm(3, 4))]), speaker)
 
 
-async def played(music: HoldMusic, sleeps: int) -> None:
-    music.sleep = Clock(sleeps=sleeps)
+async def played(hold: HoldMusic, sleeps: int) -> None:
+    hold.sleep = Clock(sleeps=sleeps)
     with pytest.raises(StoppedError):
-        await music()
+        await hold()
 
 
 async def test_the_music_starts_one_chunk_ahead() -> None:
     speaker = RecordedSpeaker()
     await played(eight_bytes_for(speaker), sleeps=0)
-    assert speaker.played == [b"ab", b"cd"]
+    assert speaker.played == [pcm(1), pcm(2)]
 
 
 async def test_the_music_goes_on_one_chunk_per_chunk_of_time() -> None:
     speaker = RecordedSpeaker()
-    music = eight_bytes_for(speaker)
-    await played(music, sleeps=2)
-    assert speaker.played == [b"ab", b"cd", b"ef", b"gh"]
+    await played(eight_bytes_for(speaker), sleeps=2)
+    assert speaker.played == [pcm(1), pcm(2), pcm(3), pcm(4)]
 
 
 async def test_the_music_waits_a_chunk_of_time_between_chunks() -> None:
-    music = eight_bytes_for(RecordedSpeaker())
+    hold = eight_bytes_for(RecordedSpeaker())
     clock = Clock(sleeps=2)
-    music.sleep = clock
+    hold.sleep = clock
     with pytest.raises(StoppedError):
-        await music()
+        await hold()
     assert clock.slept == [0.5, 0.5]
 
 
 async def test_the_music_resumes_where_it_stopped() -> None:
     speaker = RecordedSpeaker()
-    music = eight_bytes_for(speaker)
-    await played(music, sleeps=0)
-    await played(music, sleeps=0)
-    assert speaker.played == [b"ab", b"cd", b"ef", b"gh"]
+    hold = eight_bytes_for(speaker)
+    await played(hold, sleeps=0)
+    await played(hold, sleeps=0)
+    assert speaker.played == [pcm(1), pcm(2), pcm(3), pcm(4)]
+
+
+async def test_the_next_track_follows_the_end_of_a_track() -> None:
+    speaker = RecordedSpeaker()
+    await played(music(Tracks(tracks=[frames(pcm(1)), frames(pcm(2))]), speaker), sleeps=0)
+    assert speaker.played == [pcm(1), pcm(2)]
+
+
+async def test_a_track_is_picked_only_when_the_last_one_ends() -> None:
+    source = Tracks(tracks=[frames(pcm(1, 2, 3, 4))])
+    await played(music(source, RecordedSpeaker()), sleeps=1)
+    assert source.picked == ["track 1"]
+
+
+async def test_a_source_that_gives_no_audio_leaves_the_hold_silent() -> None:
+    speaker = RecordedSpeaker()
+    await music(Refusing(), speaker)()
+    assert speaker.played == []
+
+
+async def test_a_track_that_fails_before_any_sound_leaves_the_rest_of_the_hold_silent() -> None:
+    speaker = RecordedSpeaker()
+    await music(Tracks(tracks=[failing_after()]), speaker)()
+    assert speaker.played == []
+
+
+async def test_a_track_without_sound_leaves_the_rest_of_the_hold_silent() -> None:
+    speaker = RecordedSpeaker()
+    await music(Tracks(tracks=[frames(b"")]), speaker)()
+    assert speaker.played == []
+
+
+async def test_a_track_cut_after_its_sound_gives_way_to_the_next_one() -> None:
+    speaker = RecordedSpeaker()
+    await played(music(Tracks(tracks=[failing_after(pcm(1)), frames(pcm(2))]), speaker), sleeps=0)
+    assert speaker.played == [pcm(1), pcm(2)]
+
+
+async def test_a_track_cut_short_is_played_up_to_where_it_was_cut() -> None:
+    speaker = RecordedSpeaker()
+    await music(Tracks(tracks=[failing_after(pcm(1)), failing_after()]), speaker)()
+    assert speaker.played == [pcm(1)]
 
 
 LOUD = np.full(8, 16384, dtype=np.int16).tobytes()
 
 
 def loud_for(speaker: Speaker, *, fade_in: float = 0.0, fade_out: float = 0.0) -> HoldMusic:
-    return HoldMusic(
-        track=Track(pcm=LOUD, position=0), speaker=speaker, rate=RATE, chunk=1.0, fade_in=fade_in, fade_out=fade_out
-    )
+    hold = music(Tracks(tracks=[frames(LOUD)]), speaker, fade_in=fade_in, fade_out=fade_out)
+    hold.chunk = 1.0
+    return hold
 
 
 def samples_of(pcm: bytes) -> list[int]:
     return array("h", pcm).tolist()
+
+
+async def test_the_music_plays_at_the_volume_set() -> None:
+    speaker = RecordedSpeaker()
+    hold = loud_for(speaker)
+    hold.volume = 0.5
+    await played(hold, sleeps=0)
+    assert samples_of(speaker.played[0]) == [8192, 8192]
 
 
 async def test_the_music_fades_in_before_its_first_chunk() -> None:
@@ -102,61 +193,25 @@ async def test_without_a_fade_in_the_music_starts_whole() -> None:
     assert samples_of(speaker.played[0]) == [16384, 16384]
 
 
-def test_fading_out_plays_the_next_of_the_music_down_to_silence() -> None:
+async def faded(hold: HoldMusic) -> HoldMusic:
+    await played(hold, sleeps=0)
+    hold.fade()
+    return hold
+
+
+async def test_fading_out_plays_the_next_of_the_music_down_to_silence() -> None:
+    speaker = RecordedSpeaker()
+    _ = await faded(loud_for(speaker, fade_out=2.0))
+    assert samples_of(speaker.played[-1]) == [16384, 10922, 5461, 0]
+
+
+async def test_without_a_fade_out_stopping_plays_nothing_more() -> None:
+    speaker = RecordedSpeaker()
+    _ = await faded(loud_for(speaker))
+    assert len(speaker.played) == 2
+
+
+def test_fading_out_before_any_hold_plays_nothing() -> None:
     speaker = RecordedSpeaker()
     loud_for(speaker, fade_out=2.0).fade()
-    assert samples_of(speaker.played[0]) == [16384, 10922, 5461, 0]
-
-
-def test_without_a_fade_out_stopping_plays_nothing_more() -> None:
-    speaker = RecordedSpeaker()
-    loud_for(speaker).fade()
     assert speaker.played == []
-
-
-@dataclass
-class PickedSource:
-    pcm: bytes
-    picks: list[str] = field(default_factory=list)
-
-    def find(self, asked: str, /) -> Audio | AudioRefused:
-        return AudioRefused(reason=asked)
-
-    def pick(self) -> Audio | AudioRefused:
-        self.picks.append("hold.mp3")
-        return Audio(name="hold.mp3", frames=iter([self.pcm[:2], self.pcm[2:]]))
-
-
-def test_the_music_is_picked_once_from_its_source() -> None:
-    source = PickedSource(pcm=b"")
-    _ = track_of(source, volume=1.0)
-    assert source.picks == ["hold.mp3"]
-
-
-def test_the_music_plays_from_its_start_at_the_volume_set() -> None:
-    track = track_of(PickedSource(pcm=array("h", [8000, -8000]).tobytes()), volume=0.5)
-    assert track == Track(pcm=array("h", [4000, -4000]).tobytes(), position=0)
-
-
-class RefusingSource:
-    def find(self, asked: str, /) -> Audio | AudioRefused:
-        return AudioRefused(reason=asked)
-
-    def pick(self) -> Audio | AudioRefused:
-        return AudioRefused(reason="/music holds no audio file")
-
-
-class UnreadableSource:
-    def find(self, asked: str, /) -> Audio | AudioRefused:
-        return AudioRefused(reason=asked)
-
-    def pick(self) -> Audio | AudioRefused:
-        return Audio(name="hold.mp3", frames=iter([b"\x01\x00", AudioUnreadable(reason="Invalid data")]))
-
-
-def test_music_the_source_refuses_gives_its_refusal() -> None:
-    assert track_of(RefusingSource(), volume=1.0) == AudioRefused(reason="/music holds no audio file")
-
-
-def test_music_the_decoder_cannot_read_gives_what_it_found() -> None:
-    assert track_of(UnreadableSource(), volume=1.0) == AudioUnreadable(reason="Invalid data")

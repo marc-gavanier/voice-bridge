@@ -5,66 +5,101 @@ from typing import TYPE_CHECKING
 import anyio
 
 from voice_bridge.features.speaking.domain.audio import AudioRefused, AudioUnreadable
-from voice_bridge.features.speaking.domain.track import Track, next_chunk
 from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES, ramp, scaled
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Iterator
+    from collections.abc import Awaitable, Callable
 
     from voice_bridge.features.speaking.abilities.hold_music.domain.ports import Speaker
+    from voice_bridge.features.speaking.domain.audio import Audio
     from voice_bridge.features.speaking.domain.ports import AudioSource
 
 logger = logging.getLogger(__name__)
 
 
-def _joined(frames: Iterator[bytes | AudioUnreadable]) -> bytes | AudioUnreadable:
-    pcm = bytearray()
-    for frame in frames:
-        if isinstance(frame, AudioUnreadable):
-            return frame
-        pcm += frame
-    return bytes(pcm)
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Playing:
+    audio: Audio
+    sounded: bool
 
 
-def track_of(source: AudioSource, *, volume: float) -> Track | AudioRefused | AudioUnreadable:
+def _picked(source: AudioSource) -> Playing | None:
     match source.pick():
-        case AudioRefused() as refused:
-            return refused
+        case AudioRefused(reason=reason):
+            logger.warning("hold music silent: %s", reason)
+            return None
         case audio:
-            pass
-    match _joined(audio.frames):
-        case AudioUnreadable() as unreadable:
-            return unreadable
-        case pcm:
-            return Track(pcm=scaled(pcm, volume), position=0)
+            logger.info("hold music plays %s", audio.name)
+            return Playing(audio=audio, sounded=False)
+
+
+def _next_frame(playing: Playing) -> bytes | None:
+    match next(playing.audio.frames, None):
+        case AudioUnreadable(reason=reason):
+            logger.warning("hold music cut short: %s: %s", playing.audio.name, reason)
+            return None
+        case frame:
+            return frame
+
+
+def _frame(source: AudioSource, playing: Playing | None) -> tuple[Playing | None, bytes]:
+    while True:
+        current = playing or _picked(source)
+        if current is None:
+            return None, b""
+        frame = _next_frame(current)
+        if frame:
+            return Playing(audio=current.audio, sounded=True), frame
+        if frame is None and not current.sounded:
+            logger.warning("hold music silent: %s gave no sound", current.audio.name)
+            return None, b""
+        playing = None if frame is None else current
 
 
 @dataclass(slots=True, kw_only=True)
 class HoldMusic:
-    track: Track
+    source: AudioSource
     speaker: Speaker
     rate: int
+    volume: float
     chunk: float = 1.0
     fade_in: float = 0.0
     fade_out: float = 0.0
     sleep: Callable[[float], Awaitable[None]] = field(default=anyio.sleep)
+    playing: Playing | None = field(default=None, init=False)
+    ahead: bytes = field(default=b"", init=False)
 
-    def _next(self, seconds: float) -> bytes:
-        pcm, self.track = next_chunk(self.track, round(self.rate * seconds) * SAMPLE_BYTES)
-        return pcm
+    def _size(self, seconds: float) -> int:
+        return round(self.rate * seconds) * SAMPLE_BYTES
 
-    def _feed(self) -> None:
-        self.speaker.play(self._next(self.chunk))
+    async def _fill(self, size: int) -> None:
+        while len(self.ahead) < size:
+            self.playing, frame = await anyio.to_thread.run_sync(_frame, self.source, self.playing)
+            if not frame:
+                return
+            self.ahead += scaled(frame, self.volume)
+
+    def _split(self, size: int) -> bytes:
+        piece, self.ahead = self.ahead[:size], self.ahead[size:]
+        return piece
+
+    async def _take(self, seconds: float) -> bytes:
+        size = self._size(seconds)
+        await self._fill(size + self._size(self.fade_out))
+        return self._split(size)
+
+    def _play(self, pcm: bytes) -> None:
+        if pcm:
+            self.speaker.play(pcm)
 
     def fade(self) -> None:
         if self.fade_out > 0:
-            self.speaker.play(ramp(self._next(self.fade_out), 1.0, 0.0))
+            self._play(ramp(self._split(self._size(self.fade_out)), 1.0, 0.0))
 
     async def __call__(self) -> None:
-        logger.info("hold music starts at %.1f s", self.track.position / SAMPLE_BYTES / self.rate)
         if self.fade_in > 0:
-            self.speaker.play(ramp(self._next(self.fade_in), 0.0, 1.0))
-        self._feed()
-        while True:
-            self._feed()
+            self._play(ramp(await self._take(self.fade_in), 0.0, 1.0))
+        self._play(await self._take(self.chunk))
+        while piece := await self._take(self.chunk):
+            self.speaker.play(piece)
             await self.sleep(self.chunk)

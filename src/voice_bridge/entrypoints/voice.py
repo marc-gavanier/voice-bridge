@@ -77,7 +77,7 @@ from voice_bridge.features.speaking.abilities.announce.implementation.announce i
     Announcements,
     record_announcements,
 )
-from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic, track_of
+from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic
 from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules, unducked
 from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, empty_mix
 from voice_bridge.features.speaking.abilities.mix.implementation.player import Channel, Player
@@ -92,7 +92,6 @@ from voice_bridge.features.speaking.abilities.speak.implementation.speak import 
     voice_of,
     voice_streamed,
 )
-from voice_bridge.features.speaking.domain.audio import AudioRefused, AudioUnreadable
 from voice_bridge.features.speaking.implementation.audio_file import AudioFile
 from voice_bridge.features.speaking.implementation.audio_folder import AudioFolder
 from voice_bridge.features.speaking.implementation.pyav_decoder import decode_audio
@@ -131,10 +130,6 @@ if TYPE_CHECKING:
     from voice_bridge.features.understanding.abilities.understand.domain.ports import Flag
 
 logger = logging.getLogger(__name__)
-
-
-class HoldMusicError(ValueError):
-    pass
 
 
 PATIENCE: Final = 0.05
@@ -291,22 +286,16 @@ def _location(settings: AudioSourceSettings) -> str:
             assert_never(settings)
 
 
-async def _hold_music(settings: Settings, rate: int, speaker: Channel) -> HoldMusic | None:
+def _hold_music(settings: Settings, rate: int, speaker: Channel) -> HoldMusic | None:
     hold_music = settings.hold_music
     if hold_music.source is None:
         return None
-    match await anyio.to_thread.run_sync(
-        partial(track_of, audio_source(hold_music.source, rate), volume=hold_music.volume)
-    ):
-        case AudioRefused(reason=reason) | AudioUnreadable(reason=reason):
-            raise HoldMusicError(reason)
-        case track:
-            pass
-    logger.info("hold music ready: %s, %.0f s", _location(hold_music.source), len(track.pcm) / 2 / rate)
+    logger.info("hold music ready: %s", _location(hold_music.source))
     return HoldMusic(
-        track=track,
+        source=audio_source(hold_music.source, rate),
         speaker=speaker,
         rate=rate,
+        volume=hold_music.volume,
         fade_in=hold_music.fade_in,
         fade_out=hold_music.fade_out,
     )
@@ -485,7 +474,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
     echo_filter = _echo_filter(settings)
     transcription = await _transcription(settings, language, transport.rate, echo_filter)
     player = Player(clock=anyio.current_time, reference=recording.played, mix=_mix(settings.tool_sound, transport.rate))
-    hold_music = await _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
+    hold_music = _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
     understanding = await anyio.to_thread.run_sync(_understanding, settings, language)
     openai = settings.speech_synthesis.openai
     telemetry = chosen_telemetry(

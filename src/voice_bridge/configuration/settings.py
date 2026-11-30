@@ -424,7 +424,7 @@ type EchoFilterSettings = Annotated[
 
 
 class FileSettings(Section):
-    path: Path = Field(description="An audio file, in any format FFmpeg reads, decoded once at startup.")
+    path: Path = Field(description="An audio file, in any format FFmpeg reads.")
 
 
 type Directories = Annotated[tuple[Annotated[Path, AfterValidator(Path.expanduser)], ...], Field(min_length=1)]
@@ -470,9 +470,9 @@ class HoldMusicSettings(Section):
     source: AudioSourceSettings | None = Field(
         default=None,
         description=(
-            "Where the music played while you wait for a reply comes from: a file, decoded at startup, or"
-            " folders, one of whose files is drawn and decoded at startup and plays for the whole run. "
-            "Without it, no music plays."
+            "Where the music played while you wait for a reply comes from: a file, looped, or folders, "
+            "whose files play in a shuffled order, each pass through them reshuffled; the audio is decoded "
+            "as it plays, and each hold picks up where the last one stopped. Without it, no music plays."
         ),
     )
 
