@@ -261,10 +261,11 @@ allowed_importers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Only the OpenAI speech adapter imports its HTTP client"
+name = "Only the OpenAI speech adapter and the reader of tool descriptions import their HTTP client"
 type = "protected"
 protected_modules = ["httpx"]
 allowed_importers = [
+    "voice_bridge.features.control.implementation.documents",
     "voice_bridge.features.speaking.abilities.speak.implementation.openai_speech",
 ]
 
