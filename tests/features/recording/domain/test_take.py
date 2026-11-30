@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import reduce
 from pathlib import PurePath
 
@@ -150,6 +150,14 @@ def test_sounds_that_arrive_together_are_laid_one_after_the_other() -> None:
     )
 
 
-def test_a_take_is_named_after_the_day_and_time_it_started() -> None:
-    start = datetime(2026, 11, 10, 7, 5, 9).astimezone().timestamp()
-    assert file_name(take_started_at(start)) == PurePath("2026-11-10", "070509.wav")
+def test_a_take_is_filed_under_the_day_it_started() -> None:
+    assert file_name(take_started_at(1.0), datetime(2026, 11, 10, 7, 5, 9, 120_000, tzinfo=UTC)).parent == PurePath(
+        "2026-11-10"
+    )
+
+
+def test_a_take_is_named_after_the_time_it_started_to_the_millisecond_and_its_stream() -> None:
+    assert (
+        file_name(begin(played(1.0)), datetime(2026, 11, 10, 7, 5, 9, 120_900, tzinfo=UTC)).name
+        == "070509.120-played.wav"
+    )

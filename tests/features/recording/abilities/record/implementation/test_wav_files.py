@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
@@ -9,6 +10,11 @@ from voice_bridge.features.recording.domain.take import Sound, Stream, Take, beg
 from voice_bridge.libraries.audio.wav import decode
 
 TWENTY_MS = b"\x01\x00" * 960
+
+
+def on_the_wall(at: float) -> datetime:
+    return datetime.fromtimestamp(1_790_000_000 + at, tz=UTC)
+
 
 pytestmark = pytest.mark.anyio
 
@@ -22,9 +28,9 @@ def take_started_at(at: float) -> Take:
 
 
 async def kept_in(directory: Path, take: Take) -> Path:
-    takes: Takes = WavFiles(directory=directory, rate=48000, jitter=0.06)
+    takes: Takes = WavFiles(directory=directory, rate=48000, jitter=0.06, wall=on_the_wall)
     await takes.keep(take)
-    return directory / file_name(take)
+    return directory / file_name(take, on_the_wall(take.start))
 
 
 async def test_a_kept_take_is_a_wav_of_its_audio(tmp_path: Path) -> None:

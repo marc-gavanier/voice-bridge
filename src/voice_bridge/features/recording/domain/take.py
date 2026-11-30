@@ -1,9 +1,11 @@
 import itertools
 from dataclasses import dataclass, replace
-from datetime import datetime
 from enum import Enum
 from pathlib import PurePath
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 SAMPLE_BYTES: Final = 2
 
@@ -77,6 +79,7 @@ def advance(
     return (going if sound is None else _with(going, sound)), finished
 
 
-def file_name(take: Take) -> PurePath:
-    started = datetime.fromtimestamp(take.start).astimezone()
-    return PurePath(f"{started:%Y-%m-%d}", f"{started:%H%M%S}.wav")
+def file_name(take: Take, started: datetime) -> PurePath:
+    return PurePath(
+        f"{started:%Y-%m-%d}", f"{started:%H%M%S}.{started.microsecond // 1000:03d}-{take.stream.value}.wav"
+    )
