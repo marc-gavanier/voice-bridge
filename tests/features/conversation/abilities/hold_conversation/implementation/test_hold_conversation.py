@@ -174,11 +174,15 @@ WARNED = Voices(warning=warned)
 @dataclass(frozen=True)
 class FakeAssistant:
     prompts: MemoryObjectSendStream[Prompt]
+    told: MemoryObjectSendStream[str]
     closed: MemoryObjectSendStream[float]
     started: float
 
     async def prompt(self, prompt: Prompt) -> None:
         await self.prompts.send(prompt)
+
+    async def tell(self, text: str) -> None:
+        await self.told.send(text)
 
     async def close(self) -> None:
         await self.closed.send(anyio.current_time() - self.started)
@@ -192,6 +196,7 @@ class Talk:
     left: ObjectReceiveStream[float]
     reports: list[Report]
     said: ObjectReceiveStream[tuple[str, float]]
+    told: ObjectReceiveStream[str]
 
 
 @asynccontextmanager
@@ -208,8 +213,9 @@ async def talking(
     forwarded_in, forwarded_out = anyio.create_memory_object_stream[Prompt](100)
     left_in, left_out = anyio.create_memory_object_stream[float](100)
     said_in, said_out = anyio.create_memory_object_stream[tuple[str, float]](100)
+    told_in, told_out = anyio.create_memory_object_stream[str](100)
     reports: list[Report] = []
-    assistant = FakeAssistant(prompts=forwarded_in, closed=left_in, started=anyio.current_time())
+    assistant = FakeAssistant(prompts=forwarded_in, told=told_in, closed=left_in, started=anyio.current_time())
     hold_music = FakeMusic(played=played_in)
 
     mouth = Mouth(
@@ -244,10 +250,20 @@ async def talking(
         left_out,
         said_in,
         said_out,
+        told_in,
+        told_out,
         anyio.create_task_group() as tasks,
     ):
         _ = tasks.start_soon(hold_conversation, mouth, events, emit)
-        yield Talk(say=say, played=played_out, forwarded=forwarded_out, left=left_out, reports=reports, said=said_out)
+        yield Talk(
+            say=say,
+            played=played_out,
+            forwarded=forwarded_out,
+            left=left_out,
+            reports=reports,
+            said=said_out,
+            told=told_out,
+        )
         tasks.cancel_scope.cancel()
 
 

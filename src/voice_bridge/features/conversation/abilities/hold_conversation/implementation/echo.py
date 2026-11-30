@@ -25,5 +25,8 @@ class Echo:
         )
         await self.updates.send(AgentMessageChunk(text=prompt.text, recording=None, closing=False))
 
+    async def tell(self, text: str) -> None:
+        logger.info("the rehearsal tells no assistant: %r", text)
+
     async def close(self) -> None:
         logger.info("the rehearsal has no assistant to end")

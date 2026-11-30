@@ -36,3 +36,11 @@ async def test_closing_the_echo_ends_nothing(caplog: pytest.LogCaptureFixture) -
     async with updates_in, updates_out:
         await Echo(updates=updates_in).close()
     assert "the rehearsal has no assistant to end" in caplog.text
+
+
+async def test_telling_the_echo_only_logs_it(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    updates_in, updates_out = anyio.create_memory_object_stream[SessionUpdate](1)
+    async with updates_in, updates_out:
+        await Echo(updates=updates_in).tell("A program cut the bridge off.")
+    assert "the rehearsal tells no assistant: 'A program cut the bridge off.'" in caplog.text

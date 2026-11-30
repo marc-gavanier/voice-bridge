@@ -30,6 +30,7 @@ from voice_bridge.features.conversation.abilities.hold_conversation.implementati
     forward,
     initialization_options,
     serve_over_stdio,
+    tell,
 )
 from voice_bridge.features.conversation.domain.turn_taking import Recording
 
@@ -373,6 +374,29 @@ async def test_forwarding_tells_the_acknowledgement_the_speaker_hears() -> None:
         method="notifications/claude/channel",
         params={"content": "tu en es où", "meta": {"acknowledgement": "Voyons."}},
     )
+
+
+async def told(text: str) -> types.JSONRPCMessage:
+    sent, received = anyio.create_memory_object_stream[SessionMessage](1)
+    async with sent, received:
+        await tell(sent, text)
+        return (await received.receive()).message
+
+
+async def test_telling_sends_the_bridge_s_own_words_as_a_claude_channel_notification() -> None:
+    assert await told("A program cut the bridge off.") == types.JSONRPCNotification(
+        jsonrpc="2.0",
+        method="notifications/claude/channel",
+        params={"content": "A program cut the bridge off.", "meta": {}},
+    )
+
+
+async def test_claude_code_is_told_through_its_channel() -> None:
+    sent, received = anyio.create_memory_object_stream[SessionMessage](1)
+    async with sent, received:
+        await ClaudeCode(write=sent, pid=None).tell("A program cut the bridge off.")
+        message = (await received.receive()).message
+    assert message == await told("A program cut the bridge off.")
 
 
 MODERN_DISCOVERY = {

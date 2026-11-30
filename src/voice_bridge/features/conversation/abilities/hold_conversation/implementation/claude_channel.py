@@ -256,6 +256,9 @@ class ClaudeCode:
     async def prompt(self, prompt: Prompt) -> None:
         await forward(self.write, prompt)
 
+    async def tell(self, text: str) -> None:
+        await tell(self.write, text)
+
     async def close(self) -> None:
         if self.pid is None:
             logger.warning("no Claude Code process to end: start the bridge with scripts/claude-voice.sh")
@@ -285,5 +288,12 @@ async def forward(write: MessageSender, prompt: Prompt) -> None:
         meta["acknowledgement"] = prompt.acknowledgement
     notification = types.JSONRPCNotification(
         jsonrpc="2.0", method=CHANNEL_NOTIFICATION, params={"content": prompt.text, "meta": meta}
+    )
+    await write.send(SessionMessage(notification))
+
+
+async def tell(write: MessageSender, text: str) -> None:
+    notification = types.JSONRPCNotification(
+        jsonrpc="2.0", method=CHANNEL_NOTIFICATION, params={"content": text, "meta": {}}
     )
     await write.send(SessionMessage(notification))

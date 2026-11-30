@@ -399,6 +399,9 @@ class _FollowingStops:
         follow(self.flag, self.understanding(prompt.text))
         await self.assistant.prompt(prompt)
 
+    async def tell(self, text: str) -> None:
+        await self.assistant.tell(text)
+
     async def close(self) -> None:
         await self.assistant.close()
 

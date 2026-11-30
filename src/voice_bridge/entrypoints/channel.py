@@ -74,6 +74,10 @@ class _Logged:
         self.board.forwarded()
         await self.assistant.prompt(prompt)
 
+    async def tell(self, text: str) -> None:
+        logger.info("told the assistant %r", text)
+        await self.assistant.tell(text)
+
     async def close(self) -> None:
         await self.assistant.close()
 
