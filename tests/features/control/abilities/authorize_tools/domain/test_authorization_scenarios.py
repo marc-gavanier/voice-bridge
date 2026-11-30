@@ -16,12 +16,14 @@ from voice_bridge.features.control.abilities.authorize_tools.domain.authorizatio
     step_for,
     to_ask,
 )
+from voice_bridge.features.control.domain.documents import Unreadable
 from voice_bridge.features.control.domain.tool import Tool
 
 scenarios("authorization.feature")
 
 PROGRAM = "sha256:1"
 NEW_PROGRAM = "sha256:2"
+UNREADABLE = Unreadable(reason="https://example.org/spec.xml: connection refused")
 NO_INPUT: dict[str, object] = {"type": "object", "properties": {}}
 ONE_INPUT: dict[str, object] = {"type": "object", "properties": {"at": {"type": "number"}}}
 
@@ -30,7 +32,7 @@ ONE_INPUT: dict[str, object] = {"type": "object", "properties": {"at": {"type": 
 class Start:
     declared: list[Tool] = field(default_factory=list[Tool])
     choices: dict[str, Choice] = field(default_factory=dict[str, Choice])
-    programs: dict[str, str] = field(default_factory=dict[str, str])
+    programs: dict[str, str | Unreadable] = field(default_factory=dict[str, str | Unreadable])
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +53,7 @@ def _taking_a_parameter(names: str, changed: str) -> tuple[Signature, ...]:
     return tuple(signature(each.name, ONE_INPUT) if each.name == changed else each for each in _signatures(names))
 
 
-def _program(start: Start, alias: str) -> str:
+def _program(start: Start, alias: str) -> str | Unreadable:
     return start.programs.get(alias, PROGRAM)
 
 
@@ -85,6 +87,11 @@ def _changed(start: Start, alias: str) -> None:
     start.programs[alias] = NEW_PROGRAM
 
 
+@given(parsers.parse('the descriptions of "{alias}" cannot be read'))
+def _unreadable(start: Start, alias: str) -> None:
+    start.programs[alias] = UNREADABLE
+
+
 @when("the start of the bridge settles the tools", target_fixture="settled")
 def _settle(start: Start) -> Settled:
     steps: dict[str, Step] = {
@@ -107,6 +114,11 @@ def _stays_refused(settled: Settled, alias: str) -> None:
 @then(parsers.parse('"{alias}" is kept'))
 def _kept(settled: Settled, alias: str) -> None:
     assert settled.steps[alias] == "keep"
+
+
+@then(parsers.parse('"{alias}" keeps its sheet unread'))
+def _kept_unread(settled: Settled, alias: str) -> None:
+    assert settled.steps[alias] == "unreadable"
 
 
 @then(parsers.parse('"{alias}" is checked again'))

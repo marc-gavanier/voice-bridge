@@ -117,5 +117,5 @@ def authorization(settings: CommandSheetsSettings, consent: Consent) -> Authoriz
         consent=consent,
         sheets=SourcedSheets(sources=_sources(settings, documents), shelf=SheetDirectory(settings.directory)),
         ledger=ledger(settings),
-        programs=ProgramFiles(),
+        programs=ProgramFiles(documents=documents),
     )

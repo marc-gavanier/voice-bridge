@@ -6,9 +6,11 @@ if TYPE_CHECKING:
     from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import (
         Choice,
         Decision,
+        Fingerprint,
         Question,
         Signature,
     )
+    from voice_bridge.features.control.domain.documents import DesktopFile, Unreadable
     from voice_bridge.features.control.domain.tool import Tool
 
 
@@ -35,4 +37,9 @@ class Ledger(Protocol):
 
 
 class Programs(Protocol):
-    def fingerprint(self, tool: Tool, /) -> str | None: ...
+    async def fingerprint(self, tool: Tool, /) -> Fingerprint | Unreadable: ...
+
+
+class Documents(Protocol):
+    async def description(self, link: str, /) -> bytes | Unreadable: ...
+    def desktop_file(self, desktop: str, /) -> DesktopFile | None: ...

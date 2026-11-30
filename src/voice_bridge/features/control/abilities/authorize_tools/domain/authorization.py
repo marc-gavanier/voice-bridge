@@ -2,6 +2,8 @@ import json
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Final, Literal
 
+from voice_bridge.features.control.domain.documents import Unreadable
+
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
@@ -10,7 +12,8 @@ if TYPE_CHECKING:
 UNSET: Final[tuple[object, ...]] = (None, (), [])
 
 type Decision = Literal["accepted", "refused"]
-type Step = Literal["ask", "keep", "recheck", "refused"]
+type Step = Literal["ask", "keep", "recheck", "refused", "unreadable"]
+type Fingerprint = str | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -61,13 +64,15 @@ def refusal(tool: Tool) -> Choice:
     return Choice(decision="refused", declaration=declaration_of(tool), program=None, commands=())
 
 
-def step_for(tool: Tool, choice: Choice | None, program: str | None) -> Step:
+def step_for(tool: Tool, choice: Choice | None, program: Fingerprint | Unreadable) -> Step:
     if choice is None:
         return "ask"
     if choice.decision == "refused":
         return "refused"
     if choice.declaration != declaration_of(tool):
         return "ask"
+    if isinstance(program, Unreadable):
+        return "unreadable"
     if choice.program != program:
         return "recheck"
     return "keep"

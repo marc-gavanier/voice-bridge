@@ -60,6 +60,28 @@ Feature: Authorizing the declared tools
       When the new sheet lists "start, stop" where "stop" takes a parameter
       Then the commands needing asking are "stop"
 
+  Rule: A description that cannot be read never withdraws a tool
+
+    Scenario: An accepted tool whose descriptions cannot be read keeps its sheet
+      Given "chrono" is declared
+      And "chrono" was accepted
+      And the descriptions of "chrono" cannot be read
+      When the start of the bridge settles the tools
+      Then "chrono" keeps its sheet unread
+
+    Scenario: A refused tool whose descriptions cannot be read stays refused
+      Given "chrono" is declared
+      And "chrono" was refused
+      And the descriptions of "chrono" cannot be read
+      When the start of the bridge settles the tools
+      Then "chrono" stays refused
+
+    Scenario: A tool never chosen whose descriptions cannot be read is asked about
+      Given "chrono" is declared
+      And the descriptions of "chrono" cannot be read
+      When the start of the bridge settles the tools
+      Then "chrono" is asked about
+
   Rule: A tool removed from the list is forgotten
 
     Scenario: A chosen tool no longer declared is forgotten

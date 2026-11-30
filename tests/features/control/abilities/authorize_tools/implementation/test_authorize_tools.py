@@ -19,6 +19,7 @@ from voice_bridge.features.control.abilities.authorize_tools.implementation.auth
     reconsider,
     settle,
 )
+from voice_bridge.features.control.domain.documents import Unreadable
 from voice_bridge.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
@@ -28,6 +29,11 @@ OTHER_CHRONO = Tool(alias="chrono", command="stopwatch")
 START = signature("start", {})
 LAP = signature("lap", {})
 PROGRAM = "sha256:1"
+UNREAD = Unreadable(reason="https://example.org/spec.xml: connection refused")
+KEPT_UNREAD = (
+    "chrono: its descriptions cannot be read (https://example.org/spec.xml: connection refused), "
+    "so its accepted sheet is kept"
+)
 
 
 @dataclass(slots=True)
@@ -86,9 +92,9 @@ class Ledger:
 
 @dataclass(frozen=True, slots=True)
 class Programs:
-    program: str | None
+    program: str | Unreadable | None
 
-    def fingerprint(self, _tool: Tool, /) -> str | None:
+    async def fingerprint(self, _tool: Tool, /) -> str | Unreadable | None:
         return self.program
 
 
@@ -98,10 +104,13 @@ class Bench:
     sheets: Sheets
     ledger: Ledger
     journal: list[str]
+    program: str | Unreadable | None = PROGRAM
 
     @property
     def ports(self) -> Authorization:
-        return Authorization(consent=self.consent, sheets=self.sheets, ledger=self.ledger, programs=Programs(PROGRAM))
+        return Authorization(
+            consent=self.consent, sheets=self.sheets, ledger=self.ledger, programs=Programs(self.program)
+        )
 
 
 def bench(
@@ -110,6 +119,7 @@ def bench(
     commands: tuple[Signature, ...] = (START,),
     choices: Mapping[str, Choice] | None = None,
     shelf: Mapping[str, tuple[Signature, ...]] | None = None,
+    program: str | Unreadable | None = PROGRAM,
 ) -> Bench:
     journal: list[str] = []
     return Bench(
@@ -117,6 +127,7 @@ def bench(
         sheets=Sheets(commands, journal, dict(shelf or {})),
         ledger=Ledger(dict(choices or {})),
         journal=journal,
+        program=program,
     )
 
 
@@ -301,3 +312,26 @@ async def test_an_acceptance_reconsidered_but_left_unanswered_keeps_its_sheet() 
     setup = bench(None, choices=accepted(), shelf={"chrono": (START,)})
     _ = await reconsider(CHRONO, setup.ports)
     assert (setup.sheets.shelf, setup.ledger.choices) == ({"chrono": (START,)}, accepted())
+
+
+async def test_an_accepted_tool_whose_descriptions_cannot_be_read_keeps_its_sheet_and_its_choice() -> None:
+    setup = bench("refused", choices=accepted(), shelf={"chrono": (START,)}, program=UNREAD)
+    lines = await settle((CHRONO,), setup.ports)
+    assert (lines, setup.journal, setup.sheets.shelf, setup.ledger.choices) == (
+        (KEPT_UNREAD,),
+        [],
+        {"chrono": (START,)},
+        accepted(),
+    )
+
+
+async def test_a_sheet_asked_for_while_its_descriptions_cannot_be_read_is_kept() -> None:
+    setup = bench("refused", choices=accepted(), shelf={"chrono": (START,)}, program=UNREAD)
+    line = await recheck(CHRONO, setup.ports)
+    assert (line, setup.journal, setup.sheets.shelf) == (KEPT_UNREAD, [], {"chrono": (START,)})
+
+
+async def test_a_tool_accepted_while_its_descriptions_cannot_be_read_attests_no_fingerprint() -> None:
+    setup = bench("accepted", commands=(), program=UNREAD)
+    _ = await settle((CHRONO,), setup.ports)
+    assert setup.ledger.choices == {"chrono": acceptance(CHRONO, None, ())}

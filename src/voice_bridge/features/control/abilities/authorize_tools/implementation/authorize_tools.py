@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, assert_never
+from typing import TYPE_CHECKING, assert_never, cast
 
 from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import (
     Choice,
@@ -12,6 +12,7 @@ from voice_bridge.features.control.abilities.authorize_tools.domain.authorizatio
     step_for,
     to_ask,
 )
+from voice_bridge.features.control.domain.documents import Unreadable
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -64,8 +65,13 @@ def _sheet(draft: Draft) -> str:
     return f"its sheet is in {location} ({draft.tried})"
 
 
+def _kept_unread(tool: Tool, unread: Unreadable) -> str:
+    return f"{tool.alias}: its descriptions cannot be read ({unread.reason}), so its accepted sheet is kept"
+
+
 async def _first(tool: Tool, session: _Session, *, unanswered: str) -> str:
-    program = session.ports.programs.fingerprint(tool)
+    fingerprint = await session.ports.programs.fingerprint(tool)
+    program = None if isinstance(fingerprint, Unreadable) else fingerprint
     answer = session.ports.consent.ask(Question(tool=tool, commands=()))
     match answer:
         case "accepted":
@@ -85,7 +91,9 @@ async def _first(tool: Tool, session: _Session, *, unanswered: str) -> str:
 
 
 async def _again(tool: Tool, accepted: Choice, session: _Session) -> str:
-    program = session.ports.programs.fingerprint(tool)
+    program = await session.ports.programs.fingerprint(tool)
+    if isinstance(program, Unreadable):
+        return _kept_unread(tool, program)
     draft = await session.ports.sheets.draw_up(tool)
     added = to_ask(accepted.commands, draft.commands)
     if not added:
@@ -113,7 +121,8 @@ async def _settled(tool: Tool, session: _Session) -> str | None:
     choice = session.choices.get(tool.alias)
     if choice is None:
         return await _first(tool, session, unanswered=OUT_OF_REACH)
-    step = step_for(tool, choice, session.ports.programs.fingerprint(tool))
+    program = await session.ports.programs.fingerprint(tool)
+    step = step_for(tool, choice, program)
     match step:
         case "ask":
             return await _first(tool, session, unanswered=OUT_OF_REACH)
@@ -122,6 +131,8 @@ async def _settled(tool: Tool, session: _Session) -> str | None:
         case "refused":
             session.ports.sheets.remove(tool.alias)
             return None
+        case "unreadable":
+            return _kept_unread(tool, cast("Unreadable", program))
         case "keep":
             return None
         case _:
