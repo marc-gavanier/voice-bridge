@@ -3,7 +3,9 @@ from voice_bridge.features.speaking.domain.subsonic import (
     SubsonicRefused,
     authenticated,
     label_of,
+    random_songs_query,
     songs_of,
+    transcoding_query,
 )
 
 
@@ -91,3 +93,27 @@ def test_a_song_is_labelled_with_its_artist_and_title() -> None:
 
 def test_a_song_without_an_artist_is_labelled_with_its_title() -> None:
     assert label_of(Song(id="s2", title="Untitled", artist=None)) == "Untitled"
+
+
+def test_random_songs_are_asked_by_batches_of_the_size_set() -> None:
+    assert random_songs_query(size=50, genre=None, from_year=None, to_year=None, music_folder_id=None) == (
+        ("size", "50"),
+    )
+
+
+def test_random_songs_are_asked_with_every_filter_set() -> None:
+    assert random_songs_query(size=10, genre="Jazz", from_year=1959, to_year=1969, music_folder_id="2") == (
+        ("size", "10"),
+        ("genre", "Jazz"),
+        ("fromYear", "1959"),
+        ("toYear", "1969"),
+        ("musicFolderId", "2"),
+    )
+
+
+def test_a_stream_is_left_to_the_server_without_a_format_or_bit_rate() -> None:
+    assert transcoding_query(stream_format=None, max_bit_rate=None) == ()
+
+
+def test_a_stream_is_asked_in_the_format_and_bit_rate_set() -> None:
+    assert transcoding_query(stream_format="opus", max_bit_rate=96) == (("format", "opus"), ("maxBitRate", "96"))

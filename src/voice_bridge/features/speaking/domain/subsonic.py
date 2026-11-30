@@ -24,6 +24,26 @@ def authenticated(*, user: str, password: str, salt: str, client: str) -> Query:
     return (("u", user), ("t", token), ("s", salt), ("v", API_VERSION), ("c", client), ("f", "json"))
 
 
+def _present(*pairs: tuple[str, object]) -> Query:
+    return tuple((key, str(value)) for key, value in pairs if value is not None)
+
+
+def random_songs_query(
+    *, size: int, genre: str | None, from_year: int | None, to_year: int | None, music_folder_id: str | None
+) -> Query:
+    return _present(
+        ("size", size),
+        ("genre", genre),
+        ("fromYear", from_year),
+        ("toYear", to_year),
+        ("musicFolderId", music_folder_id),
+    )
+
+
+def transcoding_query(*, stream_format: str | None, max_bit_rate: int | None) -> Query:
+    return _present(("format", stream_format), ("maxBitRate", max_bit_rate))
+
+
 def _song(item: object) -> Song | None:
     match item:
         case {"id": str() as identifier, "title": str() as title, "artist": str() as artist}:
