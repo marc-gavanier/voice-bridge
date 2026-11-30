@@ -26,6 +26,13 @@ AGENT_TOOL = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "
 LOAD_TASK_STOP = json.dumps(
     {"hook_event_name": "PreToolUse", "tool_name": "ToolSearch", "tool_input": {"query": "select:TaskStop"}}
 ).encode()
+STOP_THE_PLAYER = json.dumps(
+    {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "mcp__tool-vlc__org_mpris_MediaPlayer2_Player_Stop",
+        "tool_input": {},
+    }
+).encode()
 AGENT_COMMAND = json.dumps(
     {
         "hook_event_name": "PreToolUse",
@@ -98,12 +105,17 @@ async def tool_hook_answer_after_a_stop(home: Path, event: bytes) -> str:
     stop_flag = home / "stop"
     _ = stop_flag.write_text("", encoding="utf-8")
     arguments = ["--stop-flag", str(stop_flag), "--language", "fr", "--log-file", str(home / "bridge.log")]
-    return await run_hook("voice-bridge-tool-hook", arguments, event, dict(os.environ))
+    return await run_hook("voice-bridge-tool-hook", [*arguments, "--server", "tool-vlc"], event, dict(os.environ))
 
 
 @pytest.mark.anyio
 async def test_the_tool_hook_lets_a_deferred_task_stop_be_loaded_after_a_stop(tmp_path: Path) -> None:
     assert await tool_hook_answer_after_a_stop(tmp_path, LOAD_TASK_STOP) == ""
+
+
+@pytest.mark.anyio
+async def test_the_tool_hook_lets_an_accepted_tool_stop_its_application_after_a_stop(tmp_path: Path) -> None:
+    assert await tool_hook_answer_after_a_stop(tmp_path, STOP_THE_PLAYER) == ""
 
 
 @pytest.mark.anyio

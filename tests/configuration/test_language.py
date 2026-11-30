@@ -71,6 +71,26 @@ def test_every_language_names_the_tools_left_after_a_cut_while_silent(language: 
     assert tools_named(language_pack(language).local_control.cut_while_silent) == TOOLS_AFTER_A_STOP
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_tells_claude_the_users_tools_stay_usable_after_a_stop(language: Language) -> None:
+    assert "mcp__tool-" in language_pack(language).instructions
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_names_the_users_tools_when_it_refuses_one_after_a_stop(language: Language) -> None:
+    assert "mcp__tool-" in language_pack(language).stop_refusal
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_names_the_users_tools_after_a_cut_while_talking(language: Language) -> None:
+    assert "mcp__tool-" in language_pack(language).local_control.cut_while_talking
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_names_the_users_tools_after_a_cut_while_silent(language: Language) -> None:
+    assert "mcp__tool-" in language_pack(language).local_control.cut_while_silent
+
+
 def test_english_says_that_claude_code_does_not_answer_in_english() -> None:
     assert language_pack("en").unanswered.startswith("Claude is not answering")
 
@@ -186,6 +206,19 @@ def test_english_words_take_the_route_of_their_meaning(
 )
 def test_english_words_about_stopping_do_not_stop(words: str, route_of: RouteOf) -> None:
     assert route_of("en", words) != "stop"
+
+
+@pytest.mark.parametrize(
+    ("words", "expected"),
+    [
+        ("Stop VLC.", "neutral"),
+        ("You can stop it, that's fine.", "yes"),
+    ],
+)
+def test_english_a_request_to_stop_one_of_the_users_tools_takes_the_route_of_its_words(
+    words: str, expected: str, route_of: RouteOf
+) -> None:
+    assert route_of("en", words) == expected
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

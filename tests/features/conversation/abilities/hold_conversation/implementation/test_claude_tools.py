@@ -70,8 +70,16 @@ def test_a_tool_of_another_server_is_delegated() -> None:
     assert json.loads(answer or "{}")["hookSpecificOutput"]["permissionDecisionReason"] == "Delegate."
 
 
-def test_a_tool_of_an_accepted_server_is_refused_after_a_stop() -> None:
-    answer = answer_to(main_agent_call("mcp__tool-chrono__start"), refused=True)
+def test_a_tool_of_an_accepted_server_runs_after_a_stop() -> None:
+    assert answer_to(main_agent_call("mcp__tool-chrono__start"), refused=True) is None
+
+
+def test_a_subagent_still_uses_a_tool_of_an_accepted_server_after_a_stop() -> None:
+    assert answer_to(subagent_call("mcp__tool-chrono__start"), refused=True) is None
+
+
+def test_a_tool_of_another_server_is_refused_after_a_stop() -> None:
+    answer = answer_to(main_agent_call("mcp__tool-other__start"), refused=True)
     assert json.loads(answer or "{}")["hookSpecificOutput"]["permissionDecisionReason"] == "Stop."
 
 

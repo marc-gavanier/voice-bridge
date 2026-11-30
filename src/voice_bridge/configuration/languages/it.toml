@@ -1,6 +1,6 @@
 code = "it"
 voice = "it_female"
-stop_refusal = "La persona ha chiesto di fermarsi: fino al suo prossimo messaggio non viene eseguito nessuno strumento tranne reply, TaskStop, ToolSearch per caricarlo, e SubagentHandback. Non riprovare; di' in una frase cosa è stato fermato e cosa era già fatto."
+stop_refusal = "La persona ha chiesto di fermarsi: fino al suo prossimo messaggio non viene eseguito nessuno strumento tranne reply, TaskStop, ToolSearch per caricarlo, SubagentHandback e gli strumenti delle applicazioni della persona, il cui nome inizia con mcp__tool-. Non riprovare; di' in una frase cosa è stato fermato e cosa era già fatto."
 delegation_refusal = "In una sessione vocale non fai il lavoro da solo: affida questo compito a un agente in background, termina subito il tuo turno e resta disponibile per parlare."
 unanswered = "Claude non risponde: la sessione probabilmente attende una conferma sullo schermo del computer."
 voice_lost = "Ho perso la voce: il server vocale non risponde."
@@ -86,8 +86,8 @@ at_work = [
 many_at_work = "Più di dieci attività in corso."
 
 [local_control]
-cut_while_talking = "Non sono parole della persona: un programma della persona ha interrotto il ponte, e non ha sentito la fine della tua risposta. Tutti gli strumenti tranne reply, TaskStop, ToolSearch e SubagentHandback sono rifiutati fino al suo prossimo messaggio: ferma il lavoro in corso, ferma le sue attività in background con TaskStop, caricato con ToolSearch se è differito, poi aspetta il suo prossimo messaggio senza chiamare reply."
-cut_while_silent = "Non sono parole della persona: un programma della persona ha interrotto il ponte mentre era in silenzio. Tutti gli strumenti tranne reply, TaskStop, ToolSearch e SubagentHandback sono rifiutati fino al suo prossimo messaggio: ferma il lavoro in corso, ferma le sue attività in background con TaskStop, caricato con ToolSearch se è differito, poi aspetta il suo prossimo messaggio senza chiamare reply."
+cut_while_talking = "Non sono parole della persona: un programma della persona ha interrotto il ponte, e non ha sentito la fine della tua risposta. Tutti gli strumenti tranne reply, TaskStop, ToolSearch, SubagentHandback e quelli delle applicazioni della persona, il cui nome inizia con mcp__tool-, sono rifiutati fino al suo prossimo messaggio: ferma il lavoro in corso, ferma le sue attività in background con TaskStop, caricato con ToolSearch se è differito, poi aspetta il suo prossimo messaggio senza chiamare reply."
+cut_while_silent = "Non sono parole della persona: un programma della persona ha interrotto il ponte mentre era in silenzio. Tutti gli strumenti tranne reply, TaskStop, ToolSearch, SubagentHandback e quelli delle applicazioni della persona, il cui nome inizia con mcp__tool-, sono rifiutati fino al suo prossimo messaggio: ferma il lavoro in corso, ferma le sue attività in background con TaskStop, caricato con ToolSearch se è differito, poi aspetta il suo prossimo messaggio senza chiamare reply."
 notification_said = "Non sono parole della persona: un programma della persona ha fatto dire al ponte una notifica di tipo {kind}, che la persona ha sentito. Non ripeterla e non chiamare reply per questo messaggio."
 notification_missed = "Non sono parole della persona: un programma della persona ha chiesto al ponte di dire una notifica di tipo {kind}, che la persona non ha mai sentito: non ha trovato nessuna pausa prima di scadere, oppure la sua voce non si è potuta generare. Al prossimo momento opportuno, dille brevemente che è arrivata una notifica di tipo {kind} mentre non poteva sentirla."
 

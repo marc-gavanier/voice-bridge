@@ -1,7 +1,7 @@
 # ADR-049 — Each declared tool is accepted or refused in the terminal before the voice session opens
 
 **Date**: 2026-11-29
-**Status**: proposed, amends [ADR-015](ADR-015-the-main-agent-delegates-in-voice-sessions.md) for the tools of accepted servers and [ADR-047](ADR-047-command-sheets-are-mcp-tool-listings-drawn-up-from-machine-readable-sources-only.md) for when a sheet is drawn up
+**Status**: proposed, amends [ADR-015](ADR-015-the-main-agent-delegates-in-voice-sessions.md) for the tools of accepted servers and [ADR-047](ADR-047-command-sheets-are-mcp-tool-listings-drawn-up-from-machine-readable-sources-only.md) for when a sheet is drawn up; amended by [ADR-063](ADR-063-a-stop-spares-the-tools-of-the-users-applications.md): the tools of accepted servers are no longer refused after a stop
 
 ## Context
 

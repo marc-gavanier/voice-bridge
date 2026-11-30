@@ -72,3 +72,16 @@ def test_german_words_take_the_route_of_their_meaning(words: str, expected: str,
 )
 def test_german_words_about_stopping_do_not_stop(words: str, route_of: RouteOf) -> None:
     assert route_of("de", words) != "stop"
+
+
+@pytest.mark.parametrize(
+    ("words", "expected"),
+    [
+        ("Stopp VLC.", "neutral"),
+        ("Du kannst es stoppen, ist gut.", "stop"),
+    ],
+)
+def test_german_a_request_to_stop_one_of_the_users_tools_takes_the_route_of_its_words(
+    words: str, expected: str, route_of: RouteOf
+) -> None:
+    assert route_of("de", words) == expected

@@ -73,3 +73,16 @@ def test_arabic_words_take_the_route_of_their_meaning(words: str, expected: str,
 )
 def test_arabic_words_about_stopping_do_not_stop(words: str, route_of: RouteOf) -> None:
     assert route_of("ar", words) != "stop"
+
+
+@pytest.mark.parametrize(
+    ("words", "expected"),
+    [
+        ("أوقف VLC.", "neutral"),
+        ("يمكنك إيقافه، لا بأس.", "yes"),
+    ],
+)
+def test_arabic_a_request_to_stop_one_of_the_users_tools_takes_the_route_of_its_words(
+    words: str, expected: str, route_of: RouteOf
+) -> None:
+    assert route_of("ar", words) == expected

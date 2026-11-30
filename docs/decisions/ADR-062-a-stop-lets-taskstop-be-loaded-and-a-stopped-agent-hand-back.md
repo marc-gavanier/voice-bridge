@@ -1,7 +1,7 @@
 # ADR-062 — A stop lets TaskStop be loaded and a stopped agent hand back
 
 **Date**: 2026-11-30
-**Status**: proposed, amends [ADR-010](ADR-010-semantic-routing-chooses-the-acknowledgement-and-detects-a-stop.md), [ADR-015](ADR-015-the-main-agent-delegates-in-voice-sessions.md) and [ADR-058](ADR-058-the-users-programs-drive-the-bridge-on-the-session-bus-and-the-bridge-sets-the-priority-of-what-is-heard.md) for the tools left after a stop or a cut
+**Status**: proposed, amends [ADR-010](ADR-010-semantic-routing-chooses-the-acknowledgement-and-detects-a-stop.md), [ADR-015](ADR-015-the-main-agent-delegates-in-voice-sessions.md) and [ADR-058](ADR-058-the-users-programs-drive-the-bridge-on-the-session-bus-and-the-bridge-sets-the-priority-of-what-is-heard.md) for the tools left after a stop or a cut; amended by [ADR-063](ADR-063-a-stop-spares-the-tools-of-the-users-applications.md): the tools of the user's accepted applications are let through too
 
 ## Context
 

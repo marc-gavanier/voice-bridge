@@ -42,8 +42,10 @@ def tool_answer(
     event: str, *, refused: Callable[[str], bool], stop: str, delegation: str, servers: frozenset[str]
 ) -> str | None:
     call = tool_call(event)
+    if served_by(call.tool, servers):
+        return None
     if refused(call.tool):
         return denial(stop)
-    if must_delegate(call.tool, subagent=call.subagent, allowed=MAIN_AGENT) and not served_by(call.tool, servers):
+    if must_delegate(call.tool, subagent=call.subagent, allowed=MAIN_AGENT):
         return denial(delegation)
     return None
