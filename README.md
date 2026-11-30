@@ -21,6 +21,9 @@ flowchart LR
         tools["Any program that plays sound,<br/>such as a music player"]
         output["voice-bridge output<br/>pw-record, a PipeWire output<br/>the bridge creates and removes"]
         programs["Your own programs,<br/>such as a systemd timer"]
+        reload["voice-bridge-reload"]
+        pidfile[("PID file")]
+        config[("config.toml")]
     end
     api["Anthropic API"]
     app["Claude app"]
@@ -41,6 +44,10 @@ flowchart LR
     bridge -->|"HTTP, one sentence at a time"| voxtral
     tools -->|"plays to"| output -->|"raw PCM over a pipe"| bridge
     programs -->|"Cut, Announce<br/>D-Bus on the session bus"| bridge
+    bridge -->|"writes, holds locked, removes"| pidfile
+    reload -->|"reads"| pidfile
+    reload -->|"SIGHUP"| bridge
+    bridge -->|"reads again on SIGHUP"| config
     claude <-->|"HTTPS"| api
     app -.->|"Remote Control, optional"| claude
 ```
@@ -212,6 +219,24 @@ VOICE_BRIDGE_HOLD_MUSIC__SOURCE__SUBSONIC__PASSWORD=…
 ```
 
 It never travels: each request carries a token, the MD5 of the password and of a salt drawn afresh, as the Subsonic API asks, and the log names a song by its artist and title, never by its address. A server out of reach, an HTTP error, a wrong password or an empty library leaves the hold silent and is logged as `hold music silent`.
+
+### Reload the settings
+
+Some settings change while the bridge runs, without restarting it or the Claude Code session ([ADR-057](docs/decisions/ADR-057-the-bridge-reloads-its-free-settings-on-sighup.md)). Edit `config.toml`, then:
+
+```bash
+uv run voice-bridge-reload
+```
+
+It sends `SIGHUP`, the standard signal for a reload, to the bridge named by its PID file, `$XDG_RUNTIME_DIR/voice-bridge/bridge.pid`, which the bridge writes at start and removes when it ends; `kill -HUP` on that process does the same, but not `pkill -HUP`, which also reaches `uv`. Saving the file does nothing by itself: a file is read only when you ask, never half written. The bridge reads it again in the background and validates it whole; a file that cannot be read, is not TOML or holds an invalid value keeps the running settings, and the log says why. Otherwise these apply from the next frame, utterance or wait, while the conversation goes on:
+
+- the thresholds and durations of `[voice_activity]`, `voice_activity.silero.voice_probability` included;
+- `end_of_turn.silence` and `end_of_turn.settle`, and with Smart Turn its `short_pause`, `unfinished_silence` and `turn_threshold`;
+- `echo_filter.window`, `fewest_words` and `likeness`;
+- `held`, `lowered`, `drop`, `fade`, `quiet` and `rise` of `[tool_sound]`;
+- `hold_music.delay`, `assistant.claude_code.unanswered_after` and `understanding.threshold`.
+
+A wait already under way, such as the settle after your words, keeps the length it started with. Every other setting that changed is named in the log as needing a restart, and keeps its running value until then; so does a whole section whose `adapter` changed, except `settle` and the six of `[tool_sound]`, which every adapter of their section shares. A key set by a `VOICE_BRIDGE_*` variable wins over the file at every reload, and the log names the variable when the file changes it. The traces' resource attributes, such as `silence` and `settle`, keep the values of the start. The rehearsal does not reload: started from a terminal, it ends with it on `SIGHUP`.
 
 ### Authorize your tools
 
@@ -630,6 +655,8 @@ tail -f ~/.local/state/voice-bridge/log/voice-bridge.log
 | A program's announcement is refused | The D-Bus error and `local control: a notification of … refused: …` in the log give the reason, such as a kind `local_control.notifications` does not name |
 | A notification is never heard | `local control: a … notification asked by …`, then `notification voiced` and `said the notification …`; `telling the assistant of NotificationMissed(…)` without them means it found no pause within the delay of its kind, which `local_control.notifications` sets, and `the notification … could not be voiced` that the speech server failed |
 | Claude's tools are refused after a program cut the bridge off | `cut off by a local program: tools refused until the next message` in the log: your next words lift it, as after a spoken stop |
+| `voice-bridge-reload` says that no bridge runs | `no PID file at …`: the bridge has not started, or ended; `was left by a bridge that has ended`: a bridge stopped without removing it, such as after a crash, and the next start writes it again. `… is held by another bridge` in the log at start: a second bridge runs, and the command reaches the first one |
+| A changed setting has no effect | The lines after `reloading the settings from …`: `applied …` names what changed; `a restart is needed for …`, what waits for the next start; `… is set by VOICE_BRIDGE_…`, a key the environment holds; `settings not reloaded, the running ones are kept: …`, a file refused with its reason; `nothing changed`, a file saved elsewhere or not saved |
 | An invented sentence arrives, such as "Thank you." | Read its scores in the log; known Whisper hallucinations are filtered per language, as listed in its TOML file in [`languages/`](src/voice_bridge/configuration/languages) |
 
 ## Architecture
@@ -703,8 +730,9 @@ src/voice_bridge/
     audio/         PCM and WAV with numpy and soxr
     claude_code/   the input and the refusal of Claude Code's PreToolUse hook, the settings that register the hooks, choose the models and allow the accepted tools, and the MCP configuration of their servers
     rotation/      files rotated daily into gzip copies, kept a number of days (logging's TimedRotatingFileHandler)
-  configuration/   settings (pydantic-settings), languages, default instructions
-  entrypoints/     voice-bridge-channel, voice-bridge-rehearsal, voice-bridge-tool-hook, voice-bridge-activity-hook, voice-bridge-claude-settings, voice-bridge-authorize, voice-bridge-sheets, voice-bridge-serve-tool
+    pid_file/      a PID file held with flock while its process runs, which tells a running process from a stale file
+  configuration/   settings (pydantic-settings), languages, default instructions, and what a reloaded file changes
+  entrypoints/     voice-bridge-channel, voice-bridge-rehearsal, voice-bridge-tool-hook, voice-bridge-activity-hook, voice-bridge-claude-settings, voice-bridge-authorize, voice-bridge-sheets, voice-bridge-serve-tool, voice-bridge-reload
 ```
 
 Each feature holds code shared by its abilities, and each ability is a vertical slice:
