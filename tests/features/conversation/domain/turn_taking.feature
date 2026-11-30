@@ -241,6 +241,14 @@ Feature: Turn taking
       When the speaker stays silent
       Then the assistant hears "Wait."
 
+    Scenario: A reply after a cut plays from the cut, not after what it cut
+      Given the assistant is silent
+      And the assistant is saying "I found three of them."
+      And a program cut the bridge off
+      And the assistant replied "Shall I open them?"
+      When the assistant's voice for "Shall I open them?" is ready
+      Then the bridge tells it says "Shall I open them?" from 5.0 s
+
     Scenario: A cut during the goodbye keeps the session going
       Given the assistant is silent
       And the assistant is saying goodbye with "See you tomorrow."
@@ -1020,6 +1028,12 @@ Feature: Turn taking
       And a program asked to say "Your tea is ready." as a timer
       When the voice of the notification "Your tea is ready." is ready
       Then the bridge waits for the hold music from now on
+
+    Scenario: A notification while the assistant works brings no new wait for the hold music
+      Given the assistant is working on "Where are we?"
+      And a program asked to say "Your tea is ready." as a timer
+      When the voice of the notification "Your tea is ready." is ready
+      Then the bridge waits for no hold music
 
     Scenario: A reply after a notification plays after it
       Given the assistant is silent

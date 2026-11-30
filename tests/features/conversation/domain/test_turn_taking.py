@@ -11,15 +11,19 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     CancelSynthesis,
     Command,
     Conversation,
+    CutAsked,
     Event,
     Forward,
     HoldLasted,
+    Interjected,
     Leave,
+    NotificationAsked,
     Play,
     SilenceLasted,
     SoundDismissed,
     SpeechEnded,
     SpeechStarted,
+    Spoken,
     StopHoldMusic,
     StopPlaying,
     SynthesisFailed,
@@ -28,6 +32,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Transcribed,
     Voiced,
     VoiceDetected,
+    VoiceNotification,
     WarnVoiceLost,
     new_conversation,
     step,
@@ -779,3 +784,27 @@ def test_a_conversation_starts_silent_idle_and_with_the_rules_it_is_given() -> N
         notifications=(),
         next_notification=0,
     )
+
+
+def test_a_reply_after_a_cut_clip_plays_from_the_cut() -> None:
+    assert Spoken(sentence=FIRST, at=6.5) in last_commands(
+        plain_words("Where are we?", at=5.0),
+        SilenceLasted(ticket=0, at=5.0),
+        Interjected(duration=2.0, at=5.0),
+        CutAsked(at=6.0),
+        Asked(sentences=(FIRST,), ending=False),
+        Voiced(ticket=0, pcm=SOUND, duration=1.0, at=6.5),
+    )
+
+
+def voiced_notifications(commands: tuple[Command, ...]) -> list[int]:
+    return [command.ticket for command in commands if isinstance(command, VoiceNotification)]
+
+
+def test_notifications_asked_one_after_the_other_get_tickets_that_follow() -> None:
+    assert voiced_notifications(
+        commands_of(
+            NotificationAsked(sentence=FIRST, kind="timer", expires_after=60.0),
+            NotificationAsked(sentence=SECOND, kind="task", expires_after=600.0),
+        )
+    ) == [0, 1]
