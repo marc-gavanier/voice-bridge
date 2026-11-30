@@ -9,7 +9,7 @@ import anyio
 import httpx
 import stamina
 
-from voice_bridge.features.speaking.abilities.speak.domain.ports import SynthesisError
+from voice_bridge.features.speaking.abilities.speak.domain.ports import SynthesisFailed
 from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES, boost, resample, resampling
 from voice_bridge.libraries.audio.wav import read
 
@@ -63,6 +63,10 @@ async def _hear_some(hear: Callable[[bytes], Awaitable[None]], pcm: bytes) -> No
         await hear(pcm)
 
 
+def _failed(sentence: str, error: Exception) -> SynthesisFailed:
+    return SynthesisFailed(sentence=sentence, reason=f"{type(error).__name__}: {error}")
+
+
 async def health_answers(client: httpx.AsyncClient, health: str) -> bool:
     if not health:
         return True
@@ -94,7 +98,7 @@ class OpenAICompatibleSpeech:
     def _shaping(self, rate: int) -> _Shaping:
         return _Shaping(effect=self.post_processing(rate), resampling=resampling(rate, self.rate), gain=self.gain)
 
-    async def whole(self, sentence: str) -> bytes:
+    async def whole(self, sentence: str) -> bytes | SynthesisFailed:
         try:
             response = (await self.client.post(SPEECH_ROUTE, json=self._payload(sentence, "wav"))).raise_for_status()
             pcm, rate = read(response.content)
@@ -102,9 +106,9 @@ class OpenAICompatibleSpeech:
             processed = effect.push(pcm) + effect.end()
             return boost(resample(processed, from_rate=rate, to_rate=self.rate), self.gain)
         except (httpx.HTTPError, wave.Error, ValueError) as error:
-            raise SynthesisError(sentence) from error
+            return _failed(sentence, error)
 
-    async def stream(self, sentence: str, hear: Callable[[bytes], Awaitable[None]]) -> None:
+    async def stream(self, sentence: str, hear: Callable[[bytes], Awaitable[None]]) -> SynthesisFailed | None:
         payload = {**self._payload(sentence, "pcm"), "stream": True, "stream_format": "audio"}
         try:
             with anyio.fail_after(self.first_audio_timeout) as first_audio:
@@ -118,7 +122,8 @@ class OpenAICompatibleSpeech:
                         await _hear_some(hear, shaping.push(whole))
                     await _hear_some(hear, shaping.end())
         except (httpx.HTTPError, ValueError, TimeoutError) as error:
-            raise SynthesisError(sentence) from error
+            return _failed(sentence, error)
+        return None
 
     async def ready(self) -> bool:
         return await health_answers(self.client, self.health)

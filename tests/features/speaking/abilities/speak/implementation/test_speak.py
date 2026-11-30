@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.speaking.abilities.speak.domain.ports import SynthesisError
+from voice_bridge.features.speaking.abilities.speak.domain.ports import SynthesisFailed
 from voice_bridge.features.speaking.abilities.speak.implementation.speak import (
     sentences_of,
     voice_of,
@@ -24,11 +24,12 @@ def test_a_reply_becomes_sentences_written_for_the_ear() -> None:
 class Voiced:
     fingerprint: str = "voiced"
 
-    async def whole(self, _sentence: str) -> bytes:
+    async def whole(self, _sentence: str) -> bytes | SynthesisFailed:
         return SAMPLES
 
-    async def stream(self, _sentence: str, hear: Callable[[bytes], Awaitable[None]]) -> None:
+    async def stream(self, _sentence: str, hear: Callable[[bytes], Awaitable[None]]) -> SynthesisFailed | None:
         await hear(SAMPLES)
+        return None
 
     async def wait_until_ready(self) -> None:
         pass
@@ -38,11 +39,11 @@ class Voiced:
 class Voiceless:
     fingerprint: str = "voiceless"
 
-    async def whole(self, sentence: str) -> bytes:
-        raise SynthesisError(sentence)
+    async def whole(self, sentence: str) -> bytes | SynthesisFailed:
+        return SynthesisFailed(sentence=sentence, reason="ConnectError: All connection attempts failed")
 
-    async def stream(self, sentence: str, _hear: Callable[[bytes], Awaitable[None]]) -> None:
-        raise SynthesisError(sentence)
+    async def stream(self, sentence: str, _hear: Callable[[bytes], Awaitable[None]]) -> SynthesisFailed | None:
+        return SynthesisFailed(sentence=sentence, reason="ConnectError: All connection attempts failed")
 
     async def wait_until_ready(self) -> None:
         pass
@@ -85,7 +86,13 @@ async def test_a_streamed_sentence_without_voice_tells_its_voice_failed() -> Non
 @pytest.mark.anyio
 async def test_a_streamed_sentence_without_voice_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     _ = await voice_streamed(Voiceless(), "Hello.", ignored)
-    assert "no voice for 'Hello.'" in caplog.text
+    assert "no voice for 'Hello.': ConnectError: All connection attempts failed" in caplog.text
+
+
+@pytest.mark.anyio
+async def test_a_sentence_without_voice_is_logged_with_its_error(caplog: pytest.LogCaptureFixture) -> None:
+    _ = await voice_of(Voiceless(), "Hello.")
+    assert "no voice for 'Hello.': ConnectError: All connection attempts failed" in caplog.text
 
 
 @pytest.mark.anyio

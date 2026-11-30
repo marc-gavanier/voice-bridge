@@ -15,7 +15,7 @@ from voice_bridge.features.speaking.abilities.speak.domain.ports import (
     Effect,
     PostProcessing,
     Synthesis,
-    SynthesisError,
+    SynthesisFailed,
 )
 from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import (
     OpenAICompatibleSpeech,
@@ -148,6 +148,11 @@ async def test_synthesis_applies_the_gain() -> None:
     assert await engine(httpx.MockTransport(answering_wav), gain=2.0).whole("Bonjour.") != SAMPLES
 
 
+def voice(whole: bytes | SynthesisFailed) -> bytes:
+    assert isinstance(whole, bytes)
+    return whole
+
+
 async def test_synthesis_asks_the_openai_compatible_speech_endpoint() -> None:
     assert await engine(httpx.MockTransport(answering_only_the_speech_request)).whole("Bonjour.") == SAMPLES
 
@@ -160,17 +165,21 @@ async def test_synthesis_post_processes_the_audio_at_the_rate_of_the_server() ->
 
 async def test_synthesis_resamples_the_post_processed_audio_to_the_rate_of_the_engine() -> None:
     pcm = await engine(httpx.MockTransport(answering_at_24_khz), post_processing=halved()).whole("Bonjour.")
-    assert len(pcm) == len(TENTH_OF_A_SECOND_AT_24_KHZ)
+    assert len(voice(pcm)) == len(TENTH_OF_A_SECOND_AT_24_KHZ)
 
 
-async def test_a_server_error_is_a_synthesis_error() -> None:
-    with pytest.raises(SynthesisError):
-        _ = await engine(httpx.MockTransport(failing)).whole("Bonjour.")
+async def test_a_server_error_is_a_synthesis_failure() -> None:
+    assert isinstance(await engine(httpx.MockTransport(failing)).whole("Bonjour."), SynthesisFailed)
 
 
-async def test_an_unreachable_server_is_a_synthesis_error() -> None:
-    with pytest.raises(SynthesisError):
-        _ = await engine(httpx.MockTransport(refusing)).whole("Bonjour.")
+async def test_a_synthesis_failure_names_its_sentence_and_the_error() -> None:
+    assert await engine(httpx.MockTransport(refusing)).whole("Bonjour.") == SynthesisFailed(
+        sentence="Bonjour.", reason=f"ConnectError: {REFUSED}"
+    )
+
+
+async def test_an_unreachable_server_is_a_synthesis_failure() -> None:
+    assert isinstance(await engine(httpx.MockTransport(refusing)).whole("Bonjour."), SynthesisFailed)
 
 
 async def test_synthesis_keeps_the_audio_the_post_processing_gives_back_at_its_end() -> None:
@@ -217,8 +226,12 @@ class Ear:
 
 async def heard_from(speech: OpenAICompatibleSpeech) -> list[bytes]:
     ear = Ear()
-    await speech.stream("Bonjour.", ear)
+    _ = await speech.stream("Bonjour.", ear)
     return ear.heard
+
+
+async def streamed(speech: OpenAICompatibleSpeech) -> SynthesisFailed | None:
+    return await speech.stream("Bonjour.", Ear())
 
 
 async def test_a_streamed_voice_is_heard_piece_by_piece() -> None:
@@ -254,21 +267,20 @@ async def test_the_streamed_voice_is_resampled_to_the_rate_of_the_engine() -> No
     assert len(b"".join(heard)) == len(TENTH_OF_A_SECOND_AT_24_KHZ) * 2
 
 
-async def test_a_refused_stream_is_a_synthesis_error() -> None:
-    with pytest.raises(SynthesisError):
-        _ = await heard_from(engine(httpx.MockTransport(failing)))
+async def test_a_refused_stream_is_a_synthesis_failure() -> None:
+    assert isinstance(await streamed(engine(httpx.MockTransport(failing))), SynthesisFailed)
 
 
-async def test_a_rate_that_is_not_a_number_is_a_synthesis_error() -> None:
-    with pytest.raises(SynthesisError):
-        _ = await heard_from(engine(streaming(SAMPLES, rate="fast")))
+async def test_a_rate_that_is_not_a_number_is_a_synthesis_failure() -> None:
+    assert isinstance(await streamed(engine(streaming(SAMPLES, rate="fast"))), SynthesisFailed)
 
 
-async def test_a_stream_broken_midway_is_a_synthesis_error_after_the_voice_already_heard() -> None:
-    ear = Ear()
-    with pytest.raises(SynthesisError):
-        await engine(breaking_after(SAMPLES)).stream("Bonjour.", ear)
-    assert ear.heard == [SAMPLES]
+async def test_a_stream_broken_midway_is_a_synthesis_failure() -> None:
+    assert isinstance(await streamed(engine(breaking_after(SAMPLES))), SynthesisFailed)
+
+
+async def test_a_stream_broken_midway_keeps_the_voice_already_heard() -> None:
+    assert await heard_from(engine(breaking_after(SAMPLES))) == [SAMPLES]
 
 
 @contextmanager
@@ -344,24 +356,29 @@ def waiting_long_for_the_connection(url: str) -> OpenAICompatibleSpeech:
 
 
 async def test_an_unreachable_server_gives_up_the_sentence_after_the_connect_timeout() -> None:
-    with unreachable() as url, anyio.fail_after(LONG_TIMEOUT), pytest.raises(SynthesisError):
-        _ = await heard_from(waiting_long_for_the_first_audio(url, connect_timeout=SHORT_TIMEOUT))
+    with unreachable() as url, anyio.fail_after(LONG_TIMEOUT):
+        assert isinstance(
+            await streamed(waiting_long_for_the_first_audio(url, connect_timeout=SHORT_TIMEOUT)), SynthesisFailed
+        )
 
 
 async def test_an_unreachable_server_gives_up_the_whole_voice_after_the_connect_timeout() -> None:
-    with unreachable() as url, anyio.fail_after(LONG_TIMEOUT), pytest.raises(SynthesisError):
-        _ = await waiting_long_for_the_first_audio(url, connect_timeout=SHORT_TIMEOUT).whole("Bonjour.")
+    with unreachable() as url, anyio.fail_after(LONG_TIMEOUT):
+        assert isinstance(
+            await waiting_long_for_the_first_audio(url, connect_timeout=SHORT_TIMEOUT).whole("Bonjour."),
+            SynthesisFailed,
+        )
 
 
 async def test_a_server_that_accepts_but_never_answers_gives_up_the_sentence_after_the_first_audio_timeout() -> None:
-    with accepting_but_silent() as url, anyio.fail_after(LONG_TIMEOUT), pytest.raises(SynthesisError):
-        _ = await heard_from(waiting_long_for_the_connection(url))
+    with accepting_but_silent() as url, anyio.fail_after(LONG_TIMEOUT):
+        assert isinstance(await streamed(waiting_long_for_the_connection(url)), SynthesisFailed)
 
 
 async def test_a_server_that_answers_without_audio_gives_up_the_sentence_after_the_first_audio_timeout() -> None:
     speech = replace(engine(answering_with(held_before(SAMPLES))), first_audio_timeout=SHORT_TIMEOUT)
-    with anyio.fail_after(LONG_TIMEOUT), pytest.raises(SynthesisError):
-        _ = await heard_from(speech)
+    with anyio.fail_after(LONG_TIMEOUT):
+        assert isinstance(await streamed(speech), SynthesisFailed)
 
 
 async def test_a_slow_server_whose_first_audio_comes_in_time_is_heard() -> None:
@@ -481,9 +498,9 @@ async def test_the_engine_opened_from_its_setup_speaks_with_its_model_voice_and_
 
 
 async def test_the_engine_opened_from_its_setup_reaches_its_server_within_its_connect_timeout() -> None:
-    with unreachable() as url, anyio.fail_after(LONG_TIMEOUT), pytest.raises(SynthesisError):
+    with unreachable() as url, anyio.fail_after(LONG_TIMEOUT):
         async with openai_speech(setup_at(url), unchanged()) as speech:
-            _ = await speech.whole("Bonjour.")
+            assert isinstance(await speech.whole("Bonjour."), SynthesisFailed)
 
 
 async def test_the_engine_opened_from_its_setup_asks_its_health_route() -> None:
