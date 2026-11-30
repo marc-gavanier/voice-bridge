@@ -1,6 +1,6 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import anyio
 import pytest
@@ -26,6 +26,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     CutAsked,
     Event,
     NotificationAsked,
+    Rebuilt,
     Recording,
     SilenceLasted,
     SoundDismissed,
@@ -60,6 +61,8 @@ ANNOUNCEMENT_CLIP = b"\x06\x00" * 480
 RECORDED = b"\x07\x00" * 4800
 WARNING_CLIP = b"\x08\x00" * 480
 SOUND_DURATION = 0.1
+REBUILT_SOUND = b"\x09\x00" * 4800
+LATEST_SOUND = b"\x0a\x00" * 4800
 
 
 @dataclass(frozen=True)
@@ -167,6 +170,14 @@ async def recorded(path: str, hear: Hear) -> bool:
     return True
 
 
+def voiced_with(sound: bytes) -> Voice:
+    async def voiced(_sentence: str, hear: Hear) -> bool:
+        await hear(sound)
+        return True
+
+    return voiced
+
+
 async def voiced_in_pieces(sentence: str, hear: Hear) -> bool:
     await hear(SOUND)
     await hear(sentence.encode())
@@ -222,6 +233,8 @@ class Talk:
     said: ObjectReceiveStream[tuple[str, float]]
     told: ObjectReceiveStream[str]
     refused: ObjectReceiveStream[str]
+    mouth: Mouth
+    rebuild: MemoryObjectSendStream[Mouth]
 
 
 @asynccontextmanager
@@ -240,6 +253,7 @@ async def talking(
     said_in, said_out = anyio.create_memory_object_stream[tuple[str, float]](100)
     told_in, told_out = anyio.create_memory_object_stream[str](100)
     refused_in, refused_out = anyio.create_memory_object_stream[str](100)
+    rebuild, rebuilds = anyio.create_memory_object_stream[Mouth](100)
     reports: list[Report] = []
     assistant = FakeAssistant(prompts=forwarded_in, told=told_in, closed=left_in, started=anyio.current_time())
     hold_music = FakeMusic(played=played_in)
@@ -283,9 +297,11 @@ async def talking(
         told_out,
         refused_in,
         refused_out,
+        rebuild,
+        rebuilds,
         anyio.create_task_group() as tasks,
     ):
-        _ = tasks.start_soon(hold_conversation, mouth, events, emit)
+        _ = tasks.start_soon(hold_conversation, mouth, events, emit, rebuilds)
         yield Talk(
             say=say,
             played=played_out,
@@ -295,6 +311,8 @@ async def talking(
             said=said_out,
             told=told_out,
             refused=refused_out,
+            mouth=mouth,
+            rebuild=rebuild,
         )
         tasks.cancel_scope.cancel()
 
@@ -790,3 +808,42 @@ async def test_a_notification_that_could_not_be_voiced_is_logged(caplog: pytest.
         await talk.say.send(NotificationAsked(sentence="Silent tea.", kind="timer", expires_after=LATER))
         _ = await talk.told.receive()
     assert "the notification 'Silent tea.' could not be voiced" in caplog.text
+
+
+async def played_after_rebuilding(*rebuilt: bytes) -> bytes:
+    async with talking() as talk:
+        for sound in rebuilt:
+            await talk.rebuild.send(replace(talk.mouth, voice=voiced_with(sound)))
+        await talk.say.send(Rebuilt())
+        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        return await talk.played.receive()
+
+
+async def test_a_rebuilt_voice_says_the_next_reply() -> None:
+    assert await played_after_rebuilding(REBUILT_SOUND) == REBUILT_SOUND
+
+
+async def test_the_latest_rebuilt_voice_is_taken() -> None:
+    assert await played_after_rebuilding(REBUILT_SOUND, LATEST_SOUND) == LATEST_SOUND
+
+
+async def test_a_rebuild_with_no_new_voice_keeps_the_running_one() -> None:
+    assert await played_after_rebuilding() == SOUND
+
+
+async def test_taking_a_rebuilt_voice_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    _ = await played_after_rebuilding(REBUILT_SOUND)
+    assert "the rebuilt voice, clips and hold music are taken between turns" in caplog.text
+
+
+async def played_after_the_rebuilds_end() -> bytes:
+    async with talking() as talk:
+        await talk.rebuild.aclose()
+        await talk.say.send(Rebuilt())
+        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        return await talk.played.receive()
+
+
+async def test_a_rebuild_after_the_rebuilds_ended_keeps_the_running_voice() -> None:
+    assert await played_after_the_rebuilds_end() == SOUND

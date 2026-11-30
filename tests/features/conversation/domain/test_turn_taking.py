@@ -783,6 +783,7 @@ def test_a_conversation_starts_silent_idle_and_with_the_rules_it_is_given() -> N
         tools_sounded_at=-math.inf,
         notifications=(),
         next_notification=0,
+        rebuilt=False,
     )
 
 

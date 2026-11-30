@@ -1453,3 +1453,67 @@ Feature: Turn taking
       And the speaker said "Where are we?"
       When the speaker stays silent
       Then the bridge waits 20.0 s for the assistant to answer
+
+  Rule: A rebuilt voice is taken between turns
+    A reload that changes the voice voices the clips again in the background, and one that changes
+    the hold music or the clips builds them again. The new set is taken at once when nothing is
+    said, heard or held, and otherwise waits for the conversation to go quiet, so that a reply or
+    the hold music never changes halfway through.
+
+    Scenario: A rebuilt voice is taken at once when the conversation is quiet
+      Given the assistant is silent
+      When the bridge has rebuilt its voice
+      Then the bridge takes the rebuilt voice
+
+    Scenario: A rebuilt voice waits for the reply under way
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      When the bridge has rebuilt its voice
+      Then the bridge does not take the rebuilt voice yet
+
+    Scenario: A rebuilt voice is taken once the reply is voiced
+      Given the assistant is silent
+      And the assistant replied "I found three of them."
+      And the bridge rebuilt its voice
+      When the assistant's voice for "I found three of them." is ready
+      Then the bridge takes the rebuilt voice
+
+    Scenario: A rebuilt voice waits while the speaker talks
+      Given the speaker is talking
+      When the bridge has rebuilt its voice
+      Then the bridge does not take the rebuilt voice yet
+
+    Scenario: A rebuilt voice waits for the speaker's words to be forwarded
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      When the bridge has rebuilt its voice
+      Then the bridge does not take the rebuilt voice yet
+
+    Scenario: A rebuilt voice is taken once the speaker's words are forwarded
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      And the bridge rebuilt its voice
+      When the speaker stays silent
+      Then the bridge takes the rebuilt voice
+
+    Scenario: A rebuilt voice waits for the hold music to stop
+      Given the hold music plays
+      When the bridge has rebuilt its voice
+      Then the bridge does not take the rebuilt voice yet
+
+    Scenario: A rebuilt voice is taken once the hold music stops
+      Given the hold music plays
+      And the bridge rebuilt its voice
+      When the assistant is done
+      Then the bridge takes the rebuilt voice
+
+    Scenario: A rebuilt voice waits for the goodbye
+      Given the assistant is silent
+      And the assistant said goodbye with "Goodbye."
+      When the bridge has rebuilt its voice
+      Then the bridge does not take the rebuilt voice yet
+
+    Scenario: A rebuilt voice is taken only once
+      Given the assistant is silent
+      And the bridge rebuilt its voice
+      When the speaker makes a sound too short to be heard
+      Then the bridge does not take the rebuilt voice again

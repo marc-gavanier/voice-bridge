@@ -31,6 +31,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     NotificationUnvoiced,
     NotificationVoiced,
     Play,
+    Rebuilt,
     Reconfigured,
     RefuseTools,
     SayNotification,
@@ -43,6 +44,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SynthesisFailed,
     Synthesize,
     Synthesized,
+    TakeRebuilt,
     Tell,
     ToolsSounded,
     Transcribed,
@@ -92,6 +94,7 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(NotificationUnvoiced, ticket=TICKETS),
     st.builds(NotificationExpired, ticket=TICKETS),
     st.builds(Reconfigured, settle=MOMENTS, hold_music_delay=MOMENTS, unanswered_after=MOMENTS),
+    st.builds(Rebuilt),
 )
 RECONFIGURATIONS = st.builds(Reconfigured, settle=MOMENTS, hold_music_delay=MOMENTS, unanswered_after=MOMENTS)
 START = new_conversation(
@@ -145,7 +148,7 @@ def wait_tickets(commands: tuple[Command, ...]) -> list[int]:
 
 
 def test_the_flags_of_the_conversation_are_its_boolean_fields() -> None:
-    assert len(FLAGS) == 10
+    assert len(FLAGS) == 11
 
 
 @given(st.lists(EVENTS, max_size=50))
@@ -358,3 +361,45 @@ def test_a_reconfiguration_changes_only_the_settings_it_carries(
     events: list[Event], reconfiguration: Reconfigured
 ) -> None:
     assert reconfigured_from(events, reconfiguration) == with_settings_of(states_of(events)[-1], reconfiguration)
+
+
+def takes_while_busy(events: list[Event]) -> list[Conversation]:
+    def busy_takes(state: Conversation, event: Event) -> bool:
+        after, commands = step(state, event)
+        busy = after.hearing or after.utterances > 0 or after.ending or after.holding or bool(unspoken(after))
+        return busy and TakeRebuilt() in commands
+
+    states = states_of(events)
+    return [state for state, event in zip(states, events, strict=False) if busy_takes(state, event)]
+
+
+@given(st.lists(EVENTS, max_size=50))
+def test_a_rebuilt_voice_is_never_taken_while_something_is_said_heard_or_held(events: list[Event]) -> None:
+    assert takes_while_busy(events) == []
+
+
+def takes(events: list[Event]) -> int:
+    return sum(1 for command in commands_of(events) if isinstance(command, TakeRebuilt))
+
+
+def rebuilds(events: list[Event]) -> int:
+    return sum(1 for event in events if isinstance(event, Rebuilt))
+
+
+@given(st.lists(EVENTS, max_size=50))
+def test_a_rebuilt_voice_is_never_taken_more_often_than_it_is_rebuilt(events: list[Event]) -> None:
+    assert takes(events) <= rebuilds(events)
+
+
+def left_waiting_while_quiet(events: list[Event]) -> list[Conversation]:
+    return [
+        state
+        for state in states_of(events)
+        if state.rebuilt
+        and not (state.hearing or state.utterances > 0 or state.ending or state.holding or unspoken(state))
+    ]
+
+
+@given(st.lists(EVENTS, max_size=50))
+def test_a_rebuilt_voice_never_waits_while_the_conversation_is_quiet(events: list[Event]) -> None:
+    assert left_waiting_while_quiet(events) == []

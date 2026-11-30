@@ -597,6 +597,7 @@ async def converse(
     utterances_in, utterances_out = anyio.create_memory_object_stream[bytes](math.inf)
     recording = chosen_recording(settings.recording, transport.rate, anyio.current_time, time.time)
     tunings_in, tunings_out = anyio.create_memory_object_stream[Tuning](math.inf)
+    rebuilds_in, rebuilds_out = anyio.create_memory_object_stream[Mouth](math.inf)
     echo_filter = _echo_filter(settings)
     transcription = await _transcription(settings, language, transport.rate, echo_filter)
     player = Player(clock=anyio.current_time, reference=recording.played, mix=_mix(settings.tool_sound, transport.rate))
@@ -636,6 +637,8 @@ async def converse(
         recording,
         tunings_in,
         tunings_out,
+        rebuilds_in,
+        rebuilds_out,
         openai_speech(
             _speech_setup(settings, language, transport.rate), FfmpegEffects(speed=settings.post_processing.speed)
         ) as engine,
@@ -716,7 +719,7 @@ async def converse(
             tunings_out,
         )
         _ = tasks.start_soon(transcribe_utterances, transcription, utterances_out, transcribed)
-        _ = tasks.start_soon(hold_conversation, mouth, events_out, events_in.clone())
+        _ = tasks.start_soon(hold_conversation, mouth, events_out, events_in.clone(), rebuilds_out)
         _ = tasks.start_soon(_relay_updates, side, events_in)
         _ = tasks.start_soon(_take_orders, settings.local_control, events_in)
         _ = tasks.start_soon(greet)

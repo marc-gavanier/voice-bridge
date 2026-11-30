@@ -33,6 +33,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     NotificationUnvoiced,
     NotificationVoiced,
     Play,
+    Rebuilt,
     Reconfigured,
     Recording,
     RefuseTools,
@@ -47,6 +48,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SynthesisFailed,
     Synthesize,
     Synthesized,
+    TakeRebuilt,
     Tell,
     ToolsSounded,
     Transcribed,
@@ -1013,3 +1015,23 @@ def the_bridge_waits_for_silence(turn: Turn, seconds: float) -> None:
 @then(parsers.parse("the bridge waits {seconds:f} s for the assistant to answer"))
 def the_bridge_waits_for_the_assistant_for(turn: Turn, seconds: float) -> None:
     assert [command.after for command in turn.commands if isinstance(command, AwaitAnswer)] == [seconds]
+
+
+@given("the bridge rebuilt its voice", target_fixture="turn")
+def the_bridge_rebuilt_its_voice(turn: Turn) -> Turn:
+    return after(turn, Rebuilt())
+
+
+@when("the bridge has rebuilt its voice", target_fixture="turn")
+def the_bridge_has_rebuilt_its_voice(turn: Turn) -> Turn:
+    return after(turn, Rebuilt())
+
+
+@then("the bridge takes the rebuilt voice")
+def the_bridge_takes_the_rebuilt_voice(turn: Turn) -> None:
+    assert TakeRebuilt() in turn.commands
+
+
+@then(parsers.re("the bridge does not take the rebuilt voice (?:yet|again)"))
+def the_bridge_does_not_take_the_rebuilt_voice(turn: Turn) -> None:
+    assert TakeRebuilt() not in turn.commands

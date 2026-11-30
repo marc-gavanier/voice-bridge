@@ -38,6 +38,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SynthesisFailed,
     Synthesize,
     Synthesized,
+    TakeRebuilt,
     Tell,
     Voiced,
     VoiceNotification,
@@ -59,6 +60,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterable, Awaitable, Callable
 
     from anyio.abc import ObjectSendStream, TaskGroup, TaskStatus
+    from anyio.streams.memory import MemoryObjectReceiveStream
 
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import NewsWording
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import (
@@ -107,6 +109,7 @@ class Mouth:
 
 @dataclass(slots=True)
 class _Shell:
+    rebuilds: MemoryObjectReceiveStream[Mouth]
     scopes: list[anyio.CancelScope] = field(default_factory=list)
     syntheses: dict[int, anyio.CancelScope] = field(default_factory=dict)
     acknowledgement: tuple[str, bytes] | None = None
@@ -370,9 +373,23 @@ async def _local(mouth: Mouth, command: CutOff | RefuseTools | Tell) -> None:
             assert_never(command)
 
 
+def _latest(mouth: Mouth, rebuilds: MemoryObjectReceiveStream[Mouth]) -> Mouth:
+    try:
+        return _latest(rebuilds.receive_nowait(), rebuilds)
+    except anyio.WouldBlock, anyio.EndOfStream:
+        return mouth
+
+
+def _take_rebuilt(mouth: Mouth, rebuilds: MemoryObjectReceiveStream[Mouth]) -> Mouth:
+    rebuilt = _latest(mouth, rebuilds)
+    if rebuilt is not mouth:
+        logger.info("the rebuilt voice, clips and hold music are taken between turns")
+    return rebuilt
+
+
 async def _execute(
     mouth: Mouth, emit: ObjectSendStream[Event], tasks: TaskGroup, shell: _Shell, command: Command
-) -> Interjected | None:
+) -> Interjected | Mouth | None:
     match command:
         case Synthesize() | CancelSynthesis() | Play() | Spoken() | StopPlaying():
             _voice(mouth, emit, tasks, shell, command)
@@ -388,6 +405,8 @@ async def _execute(
             await _forward(mouth, shell, command)
         case CutOff() | RefuseTools() | Tell():
             await _local(mouth, command)
+        case TakeRebuilt():
+            return _take_rebuilt(mouth, shell.rebuilds)
         case _:
             assert_never(command)
     return None
@@ -403,35 +422,58 @@ def _observe(mouth: Mouth, shell: _Shell, item: Event | Command) -> None:
     _report(mouth, reports)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Ran:
+    mouth: Mouth
+    interjections: tuple[Event, ...]
+
+
 async def _run(
-    mouth: Mouth, emit: ObjectSendStream[Event], tasks: TaskGroup, shell: _Shell, commands: tuple[Command, ...]
-) -> list[Event]:
-    interjections: list[Event] = []
-    for command in commands:
-        _observe(mouth, shell, command)
-        interjected = await _execute(mouth, emit, tasks, shell, command)
-        if interjected is not None:
-            interjections.append(interjected)
-    return interjections
+    ran: _Ran,
+    emit: ObjectSendStream[Event],
+    tasks: TaskGroup,
+    shell: _Shell,
+    command: Command,
+) -> _Ran:
+    _observe(ran.mouth, shell, command)
+    executed = await _execute(ran.mouth, emit, tasks, shell, command)
+    match executed:
+        case Interjected():
+            return _Ran(mouth=ran.mouth, interjections=(*ran.interjections, executed))
+        case Mouth():
+            return _Ran(mouth=executed, interjections=ran.interjections)
+        case None:
+            return ran
+        case _:
+            assert_never(executed)
 
 
-async def hold_conversation(mouth: Mouth, events: AsyncIterable[Event], emit: ObjectSendStream[Event]) -> None:
+async def hold_conversation(
+    mouth: Mouth,
+    events: AsyncIterable[Event],
+    emit: ObjectSendStream[Event],
+    rebuilds: MemoryObjectReceiveStream[Mouth],
+) -> None:
     state = new_conversation(
         settle=mouth.settle,
         hold_music_delay=mouth.hold_music_delay,
         unanswered=mouth.unanswered,
         unanswered_after=mouth.unanswered_after,
     )
-    shell = _Shell()
+    shell = _Shell(rebuilds)
+    ran = _Ran(mouth=mouth, interjections=())
     try:
         async with anyio.create_task_group() as tasks:
             async for event in events:
                 pending: list[Event] = [event]
                 while pending:
                     taken = pending.pop(0)
-                    _observe(mouth, shell, taken)
+                    _observe(ran.mouth, shell, taken)
                     state, commands = step(state, taken)
-                    pending.extend(await _run(mouth, emit, tasks, shell, commands))
+                    ran = _Ran(mouth=ran.mouth, interjections=())
+                    for command in commands:
+                        ran = await _run(ran, emit, tasks, shell, command)
+                    pending.extend(ran.interjections)
             tasks.cancel_scope.cancel()
     finally:
-        _report(mouth, close(shell.trace))
+        _report(ran.mouth, close(shell.trace))

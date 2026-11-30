@@ -148,6 +148,11 @@ class Reconfigured:
     unanswered_after: float
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Rebuilt:
+    pass
+
+
 type Event = (
     Asked
     | Voiced
@@ -172,6 +177,7 @@ type Event = (
     | NotificationUnvoiced
     | NotificationExpired
     | Reconfigured
+    | Rebuilt
 )
 
 
@@ -310,6 +316,11 @@ class SayNotification:
     pcm: bytes
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TakeRebuilt:
+    pass
+
+
 type Command = (
     Synthesize
     | CancelSynthesis
@@ -332,6 +343,7 @@ type Command = (
     | VoiceNotification
     | AwaitExpiry
     | SayNotification
+    | TakeRebuilt
 )
 
 
@@ -399,6 +411,7 @@ class Conversation:
     tools_sounded_at: float
     notifications: tuple[Notification | VoicedNotification, ...]
     next_notification: int
+    rebuilt: bool
 
 
 def new_conversation(
@@ -436,6 +449,7 @@ def new_conversation(
         tools_sounded_at=-math.inf,
         notifications=(),
         next_notification=0,
+        rebuilt=False,
     )
 
 
@@ -845,7 +859,7 @@ def _reconfigure(state: Conversation, event: Reconfigured) -> Step:
     ), ()
 
 
-def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSounded | Reconfigured) -> Step:
+def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSounded | Reconfigured | Rebuilt) -> Step:
     match event:
         case AgentsChanged():
             return _on_agents(state, event)
@@ -855,6 +869,8 @@ def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSo
             return _give_way(replace(state, tools_sounded_at=at))
         case Reconfigured():
             return _reconfigure(state, event)
+        case Rebuilt():
+            return replace(state, rebuilt=True), ()
         case _:
             assert_never(event)
 
@@ -922,7 +938,7 @@ def _on_program(
             assert_never(event)
 
 
-def step(state: Conversation, event: Event) -> Step:
+def _step(state: Conversation, event: Event) -> Step:
     match event:
         case Asked() | Voiced() | Synthesized() | SynthesisFailed():
             return _on_claude(state, event)
@@ -932,9 +948,19 @@ def step(state: Conversation, event: Event) -> Step:
             return _on_wait(state, event)
         case AssistantBusy() | AssistantIdle():
             return _on_activity(state, event)
-        case AgentsChanged() | Interjected() | ToolsSounded() | Reconfigured():
+        case AgentsChanged() | Interjected() | ToolsSounded() | Reconfigured() | Rebuilt():
             return _on_bridge(state, event)
         case CutAsked() | NotificationAsked() | NotificationVoiced() | NotificationUnvoiced() | NotificationExpired():
             return _on_program(state, event)
         case _:
             assert_never(event)
+
+
+def _take_rebuilt(state: Conversation, commands: tuple[Command, ...]) -> Step:
+    if not state.rebuilt or state.holding or not _is_quiet(state):
+        return state, commands
+    return replace(state, rebuilt=False), (*commands, TakeRebuilt())
+
+
+def step(state: Conversation, event: Event) -> Step:
+    return _take_rebuilt(*_step(state, event))
