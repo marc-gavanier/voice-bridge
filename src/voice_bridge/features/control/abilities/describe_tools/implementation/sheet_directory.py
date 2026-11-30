@@ -1,26 +1,15 @@
 import os
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
 import mcp_types
 
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, Sheet
-from voice_bridge.features.control.domain.action import Action, Argv, DbusMethod, DbusProperty, DesktopLaunch, McpTool
+from voice_bridge.features.control.domain.action import document_of
 
 META: Final = "voice-bridge"
-KINDS: Final = {
-    Argv: "argv",
-    McpTool: "mcp-tool",
-    DbusMethod: "dbus-method",
-    DbusProperty: "dbus-property",
-    DesktopLaunch: "desktop-launch",
-}
-
-
-def _action(action: Action) -> dict[str, object]:
-    return {"kind": KINDS[type(action)], **asdict(action)}
 
 
 def _annotations(hints: Hints) -> mcp_types.ToolAnnotations | None:
@@ -41,7 +30,7 @@ def _tool(command: Command) -> mcp_types.Tool:
         description=command.description or None,
         input_schema=dict(command.input_schema),
         annotations=_annotations(command.hints),
-        _meta={f"{META}/action": _action(command.action)},
+        _meta={f"{META}/action": document_of(command.action)},
     )
 
 
