@@ -1,5 +1,8 @@
+import tomllib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
+
+from pydantic import ValidationError
 
 from voice_bridge.configuration.settings import (
     AssistantSettings,
@@ -15,6 +18,7 @@ from voice_bridge.configuration.settings import (
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from pathlib import Path
 
 ENVIRONMENT_PREFIX: Final = "VOICE_BRIDGE_"
 NESTED_DELIMITER: Final = "__"
@@ -25,6 +29,11 @@ ABSENT: Final = object()
 class Loaded:
     settings: Settings
     file: Mapping[str, object]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Unreadable:
+    reason: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -40,6 +49,26 @@ class Reloaded:
     applied: tuple[str, ...]
     restart: tuple[str, ...]
     overridden: tuple[Overridden, ...]
+
+
+def _invalid(error: ValidationError) -> str:
+    return "; ".join(
+        f"{'.'.join(str(part) for part in each['loc'])}: {each['msg']}"
+        for each in error.errors(include_url=False, include_input=False, include_context=False)
+    )
+
+
+def read_settings(config_file: Path) -> Loaded | Unreadable:
+    try:
+        file = cast("dict[str, object]", tomllib.loads(config_file.read_text(encoding="utf-8")))
+    except OSError as error:
+        return Unreadable(reason=f"cannot read {config_file}: {error.strerror}")
+    except tomllib.TOMLDecodeError as error:
+        return Unreadable(reason=f"{config_file} is not valid TOML: {error}")
+    try:
+        return Loaded(settings=Settings.model_validate(file), file=file)
+    except ValidationError as error:
+        return Unreadable(reason=_invalid(error))
 
 
 def leaves(value: object, prefix: str = "") -> dict[str, object]:

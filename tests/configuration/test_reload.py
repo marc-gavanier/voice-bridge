@@ -1,10 +1,13 @@
 import tomllib
+from pathlib import Path
 from typing import Final
 
 from voice_bridge.configuration.reload import (
     Loaded,
     Overridden,
     Reloaded,
+    Unreadable,
+    read_settings,
     reloaded,
 )
 from voice_bridge.configuration.settings import Settings
@@ -224,3 +227,51 @@ def test_a_variable_of_another_program_overrides_nothing() -> None:
 def test_a_key_set_by_the_environment_and_unchanged_in_the_file_is_not_named() -> None:
     environ = {"VOICE_BRIDGE_TRANSPORT__MUMBLE__HOST": "env.example.org"}
     assert reload_of(file_of(), file_of(), environ).overridden == ()
+
+
+def written(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(text, encoding="utf-8")
+    return path
+
+
+def reason_of(read: Loaded | Unreadable) -> str:
+    assert isinstance(read, Unreadable)
+    return read.reason
+
+
+def loaded_from(read: Loaded | Unreadable) -> Loaded:
+    assert isinstance(read, Loaded)
+    return read
+
+
+def test_a_valid_file_gives_its_settings(tmp_path: Path) -> None:
+    read = read_settings(written(tmp_path, MUMBLE + "[end_of_turn]\nsettle = 2.0"))
+    assert loaded_from(read).settings.end_of_turn.settle == 2.0
+
+
+def test_a_valid_file_gives_its_content(tmp_path: Path) -> None:
+    assert loaded_from(read_settings(written(tmp_path, MUMBLE))).file == tomllib.loads(MUMBLE)
+
+
+def test_a_missing_file_is_refused(tmp_path: Path) -> None:
+    assert "No such file" in reason_of(read_settings(tmp_path / "config.toml"))
+
+
+def test_a_file_that_is_not_toml_is_refused(tmp_path: Path) -> None:
+    assert "not valid TOML" in reason_of(read_settings(written(tmp_path, MUMBLE + "[end_of_turn\n")))
+
+
+def test_an_invalid_value_is_refused_with_its_key(tmp_path: Path) -> None:
+    text = MUMBLE + "[voice_activity]\nshortest_voice = 0.9\nbarge_in = 0.5"
+    assert "voice_activity" in reason_of(read_settings(written(tmp_path, text)))
+
+
+def test_an_invalid_value_is_refused_without_the_value(tmp_path: Path) -> None:
+    text = MUMBLE.replace('password = "secret"', 'password = ["hunter2"]')
+    assert "hunter2" not in reason_of(read_settings(written(tmp_path, text)))
+
+
+def test_an_invalid_value_is_refused_with_the_path_to_it(tmp_path: Path) -> None:
+    text = MUMBLE.replace('password = "secret"', 'password = ["hunter2"]')
+    assert "transport.mumble.mumble.password" in reason_of(read_settings(written(tmp_path, text)))
