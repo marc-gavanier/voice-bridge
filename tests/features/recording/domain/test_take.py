@@ -11,6 +11,7 @@ from voice_bridge.features.recording.domain.take import (
     Take,
     advance,
     begin,
+    expired,
     extend,
     file_name,
     is_over,
@@ -161,3 +162,22 @@ def test_a_take_is_named_after_the_time_it_started_to_the_millisecond_and_its_st
         file_name(begin(played(1.0)), datetime(2026, 11, 10, 7, 5, 9, 120_900, tzinfo=UTC)).name
         == "070509.120-played.wav"
     )
+
+
+DAYS = ("2026-11-28", "2026-11-30", "2026-11-29")
+
+
+def test_the_days_beyond_those_kept_have_expired() -> None:
+    assert expired(DAYS, kept=2) == ("2026-11-28",)
+
+
+def test_no_day_has_expired_while_fewer_are_kept_than_allowed() -> None:
+    assert expired(DAYS, kept=3) == ()
+
+
+def test_no_day_expires_when_every_day_is_kept() -> None:
+    assert expired(DAYS, kept=None) == ()
+
+
+def test_a_folder_not_named_after_a_day_never_expires() -> None:
+    assert expired(("notes", "2026-11-29", "2026-11-30"), kept=1) == ("2026-11-29",)

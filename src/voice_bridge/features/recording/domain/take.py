@@ -1,4 +1,5 @@
 import itertools
+import re
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import PurePath
@@ -8,6 +9,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
 SAMPLE_BYTES: Final = 2
+DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class Stream(Enum):
@@ -83,3 +85,8 @@ def file_name(take: Take, started: datetime) -> PurePath:
     return PurePath(
         f"{started:%Y-%m-%d}", f"{started:%H%M%S}.{started.microsecond // 1000:03d}-{take.stream.value}.wav"
     )
+
+
+def expired(folders: tuple[str, ...], kept: int | None) -> tuple[str, ...]:
+    days = sorted(folder for folder in folders if DAY.fullmatch(folder))
+    return () if kept is None else tuple(days[: max(0, len(days) - kept)])

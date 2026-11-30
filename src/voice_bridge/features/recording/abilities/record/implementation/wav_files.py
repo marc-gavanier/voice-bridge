@@ -1,10 +1,11 @@
 import logging
+import shutil
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import anyio
 
-from voice_bridge.features.recording.domain.take import Take, file_name, laid, longest_gap
+from voice_bridge.features.recording.domain.take import Take, expired, file_name, laid, longest_gap
 from voice_bridge.libraries.audio.pcm import duration
 from voice_bridge.libraries.audio.wav import encode
 
@@ -22,6 +23,7 @@ class WavFiles:
     rate: int
     jitter: float
     wall: Callable[[float], datetime]
+    kept: int | None
 
     async def keep(self, take: Take, /) -> None:
         path = self.directory / file_name(take, self.wall(take.start))
@@ -31,3 +33,10 @@ class WavFiles:
         logger.info(
             "kept %s: %.1f s, longest gap %.0f ms", path.name, duration(pcm, self.rate), longest_gap(take) * 1000
         )
+        await self._prune()
+
+    async def _prune(self) -> None:
+        folders = tuple([folder.name async for folder in anyio.Path(self.directory).iterdir() if await folder.is_dir()])
+        for day in expired(folders, self.kept):
+            await anyio.to_thread.run_sync(shutil.rmtree, self.directory / day)
+            logger.info("deleted the recordings of %s", day)

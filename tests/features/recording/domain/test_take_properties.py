@@ -4,7 +4,7 @@ from functools import reduce
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.recording.domain.take import Cut, Sound, Stream, Take, advance, laid, longest_gap
+from voice_bridge.features.recording.domain.take import Cut, Sound, Stream, Take, advance, expired, laid, longest_gap
 
 CUT = Cut(silence=1.5, longest=6.0)
 RATE = 100
@@ -97,3 +97,11 @@ def test_a_laid_take_lasts_at_least_as_long_as_its_sounds_spread_over_time(each:
 @given(sounds)
 def test_a_laid_take_is_made_of_whole_samples(each: list[Sound]) -> None:
     assert all(len(laid(take, RATE, JITTER)) % 2 == 0 for take in takes_of(each))
+
+
+days = st.lists(st.dates().map(lambda day: day.isoformat()), unique=True)
+
+
+@given(days, st.integers(min_value=1, max_value=5))
+def test_the_days_kept_are_the_latest_ones(each: list[str], kept: int) -> None:
+    assert sorted(set(each) - set(expired(tuple(each), kept))) == sorted(each)[-kept:]
