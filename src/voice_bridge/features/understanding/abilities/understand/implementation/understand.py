@@ -25,6 +25,10 @@ class Understanding:
         self.last = (words, meaning)
         return meaning
 
+    def reroute(self, routes: tuple[Route, ...]) -> None:
+        self.routes = routes
+        self.last = None
+
 
 def follow(flag: Flag, meaning: Meaning) -> None:
     if meaning.stops:

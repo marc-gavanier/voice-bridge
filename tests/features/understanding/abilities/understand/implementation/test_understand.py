@@ -63,6 +63,24 @@ def test_words_close_to_no_route_are_understood_as_nothing() -> None:
     assert understood("Stop.").route is None
 
 
+HIGHER_STOP = (Route(name="stop", threshold=0.95, stops=True, answers=False), ROUTES[1])
+
+
+def rerouted_after(words: str) -> Understanding:
+    understood = understanding(KeywordScores())
+    _ = understood(words)
+    understood.reroute(HIGHER_STOP)
+    return understood
+
+
+def test_rerouted_words_are_understood_with_the_new_thresholds() -> None:
+    assert rerouted_after("Stop.")("Stop.").route is None
+
+
+def test_the_routes_are_replaced_by_the_new_ones() -> None:
+    assert rerouted_after("Stop.").routes == HIGHER_STOP
+
+
 @dataclass
 class WatchedFlag:
     up: bool = False
