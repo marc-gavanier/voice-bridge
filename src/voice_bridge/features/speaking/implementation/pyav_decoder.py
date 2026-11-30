@@ -1,3 +1,5 @@
+import math
+from dataclasses import dataclass
 from itertools import chain
 from typing import TYPE_CHECKING
 
@@ -27,16 +29,29 @@ def _frames(container: InputContainer) -> Iterator[AudioFrame]:
         yield frame
 
 
-def _decoded(location: str, rate: int) -> Iterator[bytes]:
+def _decoded(location: str, rate: int, *, timeout: float | None, options: dict[str, str]) -> Iterator[bytes]:
     resampler = AudioResampler(format="s16", layout="mono", rate=rate)
-    with av.open(location) as container:
+    with av.open(location, options=options, timeout=timeout) as container:
         for frame in chain(_frames(container), [None]):
             for resampled in resampler.resample(frame):
                 yield resampled.to_ndarray().tobytes()
 
 
-def decode_audio(location: str, rate: int) -> Iterator[bytes | AudioUnreadable]:
+def _readable(decoded: Iterator[bytes]) -> Iterator[bytes | AudioUnreadable]:
     try:
-        yield from _decoded(location, rate)
+        yield from decoded
     except (FFmpegError, ValueError) as error:
         yield AudioUnreadable(reason=str(error))
+
+
+def decode_audio(location: str, rate: int) -> Iterator[bytes | AudioUnreadable]:
+    return _readable(_decoded(location, rate, timeout=None, options={}))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StreamDecoder:
+    timeout: float
+
+    def __call__(self, location: str, rate: int, /) -> Iterator[bytes | AudioUnreadable]:
+        options = {"reconnect": "1", "reconnect_streamed": "1", "reconnect_delay_max": str(math.ceil(self.timeout))}
+        return _readable(_decoded(location, rate, timeout=self.timeout, options=options))
