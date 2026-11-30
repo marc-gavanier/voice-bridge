@@ -7,16 +7,16 @@ import pytest
 from dbus_fast import Message, MessageType, SignatureTree, Variant
 from dbus_fast.aio import MessageBus
 
-from voice_bridge.features.control.abilities.serve_tools.domain.calls import MethodCall, PropertyRead, PropertyWrite
-from voice_bridge.features.control.abilities.serve_tools.domain.ports import Done, Failed
-from voice_bridge.features.control.abilities.serve_tools.implementation.session_bus import (
+from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
+from voice_bridge.features.control.domain.calls import MethodCall, PropertyRead, PropertyWrite
+from voice_bridge.features.control.domain.ports import Done, Failed
+from voice_bridge.features.control.implementation.session_bus import (
     NotCarriedError,
     SessionBus,
     dbus_value,
     json_value,
     snake_case,
 )
-from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
 
 pytestmark = pytest.mark.anyio
 

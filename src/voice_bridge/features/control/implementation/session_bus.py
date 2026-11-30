@@ -16,17 +16,17 @@ from dbus_fast import (
 )
 from dbus_fast.aio import MessageBus
 
-from voice_bridge.features.control.abilities.serve_tools.domain.ports import Done, Failed, Outcome
+from voice_bridge.features.control.domain.ports import Done, Failed, Outcome
 
 if TYPE_CHECKING:
     from dbus_fast.signature import SignatureType
 
-    from voice_bridge.features.control.abilities.serve_tools.domain.calls import (
+    from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
+    from voice_bridge.features.control.domain.calls import (
         MethodCall,
         PropertyRead,
         PropertyWrite,
     )
-    from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
 
 WORD_START: Final = re.compile(r"(.)([A-Z][a-z]+)")
 CAMEL: Final = re.compile(r"([a-z0-9])([A-Z])")

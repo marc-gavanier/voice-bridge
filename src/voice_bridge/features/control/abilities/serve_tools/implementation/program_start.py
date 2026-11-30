@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING, Final
 
 import anyio
 
-from voice_bridge.features.control.abilities.serve_tools.domain.ports import Done, Failed, Outcome
+from voice_bridge.features.control.domain.ports import Done, Failed, Outcome
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from voice_bridge.features.control.abilities.serve_tools.domain.calls import Start
+    from voice_bridge.features.control.domain.calls import Start
 
 SETSID: Final = "setsid"
 

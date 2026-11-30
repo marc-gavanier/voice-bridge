@@ -8,20 +8,10 @@ import anyio
 import pytest
 from mcp import Client, types
 
-from voice_bridge.features.control.abilities.serve_tools.domain.calls import (
-    Launch,
-    MethodCall,
-    PropertyRead,
-    PropertyWrite,
-    Start,
-)
-from voice_bridge.features.control.abilities.serve_tools.domain.ports import Done, Failed, Outcome
+from voice_bridge.features.control.abilities.serve_tools.domain.ports import Launcher, Starter
 from voice_bridge.features.control.abilities.serve_tools.implementation.tool_server import (
-    Accepts,
     Runners,
-    ServedCommand,
     serve_over_stdio,
-    served_commands,
     tool_server,
 )
 from voice_bridge.features.control.domain.action import (
@@ -33,6 +23,15 @@ from voice_bridge.features.control.domain.action import (
     ProgramLaunch,
     document_of,
 )
+from voice_bridge.features.control.domain.calls import (
+    Launch,
+    MethodCall,
+    PropertyRead,
+    PropertyWrite,
+    Start,
+)
+from voice_bridge.features.control.domain.ports import Done, Failed, Outcome
+from voice_bridge.features.control.implementation.served_commands import Accepts, served_commands
 
 pytestmark = pytest.mark.anyio
 
@@ -108,35 +107,13 @@ class Bus:
         return self.answer
 
 
-def names(commands: tuple[ServedCommand, ...]) -> list[str]:
-    return [command.tool.name for command in commands]
-
-
-def test_only_the_d_bus_calls_and_launches_of_a_sheet_are_served() -> None:
-    assert names(served_commands(SHEET, everything)) == [
-        "org.mpris.MediaPlayer2.Player.Seek",
-        "org.mpris.MediaPlayer2.Player.Volume.Get",
-        "org.mpris.MediaPlayer2.Player.Volume.Set",
-        "launch",
-    ]
-
-
-def test_only_the_accepted_commands_are_served() -> None:
-    assert names(served_commands(SHEET, nothing_but_seek)) == ["org.mpris.MediaPlayer2.Player.Seek"]
-
-
-@pytest.mark.parametrize("document", [None, "", "{}", "not json"])
-def test_no_sheet_or_an_unreadable_one_serves_nothing(document: str | None) -> None:
-    assert served_commands(document, everything) == ()
+def runners_of(bus: Bus, launcher: Launcher, starter: Starter) -> Runners:
+    return Runners(bus=bus, launcher=launcher, starter=starter)
 
 
 def server(bus: Bus, accepts: Accepts = everything) -> Client:
     commands = served_commands(SHEET, accepts)
-    return Client(
-        tool_server(
-            name="tool-vlc", alias="VLC", commands=commands, runners=Runners(bus=bus, launcher=bus, starter=bus)
-        )
-    )
+    return Client(tool_server(name="tool-vlc", alias="VLC", commands=commands, runners=runners_of(bus, bus, bus)))
 
 
 async def listed(client: Client) -> list[str]:
@@ -200,11 +177,7 @@ PLAYER_LAUNCH: Final = ProgramLaunch(argv=("cvlc", "--control", "dbus"))
 async def test_a_declared_launch_starts_its_program_with_its_targets() -> None:
     bus = Bus()
     commands = served_commands(sheet(tool("launch", PLAYER_LAUNCH)), everything)
-    client = Client(
-        tool_server(
-            name="tool-vlc", alias="VLC", commands=commands, runners=Runners(bus=bus, launcher=bus, starter=bus)
-        )
-    )
+    client = Client(tool_server(name="tool-vlc", alias="VLC", commands=commands, runners=runners_of(bus, bus, bus)))
     _ = await called(client, "launch", {"targets": ["/home/me/song.ogg"]})
     assert bus.received == [Start(action=PLAYER_LAUNCH, targets=("/home/me/song.ogg",))]
 
@@ -252,9 +225,7 @@ async def named_over_stdio(*requests: Mapping[str, object]) -> str:
     commands = served_commands(SHEET, nothing_but_seek)
     bus = Bus()
     await serve_over_stdio(
-        tool_server(
-            name="tool-vlc", alias="VLC", commands=commands, runners=Runners(bus=bus, launcher=bus, starter=bus)
-        ),
+        tool_server(name="tool-vlc", alias="VLC", commands=commands, runners=runners_of(bus, bus, bus)),
         stdin=anyio.wrap_file(io.StringIO("".join(f"{json.dumps(each)}\n" for each in requests))),
         stdout=anyio.wrap_file(written),
     )

@@ -2,7 +2,7 @@ import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import signature
+from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import holds, signature
 from voice_bridge.features.control.abilities.authorize_tools.implementation.authorize_tools import Authorization
 from voice_bridge.features.control.abilities.authorize_tools.implementation.ledger_file import LedgerFile
 from voice_bridge.features.control.abilities.authorize_tools.implementation.program_files import ProgramFiles
@@ -18,9 +18,10 @@ from voice_bridge.features.control.abilities.describe_tools.implementation.mcp_s
 from voice_bridge.features.control.abilities.describe_tools.implementation.sheet_directory import SheetDirectory
 from voice_bridge.features.control.domain.tool import McpServer, Tool
 from voice_bridge.features.control.implementation.documents import HttpsFetch, LinkedDocuments
+from voice_bridge.features.control.implementation.served_commands import ServedCommand, served_commands
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     from voice_bridge.configuration.settings import CommandSheetsSettings, Settings, ToolSettings
@@ -63,6 +64,18 @@ def chosen_tools(settings: Settings, aliases: Sequence[str]) -> tuple[Tool, ...]
 
 def ledger(settings: CommandSheetsSettings) -> LedgerFile:
     return LedgerFile(settings.directory / STATE_FILE)
+
+
+def accepted_commands(settings: CommandSheetsSettings, tool: Tool) -> tuple[ServedCommand, ...]:
+    choice = ledger(settings).load().get(tool.alias)
+    accepted = frozenset(choice.commands if choice is not None and holds(tool, choice) else ())
+    path = sheet_file(settings, tool.alias)
+    document = path.read_text(encoding="utf-8") if path.is_file() else None
+
+    def accepts(name: str, schema: Mapping[str, object]) -> bool:
+        return signature(name, schema) in accepted
+
+    return served_commands(document, accepts)
 
 
 def _sources(settings: CommandSheetsSettings, documents: LinkedDocuments) -> tuple[CommandSource, ...]:

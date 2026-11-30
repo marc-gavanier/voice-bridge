@@ -2,7 +2,16 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.abilities.serve_tools.domain.calls import (
+from voice_bridge.features.control.domain.action import (
+    Argv,
+    DbusMethod,
+    DbusProperty,
+    DesktopLaunch,
+    McpTool,
+    ProgramLaunch,
+    Targets,
+)
+from voice_bridge.features.control.domain.calls import (
     Launch,
     MethodCall,
     PropertyRead,
@@ -13,15 +22,6 @@ from voice_bridge.features.control.abilities.serve_tools.domain.calls import (
     environment_for,
     served,
     target_refusal,
-)
-from voice_bridge.features.control.domain.action import (
-    Argv,
-    DbusMethod,
-    DbusProperty,
-    DesktopLaunch,
-    McpTool,
-    ProgramLaunch,
-    Targets,
 )
 
 PLAYER: Final = {

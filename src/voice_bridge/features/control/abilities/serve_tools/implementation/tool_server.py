@@ -1,15 +1,13 @@
 import json
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib.metadata import version
-from typing import TYPE_CHECKING, Final, assert_never
+from typing import TYPE_CHECKING, assert_never
 
 from mcp import types
 from mcp.server.lowlevel.server import Server
 from mcp.server.stdio import stdio_server
-from pydantic import ValidationError
 
-from voice_bridge.features.control.abilities.serve_tools.domain.calls import (
+from voice_bridge.features.control.domain.calls import (
     Launch,
     MethodCall,
     PropertyRead,
@@ -17,27 +15,17 @@ from voice_bridge.features.control.abilities.serve_tools.domain.calls import (
     Refused,
     Start,
     call_of,
-    served,
 )
-from voice_bridge.features.control.abilities.serve_tools.domain.ports import Done, Failed, Outcome
-from voice_bridge.features.control.domain.action import Action, action_of
+from voice_bridge.features.control.domain.ports import Done, Failed, Outcome
 
 if TYPE_CHECKING:
     import anyio
     from mcp.server.context import ServerRequestContext
 
-    from voice_bridge.features.control.abilities.serve_tools.domain.calls import Call
-    from voice_bridge.features.control.abilities.serve_tools.domain.ports import Bus, Launcher, Starter
-
-ACTION: Final = "voice-bridge/action"
-
-type Accepts = Callable[[str, Mapping[str, object]], bool]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ServedCommand:
-    tool: types.Tool
-    action: Action
+    from voice_bridge.features.control.abilities.serve_tools.domain.ports import Launcher, Starter
+    from voice_bridge.features.control.domain.calls import Call
+    from voice_bridge.features.control.domain.ports import Bus
+    from voice_bridge.features.control.implementation.served_commands import ServedCommand
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -45,22 +33,6 @@ class Runners:
     bus: Bus
     launcher: Launcher
     starter: Starter
-
-
-def _command(tool: types.Tool) -> ServedCommand | None:
-    action = action_of((tool.meta or {}).get(ACTION))
-    return None if action is None or not served(action) else ServedCommand(tool=tool, action=action)
-
-
-def served_commands(document: str | None, accepts: Accepts) -> tuple[ServedCommand, ...]:
-    if document is None:
-        return ()
-    try:
-        listing = types.ListToolsResult.model_validate_json(document)
-    except ValidationError:
-        return ()
-    commands = (_command(tool) for tool in listing.tools if accepts(tool.name, tool.input_schema))
-    return tuple(command for command in commands if command is not None)
 
 
 def _text(text: str, *, error: bool = False) -> types.CallToolResult:
