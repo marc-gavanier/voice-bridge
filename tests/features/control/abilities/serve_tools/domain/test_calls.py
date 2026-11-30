@@ -49,6 +49,14 @@ def test_a_method_missing_an_argument_is_refused() -> None:
     assert call_of(SET_POSITION, SET_POSITION_SCHEMA, {"Position": 5}) == Refused(reason="missing: TrackId")
 
 
+def test_every_missing_argument_is_said() -> None:
+    assert call_of(SET_POSITION, SET_POSITION_SCHEMA, {}) == Refused(reason="missing: TrackId, Position")
+
+
+def test_a_property_set_with_something_else_is_refused() -> None:
+    assert call_of(VOLUME_SET, {}, {"value": 0.5, "rate": 1}) == Refused(reason="not taken: rate")
+
+
 def test_a_method_given_an_argument_it_does_not_take_is_refused() -> None:
     arguments = {"Position": 5, "TrackId": "/t", "Rate": 2, "Mode": 1}
     assert call_of(SET_POSITION, SET_POSITION_SCHEMA, arguments) == Refused(reason="not taken: Mode, Rate")

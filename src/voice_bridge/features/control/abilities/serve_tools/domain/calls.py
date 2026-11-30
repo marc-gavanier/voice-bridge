@@ -1,8 +1,9 @@
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final
 
 from voice_bridge.features.control.domain.action import Action, DbusMethod, DbusProperty, DesktopLaunch
+from voice_bridge.features.control.domain.values import is_listing, texts_of
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -66,7 +67,7 @@ def _unexpected(arguments: Mapping[str, object], required: list[str], optional: 
     return None
 
 
-def _checked(action: DesktopLaunch, targets: list[object]) -> Launch | Refused:
+def _checked(action: DesktopLaunch, targets: list[object] | tuple[object, ...]) -> Launch | Refused:
     if targets and action.targets is None:
         return Refused(reason="this application is launched without files or addresses")
     if len(targets) > 1 and action.targets in SINGLE:
@@ -74,7 +75,7 @@ def _checked(action: DesktopLaunch, targets: list[object]) -> Launch | Refused:
     refusals = [refusal for refusal in map(target_refusal, targets) if refusal is not None]
     if refusals:
         return Refused(reason="; ".join(refusals))
-    return Launch(action=action, targets=tuple(cast("list[str]", targets)))
+    return Launch(action=action, targets=texts_of(targets) or ())
 
 
 def _launch(action: DesktopLaunch, arguments: Mapping[str, object]) -> Launch | Refused:
@@ -82,16 +83,14 @@ def _launch(action: DesktopLaunch, arguments: Mapping[str, object]) -> Launch | 
     if unexpected is not None:
         return unexpected
     given = arguments.get("targets", [])
-    if not isinstance(given, list):
+    if not is_listing(given):
         return Refused(reason="targets is a list of paths or addresses")
-    return _checked(action, cast("list[object]", given))
+    return _checked(action, given)
 
 
 def _required(schema: Mapping[str, object]) -> list[str]:
-    required = schema.get("required", [])
-    if not isinstance(required, list):
-        return []
-    return [each for each in cast("list[object]", required) if isinstance(each, str)]
+    required = schema.get("required")
+    return [each for each in required if isinstance(each, str)] if is_listing(required) else []
 
 
 def call_of(action: Action, schema: Mapping[str, object], arguments: Mapping[str, object]) -> Call | Refused:

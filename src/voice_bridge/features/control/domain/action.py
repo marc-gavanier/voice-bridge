@@ -1,5 +1,7 @@
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING, Final, Literal, cast
+from typing import TYPE_CHECKING, Final, Literal
+
+from voice_bridge.features.control.domain.values import is_document, is_listing, texts_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -63,17 +65,14 @@ def document_of(action: Action) -> dict[str, object]:
 
 
 def _texts(document: Mapping[str, object], *names: str) -> dict[str, str] | None:
-    values = {name: document.get(name) for name in names}
-    if not all(isinstance(value, str) for value in values.values()):
-        return None
-    return cast("dict[str, str]", values)
+    texts = {name: value for name in names if isinstance(value := document.get(name), str)}
+    return texts if len(texts) == len(names) else None
 
 
 def _argv(document: Mapping[str, object]) -> Argv | None:
     argv = document.get("argv")
-    if not isinstance(argv, list | tuple) or not all(isinstance(each, str) for each in cast("list[object]", argv)):
-        return None
-    return Argv(argv=tuple(cast("list[str]", argv)))
+    texts = texts_of(argv) if is_listing(argv) else None
+    return None if texts is None else Argv(argv=texts)
 
 
 def _mcp_tool(document: Mapping[str, object]) -> McpTool | None:
@@ -112,9 +111,8 @@ READERS: Final[dict[str, Callable[[Mapping[str, object]], Action | None]]] = {
 
 
 def action_of(document: object) -> Action | None:
-    if not isinstance(document, dict):
+    if not is_document(document):
         return None
-    fields = cast("dict[str, object]", document)
-    kind = fields.get("kind")
+    kind = document.get("kind")
     reader = READERS.get(kind) if isinstance(kind, str) else None
-    return None if reader is None else reader(fields)
+    return None if reader is None else reader(document)

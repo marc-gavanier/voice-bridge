@@ -65,6 +65,7 @@ def test_a_launch_taking_nothing_is_read_back() -> None:
         [],
         {},
         {"kind": 1},
+        {"kind": ["argv"]},
         {"kind": "shell", "command": "rm"},
         {"kind": "argv", "argv": "gh pr"},
         {"kind": "argv", "argv": ["gh", 1]},

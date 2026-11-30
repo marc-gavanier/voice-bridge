@@ -142,6 +142,10 @@ def test_quoted_and_unquoted_pieces_make_one_argument() -> None:
     assert exec_arguments('vlc --file="my file"') == (("vlc",), ("--file=my file",))
 
 
+def test_text_after_a_field_code_joins_the_quoted_text_that_follows() -> None:
+    assert exec_arguments('vlc --x=%Ub"c"') == (("vlc",), ("--x=", FieldCode(code="U"), "bc"))
+
+
 def test_a_double_percent_is_a_percent() -> None:
     assert exec_arguments('vlc 100%% "50%%"') == (("vlc",), ("100%",), ("50%",))
 
@@ -154,7 +158,9 @@ def test_a_deprecated_field_code_is_removed() -> None:
     assert exec_arguments("vlc %d --x%m") == (("vlc",), ("--x",))
 
 
-@pytest.mark.parametrize("value", ['vlc "open', r'vlc "a\qb"', 'vlc "%U"', "vlc %z", "vlc %", 'vlc "100%"', 'vlc "a\\'])
+@pytest.mark.parametrize(
+    "value", [r'vlc "%\$%"', 'vlc "open', r'vlc "a\qb"', 'vlc "%U"', "vlc %z", "vlc %", 'vlc "100%"', 'vlc "a\\']
+)
 def test_a_malformed_command_line_is_refused(value: str) -> None:
     assert exec_arguments(value) == MalformedExec(value=value)
 
