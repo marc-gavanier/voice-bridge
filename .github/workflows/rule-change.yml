@@ -215,9 +215,22 @@ jobs:
           sys.exit(1)
           ' "$1" "$old_file" "$new_file"
           }
-          report() {
-            local sha=$1 parent subject file changed
-            subject=$(git log -1 --format=%s "$sha")
+          justification() {
+            local message paragraph
+            message=$(git log -1 --format=%b "$1")
+            paragraph=$(awk '/^Rule change:/ { found = 1 } found && /^$/ { exit } found' <<< "$message")
+            if [ -n "$paragraph" ]; then
+              printf '%s\n' "$paragraph"
+            elif [ -n "$message" ]; then
+              printf '%s\n' "$message"
+            else
+              printf 'The commit gives no justification.\n'
+            fi
+          }
+          sections=$(mktemp -d)
+          count=0
+          collect() {
+            local sha=$1 parent file changed files
             parent=$(git rev-parse --verify --quiet "$sha^") || parent=$empty
             mapfile -d '' -t changed < <(git diff -z --no-renames --name-only "$parent" "$sha" -- "${rules[@]}")
             files=()
@@ -229,29 +242,89 @@ jobs:
             if [ "${#files[@]}" -eq 0 ]; then
               return
             fi
+            count=$((count + 1))
+            git log -1 --format=%s "$sha" > "$sections/$count.subject"
             {
-              printf '## Justification\n\n'
-              git log -1 --format=%B "$sha"
-              printf '\n## Files\n\n'
+              printf '## %s\n\n' "$(cat "$sections/$count.subject")"
+              printf 'Commit %s\n\n### Justification\n\n' "$sha"
+              justification "$sha"
+              printf '\n### Files\n\n'
               printf -- "- \`%s\`\n" "${files[@]}"
-              printf '\n## Difference\n\n```diff\n'
-              git diff "$parent" "$sha" -- "${files[@]}" | head -c 55000
-              printf '\n```\n'
-            } > "$body"
-            gh issue create \
-              --title "Rule change: $subject" \
-              --label "rule change" \
-              --body-file "$body"
+              printf '\n### Difference\n\n'
+            } > "$sections/$count.md"
+            git diff "$parent" "$sha" -- "${files[@]}" > "$sections/$count.diff"
           }
           if [[ $BEFORE =~ ^0+$ ]]; then
+            from=
             commits=$AFTER
           elif git merge-base --is-ancestor "$BEFORE" "$AFTER" 2> /dev/null; then
+            from=$BEFORE
             commits=$(git rev-list --reverse "$BEFORE..$AFTER")
           elif base=$(gh api "repos/$REPOSITORY/compare/$BEFORE...$AFTER" --jq .merge_base_commit.sha); then
+            from=$base
             commits=$(git rev-list --reverse "$base..$AFTER")
           else
+            from=
             commits=$AFTER
           fi
           for sha in $commits; do
-            report "$sha"
+            collect "$sha"
           done
+          if [ "$count" -eq 0 ]; then
+            exit 0
+          fi
+          if [ -n "$from" ]; then
+            push=${from:0:7}..${AFTER:0:7}
+            whole=$GITHUB_SERVER_URL/$REPOSITORY/compare/$from...$AFTER
+          else
+            push=${AFTER:0:7}
+            whole=$GITHUB_SERVER_URL/$REPOSITORY/commit/$AFTER
+          fi
+          pull=$(gh api "repos/$REPOSITORY/commits/$AFTER/pulls" |
+            jq -r --arg after "$AFTER" 'map(select(.base.ref == "main" and .head.sha == $after)) | first // empty | "\(.number)\t\(.title)"') ||
+            pull=
+          if [ -n "$pull" ]; then
+            title="Rule change: ${pull#*$'\t'} (#${pull%%$'\t'*})"
+            origin="pull request #${pull%%$'\t'*}"
+          elif [ "$count" -eq 1 ]; then
+            title="Rule change: $(cat "$sections/1.subject")"
+            origin="push $push"
+          else
+            title="Rule change: push $push"
+            origin="push $push"
+          fi
+          limit=65536
+          note="The difference is cut here: the whole difference of the push is at $whole"
+          printf 'The %s to main changes the rules in %s commit(s). Whole difference: %s\n\n' "$origin" "$count" "$whole" > "$sections/header.md"
+          fixed=$(cat "$sections/header.md" "$sections"/[0-9]*.md | wc -c)
+          room=$((limit - fixed - count * (${#note} + 32)))
+          left=$count
+          while read -r size index; do
+            share=$((room > 0 ? room / left : 0))
+            keep=$((size < share ? size : share))
+            printf '%s\n' "$keep" > "$sections/$index.keep"
+            room=$((room - keep))
+            left=$((left - 1))
+          done < <(for index in $(seq "$count"); do printf '%s %s\n' "$(wc -c < "$sections/$index.diff")" "$index"; done | sort -n)
+          {
+            cat "$sections/header.md"
+            for index in $(seq "$count"); do
+              size=$(wc -c < "$sections/$index.diff")
+              keep=$(cat "$sections/$index.keep")
+              cat "$sections/$index.md"
+              printf '```diff\n'
+              if [ "$keep" -lt "$size" ]; then
+                head -c "$keep" "$sections/$index.diff" | sed '$d'
+              else
+                cat "$sections/$index.diff"
+              fi
+              printf '\n```\n\n'
+              if [ "$keep" -lt "$size" ]; then
+                printf '%s\n\n' "$note"
+              fi
+            done
+          } > "$body"
+          gh issue create \
+            --title "$title" \
+            --label "rule change" \
+            --body-file "$body"
