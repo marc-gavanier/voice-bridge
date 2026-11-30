@@ -1,7 +1,7 @@
 # ADR-056 — Hold music from a live stream or a Subsonic server falls silent when they fail
 
 **Date**: 2026-11-30
-**Status**: proposed, details the audio sources of [ADR-035](ADR-035-every-brick-of-the-voice-chain-is-swappable-behind-a-port.md) for the hold music, amends [ADR-054](ADR-054-the-domain-is-pure-and-tools-hold-it.md) for a hold music that cannot be read at start
+**Status**: accepted, details the audio sources of [ADR-035](ADR-035-every-brick-of-the-voice-chain-is-swappable-behind-a-port.md) for the hold music, amends [ADR-054](ADR-054-the-domain-is-pure-and-tools-hold-it.md) for a hold music that cannot be read at start
 
 ## Context
 
