@@ -33,7 +33,7 @@ Game and mobile audio engines solve the same problem with the same words: a bus 
 
 ## Consequences
 
-- The hold music plays under a reply as the tools' sound does: lowered to 0.3 within 0.15 s, then towards nothing within 5 s, and back up 2 s after the last voice if the assistant still works. A reply of a few seconds is heard over music at a few hundredths of its volume.
+- The hold music plays under a reply as the tools' sound does: lowered to 0.3 within 0.15 s, then towards nothing within 5 s, and back up 0.5 s after the last voice if the assistant still works. A reply of a few seconds is heard over music at a few hundredths of its volume.
 - A clip asked lowers the tools' sound and the hold music to nothing within about 5 s, and the assistant's next sentence waits for its end, as it did on the voice's layer.
 - The speaker's voice over a clip still cuts it through turn taking, as ADR-040 says; the mix only pauses it when the voice is detected before the cut. Pausing it until the speaker is quiet, and stopping it only on « stop », needs turn taking to know a clip from the voice when the speaker talks, and to follow a clip whose planned end moves while it is paused: left to a later change of #223.
 - The tools' sound still goes on unheard at nothing: pausing the player over MPRIS needs the stream heard on the bridge's output tied to the bus name of the player that plays it, left to a later change of #223.

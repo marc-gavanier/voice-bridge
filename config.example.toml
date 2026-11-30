@@ -89,7 +89,7 @@ sink = "voice-bridge"
 lowered = 0.3
 drop = 0.15
 fade = 5.0
-quiet = 2.0
+quiet = 0.5
 rise = 1.5
 
 [local_control]

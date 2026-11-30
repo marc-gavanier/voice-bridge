@@ -596,7 +596,7 @@ class DuckingSettings(Section):
         default=5.0,
         description="The seconds it then takes to fade from that level to nothing while the higher sound lasts.",
     )
-    quiet: NonNegativeFloat = Field(default=2.0, description="The seconds of quiet before it comes back.")
+    quiet: NonNegativeFloat = Field(default=0.5, description="The seconds of quiet before it comes back.")
     rise: PositiveFloat = Field(default=1.5, description="The seconds it takes to rise from nothing to its full level.")
 
 

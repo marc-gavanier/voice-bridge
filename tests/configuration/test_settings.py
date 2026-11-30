@@ -915,6 +915,10 @@ def test_every_sound_below_the_voice_fades_to_nothing_in_five_seconds_by_default
     assert load_settings(config_file).ducking.fade == 5.0
 
 
+def test_every_sound_below_the_voice_comes_back_after_half_a_second_of_quiet_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).ducking.quiet == 0.5
+
+
 def test_the_ducking_is_set_in_its_own_section(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
     _ = path.write_text(MINIMAL + "[ducking]\nlowered = 0.5\n", encoding="utf-8")
