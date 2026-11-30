@@ -63,18 +63,32 @@ def _report_hang(watch: Watch, after: float) -> None:
         _empty(watch)
 
 
-async def _beat(watch: Watch, after: float, *, task_status: TaskStatus[None]) -> None:
-    faulthandler.dump_traceback_later(after, file=watch.stream)
+@dataclass(slots=True, kw_only=True)
+class _Hang:
+    watch: Watch
+    after: float
+
+    def rearm(self) -> None:
+        faulthandler.dump_traceback_later(self.after, file=self.watch.stream)
+
+    def rewatch(self, after: float) -> None:
+        self.after = after
+        self.rearm()
+
+
+async def _beat(hang: _Hang, *, task_status: TaskStatus[None]) -> None:
+    hang.rearm()
     task_status.started()
     while True:
-        await anyio.sleep(after / BEATS_PER_WAIT)
-        _report_hang(watch, after)
-        faulthandler.dump_traceback_later(after, file=watch.stream)
+        await anyio.sleep(hang.after / BEATS_PER_WAIT)
+        _report_hang(hang.watch, hang.after)
+        hang.rearm()
 
 
-async def watching_hangs(watch: Watch, after: float, run: Callable[[], Awaitable[None]]) -> None:
+async def watching_hangs(watch: Watch, after: float, run: Callable[[Callable[[float], None]], Awaitable[None]]) -> None:
+    hang = _Hang(watch=watch, after=after)
     async with anyio.create_task_group() as tasks:
-        await tasks.start(_beat, watch, after)
-        await run()
+        await tasks.start(_beat, hang)
+        await run(hang.rewatch)
         tasks.cancel_scope.cancel()
     faulthandler.cancel_dump_traceback_later()

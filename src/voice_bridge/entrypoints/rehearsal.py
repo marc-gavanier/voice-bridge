@@ -3,6 +3,7 @@ import math
 import sys
 from datetime import datetime
 from functools import partial
+from typing import TYPE_CHECKING
 
 import anyio
 
@@ -18,6 +19,9 @@ from voice_bridge.features.conversation.abilities.hold_conversation.domain.assis
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.echo import Echo
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.work_board import WorkBoard
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 logger = logging.getLogger(__name__)
 
 
@@ -25,7 +29,7 @@ def now() -> datetime:
     return datetime.now().astimezone()
 
 
-async def rehearse(settings: Settings, language: LanguagePack) -> None:
+async def rehearse(settings: Settings, language: LanguagePack, _rewatch: Callable[[float], None]) -> None:
     said_in, said_out = anyio.create_memory_object_stream[SessionUpdate](math.inf)
     no_reloads_in, no_reloads = anyio.create_memory_object_stream[Settings](0)
     no_reloads_in.close()

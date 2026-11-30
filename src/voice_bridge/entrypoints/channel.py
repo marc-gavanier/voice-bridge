@@ -40,7 +40,7 @@ from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech
 from voice_bridge.libraries.pid_file.pid_file import Taken, Written, written
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterable
+    from collections.abc import AsyncIterable, Callable
     from pathlib import Path
 
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import Prompt
@@ -106,6 +106,7 @@ class _Reloading:
     config_file: Path
     running: Loaded
     hangups: AsyncIterable[object]
+    rewatch: Callable[[float], None]
 
 
 async def serve(settings: Settings, language: LanguagePack, reloading: _Reloading) -> None:
@@ -141,6 +142,7 @@ async def serve(settings: Settings, language: LanguagePack, reloading: _Reloadin
         )
 
         async def forward(reloaded: Settings) -> Settings:
+            reloading.rewatch(reloaded.hang_after)
             await reloads_in.send(reloaded)
             return reloaded
 
@@ -164,11 +166,13 @@ async def serve(settings: Settings, language: LanguagePack, reloading: _Reloadin
         await serve_over_stdio(server, talk_to, pid=settings.assistant.claude_code.claude_pid)
 
 
-async def _serve_reloading(settings: Settings, language: LanguagePack, path: Path, file: dict[str, object]) -> None:
+async def _serve_reloading(
+    settings: Settings, language: LanguagePack, path: Path, file: dict[str, object], rewatch: Callable[[float], None]
+) -> None:
     with anyio.open_signal_receiver(signal.SIGHUP) as hangups, written(PID_FILE) as pid_file:
         _log_pid_file(pid_file)
         running = Loaded(settings=settings, file=file)
-        await serve(settings, language, _Reloading(config_file=path, running=running, hangups=hangups))
+        await serve(settings, language, _Reloading(config_file=path, running=running, hangups=hangups, rewatch=rewatch))
 
 
 def main() -> None:
