@@ -18,6 +18,7 @@ from voice_bridge.configuration.settings import (
     RapidfuzzEchoFilterSettings,
     SilenceEndOfTurnSettings,
     SmartTurnEndOfTurnSettings,
+    StreamSourceSettings,
 )
 from voice_bridge.configuration.telemetry import run_attributes
 from voice_bridge.entrypoints.recording import chosen_recording
@@ -94,7 +95,8 @@ from voice_bridge.features.speaking.abilities.speak.implementation.speak import 
 )
 from voice_bridge.features.speaking.implementation.audio_file import AudioFile
 from voice_bridge.features.speaking.implementation.audio_folder import AudioFolder
-from voice_bridge.features.speaking.implementation.pyav_decoder import decode_audio
+from voice_bridge.features.speaking.implementation.audio_stream import AudioStream
+from voice_bridge.features.speaking.implementation.pyav_decoder import StreamDecoder, decode_audio
 from voice_bridge.features.transport.abilities.carry.domain.received import Frame
 from voice_bridge.features.transport.abilities.carry.implementation.carry import carry, with_pauses
 from voice_bridge.features.understanding.abilities.understand.implementation.embeddings import load_encoder, router
@@ -272,6 +274,8 @@ def audio_source(settings: AudioSourceSettings, rate: int) -> AudioSource:
             return AudioFile(path=file.path, decode=decode_audio, rate=rate)
         case FolderSourceSettings(folder=folder):
             return AudioFolder(directories=folder.directories, decode=decode_audio, rate=rate)
+        case StreamSourceSettings(stream=stream):
+            return AudioStream(url=str(stream.url), decode=StreamDecoder(timeout=stream.timeout), rate=rate)
         case _:
             assert_never(settings)
 
@@ -282,6 +286,8 @@ def _location(settings: AudioSourceSettings) -> str:
             return file.path.name
         case FolderSourceSettings(folder=folder):
             return ", ".join(directory.name for directory in folder.directories)
+        case StreamSourceSettings(stream=stream):
+            return f"{stream.url.host}{stream.url.path or ''}"
         case _:
             assert_never(settings)
 

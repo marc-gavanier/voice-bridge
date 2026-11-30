@@ -36,6 +36,8 @@ from voice_bridge.configuration.settings import (
     SileroSettings,
     SmartTurnEndOfTurnSettings,
     SmartTurnSettings,
+    StreamSettings,
+    StreamSourceSettings,
     ToolSettings,
     ToolSoundSettings,
     VoiceActivitySettings,
@@ -90,6 +92,14 @@ adapter = "folder"
 
 [hold_music.source.folder]
 directories = ["/music"]
+"""
+
+HOLD_MUSIC_STREAM = """
+[hold_music.source]
+adapter = "stream"
+
+[hold_music.source.stream]
+url = "https://icecast.example.org/radio.mp3"
 """
 
 EXAMPLE = Path(__file__).parents[2] / "config.example.toml"
@@ -552,6 +562,25 @@ def test_the_hold_music_comes_from_a_folder(tmp_path: Path) -> None:
     assert load_settings(path).hold_music.source == FolderSourceSettings(
         folder=FolderSettings(directories=(Path("/music"),))
     )
+
+
+def test_the_hold_music_comes_from_a_stream(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + HOLD_MUSIC_STREAM, encoding="utf-8")
+    assert load_settings(path).hold_music.source == StreamSourceSettings(
+        stream=StreamSettings(url=HttpUrl("https://icecast.example.org/radio.mp3"))
+    )
+
+
+def test_a_stream_gives_up_after_ten_seconds_by_default() -> None:
+    assert StreamSettings(url=HttpUrl("https://icecast.example.org/radio.mp3")).timeout == 10.0
+
+
+def test_a_stream_that_is_not_http_stops_the_start(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + HOLD_MUSIC_STREAM.replace("https://", "ftp://"), encoding="utf-8")
+    with pytest.raises(ValidationError, match="URL scheme"):
+        _ = load_settings(path)
 
 
 def test_the_hold_musics_file_path_is_read_from_the_environment(

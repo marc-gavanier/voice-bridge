@@ -449,7 +449,30 @@ class FolderSourceSettings(Section):
     folder: FolderSettings = Field(description="The folder adapter's settings.")
 
 
-type AudioSourceSettings = Annotated[FileSourceSettings | FolderSourceSettings, Field(discriminator="adapter")]
+class StreamSettings(Section):
+    url: HttpUrl = Field(
+        description=(
+            "The address of an HTTP or HTTPS audio stream, such as an Icecast or Shoutcast mount, in any "
+            "format FFmpeg reads; it is opened at each hold and closed when the hold ends."
+        )
+    )
+    timeout: PositiveFloat = Field(
+        default=10.0,
+        description=(
+            "Seconds the opening of the stream, or any read from it, may take before the rest of the hold "
+            "falls silent; a stream that drops is reconnected within as long."
+        ),
+    )
+
+
+class StreamSourceSettings(Section):
+    adapter: Literal["stream"] = Field(default="stream", description="Audio from a live stream, such as a radio.")
+    stream: StreamSettings = Field(description="The stream adapter's settings.")
+
+
+type AudioSourceSettings = Annotated[
+    FileSourceSettings | FolderSourceSettings | StreamSourceSettings, Field(discriminator="adapter")
+]
 
 
 class HoldMusicSettings(Section):
@@ -470,9 +493,10 @@ class HoldMusicSettings(Section):
     source: AudioSourceSettings | None = Field(
         default=None,
         description=(
-            "Where the music played while you wait for a reply comes from: a file, looped, or folders, "
-            "whose files play in a shuffled order, each pass through them reshuffled; the audio is decoded "
-            "as it plays, and each hold picks up where the last one stopped. Without it, no music plays."
+            "Where the music played while you wait for a reply comes from: a file, looped, folders, whose "
+            "files play in a shuffled order, each pass through them reshuffled, or a live stream such as a "
+            "radio; the audio is decoded as it plays, and each hold picks up where the last one stopped, "
+            "except a live stream, opened again at each hold. Without it, no music plays."
         ),
     )
 
