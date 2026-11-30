@@ -17,12 +17,14 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Voiced,
 )
 from voice_bridge.features.conversation.domain.turn_trace import (
+    NOTHING_TRACED,
     Counted,
     FinishedTurn,
     Forwarded,
     Report,
     Span,
     Trace,
+    Turn,
     Understood,
     close,
     forwarded,
@@ -34,7 +36,7 @@ type History = tuple[Trace, tuple[Report, ...]]
 
 LATER = 100.0
 FORWARD = Forward(text="Où en est-on ?", interrupted=False, acknowledging=True)
-QUESTION = Understood(route="question", ranking=(("question", 0.8), ("idea", 0.4)))
+QUESTION = Understood(route="question", ranking=(("question", 0.8), ("idea", 0.4)), fallback=None)
 
 
 def advance(history: History, moment: Moment) -> History:
@@ -43,7 +45,7 @@ def advance(history: History, moment: Moment) -> History:
 
 
 def reports_of(*moments: Moment) -> tuple[Report, ...]:
-    trace, reports = reduce(advance, moments, (Trace(), ()))
+    trace, reports = reduce(advance, moments, (NOTHING_TRACED, ()))
     return (*reports, *close(trace))
 
 
@@ -85,18 +87,18 @@ def test_a_turn_starts_when_the_speakers_voice_ends() -> None:
 
 def test_the_end_of_turn_lasts_from_the_end_of_the_voice_to_the_close_of_the_utterance() -> None:
     assert steps_of(*heard(ended=2.0, closed=2.8, at=3.0), (4.0, FORWARD))[0] == Span(
-        name="end of turn", start=2.0, end=2.8
+        name="end of turn", start=2.0, end=2.8, attributes=()
     )
 
 
 def test_the_transcription_lasts_from_the_close_of_the_utterance_to_the_words() -> None:
     assert steps_of(*heard(ended=2.0, closed=2.8, at=3.0), (4.0, FORWARD))[1] == Span(
-        name="transcription", start=2.8, end=3.0
+        name="transcription", start=2.8, end=3.0, attributes=()
     )
 
 
 def test_the_settle_lasts_from_the_words_to_their_forward() -> None:
-    assert steps_of(*heard(at=3.0), (4.0, FORWARD))[-1] == Span(name="settle", start=3.0, end=4.0)
+    assert steps_of(*heard(at=3.0), (4.0, FORWARD))[-1] == Span(name="settle", start=3.0, end=4.0, attributes=())
 
 
 def test_words_said_in_pieces_each_have_their_transcription() -> None:
@@ -115,18 +117,22 @@ def test_words_said_in_pieces_start_the_turn_at_the_end_of_the_first_voice() -> 
 
 def test_words_without_a_known_end_of_voice_are_transcribed_in_no_time() -> None:
     assert steps_of((3.0, Transcribed(text="Bonjour.", at=LATER)), (4.0, FORWARD))[0] == Span(
-        name="transcription", start=3.0, end=3.0
+        name="transcription", start=3.0, end=3.0, attributes=()
     )
 
 
 def test_a_forward_without_words_starts_and_settles_at_once() -> None:
     assert turn_of((4.0, FORWARD)) == FinishedTurn(
-        start=4.0, end=4.0, steps=(Span(name="settle", start=4.0, end=4.0),), interrupted=False
+        start=4.0,
+        end=4.0,
+        steps=(Span(name="settle", start=4.0, end=4.0, attributes=()),),
+        interrupted=False,
+        response=None,
     )
 
 
 def test_the_wait_for_claude_lasts_from_the_forward_to_its_reply() -> None:
-    assert Span(name="claude", start=4.0, end=6.0) in steps_of(*heard(), (4.0, FORWARD), *answered())
+    assert Span(name="claude", start=4.0, end=6.0, attributes=()) in steps_of(*heard(), (4.0, FORWARD), *answered())
 
 
 def test_only_the_first_reply_ends_the_wait_for_claude() -> None:
@@ -209,11 +215,13 @@ def test_the_voice_of_a_dropped_synthesis_is_not_a_step() -> None:
 
 
 def test_a_playback_lasts_as_long_as_its_voice() -> None:
-    assert Span(name="playback", start=7.0, end=9.0) in steps_of(*heard(), (4.0, FORWARD), *answered(duration=2.0))
+    assert Span(name="playback", start=7.0, end=9.0, attributes=()) in steps_of(
+        *heard(), (4.0, FORWARD), *answered(duration=2.0)
+    )
 
 
 def test_a_sentence_plays_after_the_one_before_it() -> None:
-    assert Span(name="playback", start=9.0, end=10.0) in steps_of(
+    assert Span(name="playback", start=9.0, end=10.0, attributes=()) in steps_of(
         *heard(),
         (4.0, FORWARD),
         *answered(duration=2.0),
@@ -267,7 +275,7 @@ def test_a_turn_is_finished_when_the_next_words_are_forwarded() -> None:
 
 
 def test_an_interruption_cuts_the_playback_where_the_voice_was_heard() -> None:
-    assert Span(name="playback", start=7.0, end=8.0) in steps_of(
+    assert Span(name="playback", start=7.0, end=8.0, attributes=()) in steps_of(
         *heard(), (4.0, FORWARD), *answered(duration=2.0), (8.5, StopPlaying(heard_at=8.0))
     )
 
@@ -366,7 +374,7 @@ def test_a_dismissed_sound_after_words_keeps_the_start_of_the_turn() -> None:
 
 
 def test_closing_without_a_turn_reports_nothing() -> None:
-    assert close(Trace()) == ()
+    assert close(NOTHING_TRACED) == ()
 
 
 def turns_of(*moments: Moment) -> list[FinishedTurn]:
@@ -379,12 +387,12 @@ def test_words_after_a_noise_are_transcribed_from_their_own_arrival() -> None:
         (1.5, Transcribed(text="", at=LATER, noise=True)),
         (3.0, Transcribed(text="Bonjour.", at=LATER)),
         (4.0, FORWARD),
-    )[0] == Span(name="transcription", start=3.0, end=3.0)
+    )[0] == Span(name="transcription", start=3.0, end=3.0, attributes=())
 
 
 def test_a_second_piece_without_its_end_of_voice_is_transcribed_from_its_arrival() -> None:
     assert steps_of(*heard(ended=2.0, at=3.0), (5.0, Transcribed(text="Encore.", at=LATER)), (6.0, FORWARD))[2] == Span(
-        name="transcription", start=5.0, end=5.0
+        name="transcription", start=5.0, end=5.0, attributes=()
     )
 
 
@@ -402,7 +410,7 @@ def test_the_next_turn_holds_only_its_own_words() -> None:
 
 def test_a_forward_without_new_words_settles_at_once() -> None:
     assert turns_of(*heard(at=3.0), (4.0, FORWARD), (14.0, FORWARD))[1].steps == (
-        Span(name="settle", start=14.0, end=14.0),
+        Span(name="settle", start=14.0, end=14.0, attributes=()),
     )
 
 
@@ -443,7 +451,7 @@ def test_a_sentence_due_to_start_as_the_voice_is_cut_never_plays() -> None:
 
 
 def traced(*moments: Moment) -> Trace:
-    return reduce(advance, moments, (Trace(), ()))[0]
+    return reduce(advance, moments, (NOTHING_TRACED, ()))[0]
 
 
 def test_a_forwarded_utterance_tells_what_was_said_and_understood() -> None:
@@ -464,7 +472,7 @@ def test_a_forwarded_utterance_tells_it_interrupted_claude() -> None:
 
 
 def test_an_utterance_forwarded_without_a_turn_ends_its_voice_when_forwarded() -> None:
-    assert forwarded(Trace(), 4.0, FORWARD, QUESTION, None).voice_end == 4.0
+    assert forwarded(NOTHING_TRACED, 4.0, FORWARD, QUESTION, None).voice_end == 4.0
 
 
 def first_audio_of(*moments: Moment) -> Span:
@@ -516,7 +524,7 @@ def test_the_pieces_of_one_voice_make_one_playback() -> None:
         (6.2, Play(pcm=b"")),
         (6.5, Voiced(ticket=0, pcm=b"", duration=0.5, at=6.5)),
         (6.5, Play(pcm=b"")),
-    ) == [Span(name="playback", start=6.2, end=7.7)]
+    ) == [Span(name="playback", start=6.2, end=7.7, attributes=())]
 
 
 def test_a_piece_arriving_after_the_voice_ran_out_extends_the_playback_from_its_arrival() -> None:
@@ -527,7 +535,7 @@ def test_a_piece_arriving_after_the_voice_ran_out_extends_the_playback_from_its_
         (6.2, Play(pcm=b"")),
         (8.0, Voiced(ticket=0, pcm=b"", duration=0.5, at=8.0)),
         (8.0, Play(pcm=b"")),
-    ) == [Span(name="playback", start=6.2, end=8.5)]
+    ) == [Span(name="playback", start=6.2, end=8.5, attributes=())]
 
 
 def test_the_voice_of_the_next_sentence_makes_its_own_playback() -> None:
@@ -562,4 +570,21 @@ def test_the_pieces_of_the_second_sentence_extend_its_own_playback() -> None:
         (6.5, Play(pcm=b"")),
         (6.6, Voiced(ticket=1, pcm=b"", duration=0.5, at=6.6)),
         (6.6, Play(pcm=b"")),
-    ) == [Span(name="playback", start=6.2, end=7.2), Span(name="playback", start=7.2, end=8.2)]
+    ) == [
+        Span(name="playback", start=6.2, end=7.2, attributes=()),
+        Span(name="playback", start=7.2, end=8.2, attributes=()),
+    ]
+
+
+def turn_in_progress(*moments: Moment) -> Turn:
+    turn = traced(*moments).turn
+    assert turn is not None
+    return turn
+
+
+def test_a_forwarded_turn_starts_unanswered() -> None:
+    assert turn_in_progress((4.0, FORWARD)).answered is False
+
+
+def test_a_sentence_asked_for_starts_unheard() -> None:
+    assert turn_in_progress((4.0, FORWARD), (5.0, Synthesize(ticket=0, sentence="Bon."))).synthesizing[0].heard is False

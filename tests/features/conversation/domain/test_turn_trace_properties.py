@@ -18,7 +18,14 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Transcribed,
     Voiced,
 )
-from voice_bridge.features.conversation.domain.turn_trace import FinishedTurn, Report, Trace, close, observe
+from voice_bridge.features.conversation.domain.turn_trace import (
+    NOTHING_TRACED,
+    FinishedTurn,
+    Report,
+    Trace,
+    close,
+    observe,
+)
 
 TICKETS = st.integers(min_value=0, max_value=5)
 MOMENTS = st.floats(min_value=0.0, max_value=100.0)
@@ -45,7 +52,7 @@ def reports_of(moments: list[Moment]) -> tuple[Report, ...]:
         trace, reports = observe(history[0], *moment)
         return trace, (*history[1], *reports)
 
-    trace, reports = reduce(advance, moments, (Trace(), ()))
+    trace, reports = reduce(advance, moments, (NOTHING_TRACED, ()))
     return (*reports, *close(trace))
 
 

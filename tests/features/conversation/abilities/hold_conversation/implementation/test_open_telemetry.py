@@ -39,8 +39,12 @@ from voice_bridge.features.conversation.domain.turn_trace import (
 TURN = FinishedTurn(
     start=1.0,
     end=4.0,
-    steps=(Span(name="transcription", start=1.0, end=1.5), Span(name="claude", start=2.0, end=3.0)),
+    steps=(
+        Span(name="transcription", start=1.0, end=1.5, attributes=()),
+        Span(name="claude", start=2.0, end=3.0, attributes=()),
+    ),
     interrupted=True,
+    response=None,
 )
 SPOKEN = FinishedTurn(
     start=1.0,
@@ -53,7 +57,7 @@ SPOKEN = FinishedTurn(
 QUESTION = Forwarded(
     text="Où en est-on ?",
     interrupted=True,
-    understood=Understood(route="question", ranking=(("question", 0.8), ("idea", 0.3))),
+    understood=Understood(route="question", ranking=(("question", 0.8), ("idea", 0.3)), fallback=None),
     acknowledgement="Voyons.",
     voice_end=1.5,
     at=2.0,
@@ -61,7 +65,7 @@ QUESTION = Forwarded(
 UNKNOWN = Forwarded(
     text="Hmm.",
     interrupted=False,
-    understood=Understood(route=None, ranking=(("idea", 0.2),)),
+    understood=Understood(route=None, ranking=(("idea", 0.2),), fallback=None),
     acknowledgement=None,
     voice_end=1.5,
     at=2.0,

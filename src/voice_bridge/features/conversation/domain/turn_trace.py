@@ -25,7 +25,7 @@ class Span:
     name: str
     start: float
     end: float
-    attributes: tuple[tuple[str, Attribute], ...] = ()
+    attributes: tuple[tuple[str, Attribute], ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -34,8 +34,8 @@ class Ordered:
     start: float
     rank: int
     characters: int
-    heard: bool = False
-    voiced: float = 0.0
+    heard: bool
+    voiced: float
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -44,7 +44,7 @@ class FinishedTurn:
     end: float
     steps: tuple[Span, ...]
     interrupted: bool
-    response: float | None = None
+    response: float | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -55,8 +55,8 @@ class Counted:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Understood:
     route: str | None
-    ranking: tuple[tuple[str, float], ...] = ()
-    fallback: str | None = None
+    ranking: tuple[tuple[str, float], ...]
+    fallback: str | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -90,25 +90,27 @@ class Turn:
     forwarded_at: float
     spoken_until: float
     steps: tuple[Span, ...]
-    answered: bool = False
-    synthesizing: tuple[Ordered, ...] = ()
-    ordered: int = 0
-    voiced: float = 0.0
-    voicing: int | None = None
-    played: int | None = None
-    playing: tuple[Span, ...] = ()
-    interrupted: bool = False
+    answered: bool
+    synthesizing: tuple[Ordered, ...]
+    ordered: int
+    voiced: float
+    voicing: int | None
+    played: int | None
+    playing: tuple[Span, ...]
+    interrupted: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Trace:
-    ending: Span | None = None
-    heard_from: float | None = None
-    spoken_until: float | None = None
-    heard_at: float | None = None
-    pieces: tuple[Span, ...] = ()
-    turn: Turn | None = None
+    ending: Span | None
+    heard_from: float | None
+    spoken_until: float | None
+    heard_at: float | None
+    pieces: tuple[Span, ...]
+    turn: Turn | None
 
+
+NOTHING_TRACED = Trace(ending=None, heard_from=None, spoken_until=None, heard_at=None, pieces=(), turn=None)
 
 type Observed = tuple[Trace, tuple[Report, ...]]
 
@@ -141,8 +143,8 @@ def close(trace: Trace) -> tuple[Report, ...]:
 
 def _heard_pieces(ending: Span | None, at: float) -> tuple[Span, ...]:
     if ending is None:
-        return (Span(name="transcription", start=at, end=at),)
-    return (ending, Span(name="transcription", start=ending.end, end=at))
+        return (Span(name="transcription", start=at, end=at, attributes=()),)
+    return (ending, Span(name="transcription", start=ending.end, end=at, attributes=()))
 
 
 def _transcribed(trace: Trace, at: float, *, noise: bool) -> Trace:
@@ -154,13 +156,21 @@ def _transcribed(trace: Trace, at: float, *, noise: bool) -> Trace:
 
 
 def _forwarded(trace: Trace, at: float) -> Observed:
-    settle = Span(name="settle", start=at if trace.heard_at is None else trace.heard_at, end=at)
+    settle = Span(name="settle", start=at if trace.heard_at is None else trace.heard_at, end=at, attributes=())
     start = at if trace.heard_from is None else trace.heard_from
     turn = Turn(
         start=start,
         forwarded_at=at,
         spoken_until=at if trace.spoken_until is None else trace.spoken_until,
         steps=(*trace.pieces, settle),
+        answered=False,
+        synthesizing=(),
+        ordered=0,
+        voiced=0.0,
+        voicing=None,
+        played=None,
+        playing=(),
+        interrupted=False,
     )
     return replace(trace, heard_from=None, spoken_until=None, heard_at=None, pieces=(), turn=turn), close(trace)
 
@@ -168,14 +178,16 @@ def _forwarded(trace: Trace, at: float) -> Observed:
 def _answered(turn: Turn, at: float) -> Turn:
     if turn.answered:
         return turn
-    return replace(turn, answered=True, steps=(*turn.steps, Span(name="claude", start=turn.forwarded_at, end=at)))
+    return replace(
+        turn, answered=True, steps=(*turn.steps, Span(name="claude", start=turn.forwarded_at, end=at, attributes=()))
+    )
 
 
 def _order(turn: Turn, ticket: int) -> Ordered | None:
     return next((each for each in turn.synthesizing if each.ticket == ticket), None)
 
 
-def _span(order: Ordered, name: str, at: float, voiced: tuple[tuple[str, Attribute], ...] = ()) -> Span:
+def _span(order: Ordered, name: str, at: float, voiced: tuple[tuple[str, Attribute], ...]) -> Span:
     attributes = (("rank", order.rank), ("characters", order.characters), *voiced)
     return Span(name=name, start=order.start, end=at, attributes=attributes)
 
@@ -194,7 +206,7 @@ def _heard(turn: Turn, event: Voiced) -> Turn:
     order = _order(turn, event.ticket)
     if order is None:
         return voicing
-    first = () if order.heard else (_span(order, "first audio", event.at),)
+    first = () if order.heard else (_span(order, "first audio", event.at, ()),)
     heard = replace(order, heard=True, voiced=order.voiced + event.duration)
     synthesizing = tuple(heard if each.ticket == event.ticket else each for each in turn.synthesizing)
     return replace(voicing, synthesizing=synthesizing, steps=(*turn.steps, *first))
@@ -206,7 +218,7 @@ def _played(turn: Turn, at: float) -> Turn:
         longer = replace(last, end=max(last.end, at) + turn.voiced)
         return replace(turn, playing=(*turn.playing[:-1], longer))
     start = max((at, *(playback.end for playback in turn.playing)))
-    playback = Span(name="playback", start=start, end=start + turn.voiced)
+    playback = Span(name="playback", start=start, end=start + turn.voiced, attributes=())
     return replace(turn, playing=(*turn.playing, playback), played=turn.voicing)
 
 
@@ -219,7 +231,12 @@ def _on_voice(turn: Turn, at: float, item: Synthesize | Voiced | Synthesized | S
     match item:
         case Synthesize(ticket=ticket, sentence=sentence):
             order = Ordered(
-                ticket=ticket, start=at, rank=turn.ordered, characters=len(sentence) if isinstance(sentence, str) else 0
+                ticket=ticket,
+                start=at,
+                rank=turn.ordered,
+                characters=len(sentence) if isinstance(sentence, str) else 0,
+                heard=False,
+                voiced=0.0,
             )
             return replace(turn, synthesizing=(*turn.synthesizing, order), ordered=turn.ordered + 1)
         case Voiced():
@@ -261,7 +278,7 @@ def _on_speech(trace: Trace, at: float, item: Event | Command) -> Trace:
         case SpeechEnded(at=ended):
             return replace(
                 trace,
-                ending=Span(name="end of turn", start=ended, end=at),
+                ending=Span(name="end of turn", start=ended, end=at, attributes=()),
                 heard_from=ended if trace.heard_from is None else trace.heard_from,
             )
         case Transcribed(noise=noise):

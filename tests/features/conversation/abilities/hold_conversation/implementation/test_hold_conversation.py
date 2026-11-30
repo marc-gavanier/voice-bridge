@@ -97,8 +97,8 @@ READY = Clips(question=("Voyons.", QUESTION_CLIP), statement=("D'accord.", STATE
 NOT_READY = Clips(question=None, statement=None)
 
 
-QUESTION = Understood(route="question", ranking=(("question", 0.8), ("idea", 0.3)))
-NOTHING = Understood(route=None, ranking=(("idea", 0.2),))
+QUESTION = Understood(route="question", ranking=(("question", 0.8), ("idea", 0.3)), fallback=None)
+NOTHING = Understood(route=None, ranking=(("idea", 0.2),), fallback=None)
 
 
 def understood(words: str) -> Understood:
@@ -585,11 +585,12 @@ async def test_the_turn_under_way_is_reported_when_the_conversation_ends() -> No
             start=0.0,
             end=0.0,
             steps=(
-                Span(name="end of turn", start=0.0, end=0.0),
-                Span(name="transcription", start=0.0, end=0.0),
-                Span(name="settle", start=0.0, end=0.0),
+                Span(name="end of turn", start=0.0, end=0.0, attributes=()),
+                Span(name="transcription", start=0.0, end=0.0, attributes=()),
+                Span(name="settle", start=0.0, end=0.0, attributes=()),
             ),
             interrupted=False,
+            response=None,
         )
     ]
 

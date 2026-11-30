@@ -377,7 +377,7 @@ def _interpreting(understanding: Understanding) -> Interpreter:
         meaning = understanding(words)
         if meaning.route is None:
             return Understood(route=None, ranking=meaning.ranking, fallback=fallback(words))
-        return Understood(route=understanding.routes[meaning.route].name, ranking=meaning.ranking)
+        return Understood(route=understanding.routes[meaning.route].name, ranking=meaning.ranking, fallback=None)
 
     return interpret
 

@@ -35,7 +35,14 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     WarnVoiceLost,
     step,
 )
-from voice_bridge.features.conversation.domain.turn_trace import Acknowledged, Trace, close, forwarded, observe
+from voice_bridge.features.conversation.domain.turn_trace import (
+    NOTHING_TRACED,
+    Acknowledged,
+    Trace,
+    close,
+    forwarded,
+    observe,
+)
 from voice_bridge.libraries.audio.pcm import duration
 
 if TYPE_CHECKING:
@@ -87,7 +94,7 @@ class _Shell:
     scopes: list[anyio.CancelScope] = field(default_factory=list)
     syntheses: dict[int, anyio.CancelScope] = field(default_factory=dict)
     acknowledgement: tuple[str, bytes] | None = None
-    trace: Trace = field(default_factory=Trace)
+    trace: Trace = field(default=NOTHING_TRACED)
 
 
 async def _voiced(mouth: Mouth, said: Said, hear: Callable[[bytes], Awaitable[None]]) -> bool:
