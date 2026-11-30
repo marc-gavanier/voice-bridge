@@ -22,7 +22,6 @@ from voice_bridge.features.transport.abilities.carry.implementation.mumble impor
     Stall,
     holds_certificate,
     is_listened,
-    named,
     pump,
     recovered,
     stall,
@@ -53,10 +52,6 @@ def test_a_user_without_certificate_is_not_the_speaker() -> None:
 
 def test_an_unknown_session_is_not_the_speaker() -> None:
     assert not is_listened(USERS, 9, holds_certificate(SPEAKER_HASH))
-
-
-def test_a_user_can_be_listened_to_by_name_for_diagnostics() -> None:
-    assert is_listened(USERS, 3, named("claude"))
 
 
 def audio_from(session: int, frame_number: int, *, last: bool = False) -> events.AudioReceived:

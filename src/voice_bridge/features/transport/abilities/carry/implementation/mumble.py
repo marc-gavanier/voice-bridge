@@ -104,10 +104,6 @@ def holds_certificate(certificate_hash: str) -> Listened:
     return lambda user: user.cert_hash == certificate_hash
 
 
-def named(name: str) -> Listened:
-    return lambda user: user.name == name
-
-
 def is_listened(users: Mapping[int, User], session: int, listened: Listened) -> bool:
     user = users.get(session)
     return user is not None and listened(user)

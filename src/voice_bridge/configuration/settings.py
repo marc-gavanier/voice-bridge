@@ -954,8 +954,8 @@ class Settings(BaseSettings):
         default=None,
         description=(
             "Where the bridge's log goes, its levels and its format, in the standard library's "
-            "`dictConfig` schema. Without it, the log goes to stderr and to `log_file`. The recorder and "
-            "the rehearsal keep their own files."
+            "`dictConfig` schema. Without it, the log goes to stderr and to `log_file`. The rehearsal keeps "
+            "its own files."
         ),
     )
     telemetry: TelemetrySettings = Field(

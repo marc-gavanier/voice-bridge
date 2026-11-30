@@ -413,7 +413,7 @@ OTEL_LOGS_EXPORTER=none
 
 An error nobody expected stops the bridge, and is first written to the log with its traceback, as `stopped on an unexpected error`, so it reaches every handler of `[logging]`. With the `sentry` extra installed and `SENTRY_DSN` set, the [Sentry SDK](https://docs.sentry.io/platforms/python/) also sends every line logged at `ERROR` or above, with its traceback, as a Sentry event; `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` are read as usual.
 
-A crash outside Python, in Whisper's CTranslate2, ONNX Runtime or the CUDA driver, raises no exception: [`faulthandler`](https://docs.python.org/3/library/faulthandler.html) writes the stack of every thread to `voice-bridge.crash`, next to the log, and the next start logs it at `ERROR` as `the previous run crashed outside Python`, so it reaches the log's handlers and Sentry too; the rehearsal and the recorder have their own `.crash` files.
+A crash outside Python, in Whisper's CTranslate2, ONNX Runtime or the CUDA driver, raises no exception: [`faulthandler`](https://docs.python.org/3/library/faulthandler.html) writes the stack of every thread to `voice-bridge.crash`, next to the log, and the next start logs it at `ERROR` as `the previous run crashed outside Python`, so it reaches the log's handlers and Sentry too; the rehearsal has its own `.crash` file.
 
 A bridge frozen without crashing is caught too: a task re-arms `faulthandler.dump_traceback_later` several times per `hang_after`, so a loop that stops turning for longer gets the stack of every thread written to the `.crash` file without being stopped, and logged at `WARNING` as `the bridge was blocked for over … s` once it resumes.
 
@@ -489,10 +489,7 @@ The log tells every step of a turn, timestamped to the millisecond: what was hea
 tail -f ~/.local/state/voice-bridge/log/voice-bridge.log
 ```
 
-Two more commands help test the voice path without Claude:
-
-- `scripts/with-cuda.sh uv run voice-bridge-rehearsal` joins the server as `rehearsal` and repeats everything you say: hearing, transcription, synthesis and interruptions, without a Claude Code session.
-- `uv run voice-bridge-recorder` joins as `recorder` and records the bridge's voice as the server sends it: one WAV per answer in `~/.local/state/voice-bridge/log/recordings/`, and for each one its length, packets, lost audio and longest gap in `recorder.log`. A recording that is complete while the phone heard gaps puts the loss between the server and the phone.
+`scripts/with-cuda.sh uv run voice-bridge-rehearsal` tests the voice path without Claude: it joins the server as `rehearsal` and repeats everything you say, through hearing, transcription, synthesis and interruptions, without a Claude Code session.
 
 | Symptom | Where to look |
 |---|---|
@@ -596,7 +593,7 @@ src/voice_bridge/
     claude_code/   the input and the refusal of Claude Code's PreToolUse hook, the settings that register the hooks, choose the models and allow the accepted tools, and the MCP configuration of their servers
     rotation/      files rotated daily into gzip copies, kept a number of days (logging's TimedRotatingFileHandler)
   configuration/   settings (pydantic-settings), languages, default instructions
-  entrypoints/     voice-bridge-channel, voice-bridge-rehearsal, voice-bridge-recorder, voice-bridge-tool-hook, voice-bridge-activity-hook, voice-bridge-claude-settings, voice-bridge-authorize, voice-bridge-sheets, voice-bridge-serve-tool
+  entrypoints/     voice-bridge-channel, voice-bridge-rehearsal, voice-bridge-tool-hook, voice-bridge-activity-hook, voice-bridge-claude-settings, voice-bridge-authorize, voice-bridge-sheets, voice-bridge-serve-tool
 ```
 
 Each feature holds code shared by its abilities, and each ability is a vertical slice:

@@ -22,7 +22,6 @@ MUMBLE = MumbleSettings(
 
 SPEAKER = User(session=1, name="marc", cert_hash=SPEAKER_HASH)
 STRANGER = User(session=2, name="marc", cert_hash="someone else")
-BRIDGE = User(session=3, name="claude")
 
 
 def unmoving() -> float:
@@ -57,10 +56,6 @@ def test_the_rehearsal_joins_under_a_name_of_its_own() -> None:
     assert mumble_access(MUMBLE, Role.REHEARSAL).username == "rehearsal"
 
 
-def test_the_recorder_joins_under_a_name_of_its_own() -> None:
-    assert mumble_access(MUMBLE, Role.RECORDER).username == "recorder"
-
-
 def test_the_bridge_listens_to_the_speakers_certificate() -> None:
     assert mumble_for(Role.BRIDGE).listened(SPEAKER)
 
@@ -71,11 +66,3 @@ def test_the_bridge_ignores_another_certificate_under_the_speakers_name() -> Non
 
 def test_the_rehearsal_listens_to_the_speakers_certificate() -> None:
     assert mumble_for(Role.REHEARSAL).listened(SPEAKER)
-
-
-def test_the_recorder_listens_to_the_bridge() -> None:
-    assert mumble_for(Role.RECORDER).listened(BRIDGE)
-
-
-def test_the_recorder_ignores_the_speaker() -> None:
-    assert not mumble_for(Role.RECORDER).listened(SPEAKER)
