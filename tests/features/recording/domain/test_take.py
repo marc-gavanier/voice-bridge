@@ -159,8 +159,8 @@ def test_a_take_is_filed_under_the_day_it_started() -> None:
 
 def test_a_take_is_named_after_the_time_it_started_to_the_millisecond_and_its_stream() -> None:
     assert (
-        file_name(begin(played(1.0)), datetime(2026, 11, 10, 7, 5, 9, 120_900, tzinfo=UTC)).name
-        == "070509.120-played.wav"
+        file_name(begin(played(1.0)), datetime(2026, 11, 10, 7, 5, 9, 500_400, tzinfo=UTC)).name
+        == "070509.500-played.wav"
     )
 
 
