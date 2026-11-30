@@ -46,6 +46,7 @@ voice-bridge-claude-settings = "voice_bridge.entrypoints.claude_settings:main"
 voice-bridge-sheets = "voice_bridge.entrypoints.sheets:main"
 voice-bridge-authorize = "voice_bridge.entrypoints.authorize:main"
 voice-bridge-serve-tool = "voice_bridge.entrypoints.serve_tool:main"
+voice-bridge-reload = "voice_bridge.entrypoints.reload:main"
 
 [project.urls]
 Repository = "https://github.com/marc-gavanier/voice-bridge"
