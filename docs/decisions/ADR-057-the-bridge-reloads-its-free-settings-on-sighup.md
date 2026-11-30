@@ -1,7 +1,7 @@
 # ADR-057 — The bridge reloads its free settings on SIGHUP
 
 **Date**: 2026-11-30
-**Status**: accepted
+**Status**: accepted, extended by [ADR-059](ADR-059-a-reload-rebuilds-the-voice-the-music-and-the-files-between-turns.md): the settings to rebuild apply too, between turns, among them `cache_directory`, `[logging]` and the echo filter's adapter
 
 ## Context
 
@@ -25,13 +25,13 @@ No systemd unit runs the bridge: Claude Code starts it as the stdio MCP server `
 ## Consequences
 
 - Tuning voice detection, the end of turn, the echo filter or the ducking no longer costs a restart of the session: edit, run `voice-bridge-reload`, and the log says what applied.
-- `cache_directory`, counted free by the inventory, needs a restart: it is read only when the clips are voiced, at start, so a new value would change nothing until then.
-- The `[logging]` section needs a restart in this step, so a reload never applies it and `dictConfig` cannot refuse it at reload; the step that rebuilds logging will have to catch that refusal instead of stopping the bridge.
-- The traces' resource attributes, `silence` and `settle` among them, keep the values of the start until the telemetry is rebuilt.
+- `cache_directory`, counted free by the inventory, needs a restart: it is read only when the clips are voiced, at start, so a new value would change nothing until then. ADR-059 applies it with the voice, whose clips it voices again.
+- The `[logging]` section needs a restart in this step, so a reload never applies it and `dictConfig` cannot refuse it at reload; ADR-059 applies it, keeping the running logging when `dictConfig` refuses it.
+- The traces' resource attributes, `silence` and `settle` among them, keep the values of the start until the telemetry is rebuilt, which ADR-059 does for files.
 - A SIGHUP no longer ends the bridge. It still ends when Claude Code does: its stdin closes, the MCP server's loop returns, and the task group the reload runs in is cancelled. Checked on 2026-11-30 with a bridge whose stdin was a FIFO: three reloads, then the writer killed, and the bridge exited with status 0 two seconds later, its PID file removed.
 - A SIGHUP that arrives before the receiver opens, while Python starts, still ends the bridge.
 - A second bridge on the same machine finds the PID file taken and says so in its log; `voice-bridge-reload` reaches the first one.
-- The 20 settings to rebuild between turns, the voice and the clips among them, come in a later step; the D-Bus interface of #124 may offer a `Reload` method doing what the signal does.
+- The 20 settings to rebuild between turns, the voice and the clips among them, come in a later step, ADR-059; the D-Bus interface of #124 may offer a `Reload` method doing what the signal does.
 
 ## Alternatives considered
 

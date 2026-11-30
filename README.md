@@ -157,6 +157,15 @@ sequenceDiagram
         Note over bridge: the voice stops, the rest of the reply is dropped
         bridge->>claude: channel message, marked as an interruption
     end
+    opt you change the voice and run voice-bridge-reload
+        bridge->>voxtral: one sentence in the new voice
+        alt refused, such as a model Voxtral does not serve
+            Note over bridge: the running voice stays, the log says why
+        else voiced
+            bridge->>voxtral: every acknowledgement and announcement again, in the background
+            Note over bridge: the old voice and clips play until the whole set is ready,<br/>then the new ones are taken once nothing is said, heard or held
+        end
+    end
 ```
 
 ## Requirements
@@ -222,7 +231,7 @@ It never travels: each request carries a token, the MD5 of the password and of a
 
 ### Reload the settings
 
-Some settings change while the bridge runs, without restarting it or the Claude Code session ([ADR-057](docs/decisions/ADR-057-the-bridge-reloads-its-free-settings-on-sighup.md)). Edit `config.toml`, then:
+Most settings change while the bridge runs, without restarting it or the Claude Code session ([ADR-057](docs/decisions/ADR-057-the-bridge-reloads-its-free-settings-on-sighup.md), [ADR-059](docs/decisions/ADR-059-a-reload-rebuilds-the-voice-the-music-and-the-files-between-turns.md)). Edit `config.toml`, then:
 
 ```bash
 uv run voice-bridge-reload
@@ -236,7 +245,17 @@ It sends `SIGHUP`, the standard signal for a reload, to the bridge named by its 
 - `held`, `lowered`, `drop`, `fade`, `quiet` and `rise` of `[tool_sound]`;
 - `hold_music.delay`, `assistant.claude_code.unanswered_after` and `understanding.threshold`.
 
-A wait already under way, such as the settle after your words, keeps the length it started with. Every other setting that changed is named in the log as needing a restart, and keeps its running value until then; so does a whole section whose `adapter` changed, except `settle` and the six of `[tool_sound]`, which every adapter of their section shares. A key set by a `VOICE_BRIDGE_*` variable wins over the file at every reload, and the log names the variable when the file changes it. The traces' resource attributes, such as `silence` and `settle`, keep the values of the start. The rehearsal does not reload: started from a terminal, it ends with it on `SIGHUP`.
+A wait already under way, such as the settle after your words, keeps the length it started with. These are rebuilt, and taken between turns, once nothing is said, heard or held:
+
+- the voice: `speech_synthesis.gain`, `speech_synthesis.openai.model`, `voice`, `first_audio_timeout` and `health`, `post_processing.speed`, and `cache_directory`. A new voice is first asked for one sentence: when the speech server refuses it, as Voxtral does for a model it does not serve, the running voice stays and the log gives the server's answer. Otherwise every acknowledgement and announcement is voiced again in the background, from the cache when it already holds them; the old voice says the replies and the old clips play until the whole set is ready, and only then is the cache pruned of the old voice's clips, so switching back voices them again. A change of `first_audio_timeout` or `health` alone voices nothing again;
+- the hold music: `hold_music.volume`, `fade_in`, `fade_out` and `source`; a new source is read as it plays, as at start, so one that cannot be read gives silence, and a volume or fade changed on the same source keeps its place in it;
+- `clips.volume`;
+- the echo filter with its `adapter`, at once: going from `none` to `rapidfuzz`, the sentences said before are not known, so the first echo may get through;
+- `[logging]` and `log_retention`, at once: a section `dictConfig` refuses keeps the running logging, and the log says why;
+- `telemetry.opentelemetry.directory` and `retention`, at once, when the telemetry is written to files; the new files also carry the voice, speed, silence and settle now running;
+- `hang_after`, at once.
+
+Every other setting that changed is named in the log as needing a restart, and keeps its running value until then: `language`, which Claude Code receives once in the channel's instructions; the speech server's `url`, `timeout` and `connect_timeout`; `clips.source`, listed to Claude once in the `play` tool's description; `log_file`, given to the hooks in Claude Code's settings; a `first_audio_timeout` above the running `timeout`; the models of Whisper, Silero, Smart Turn and the understanding; Mumble and PipeWire. So does a whole section whose `adapter` changed, except `settle`, the six of `[tool_sound]`, which every adapter of their section shares, and `[echo_filter]`. A key set by a `VOICE_BRIDGE_*` variable wins over the file at every reload, and the log names the variable when the file changes it. The rehearsal does not reload: started from a terminal, it ends with it on `SIGHUP`.
 
 ### Authorize your tools
 
@@ -409,7 +428,7 @@ SENTRY_ENVIRONMENT=home
 
 ### Send the log elsewhere
 
-The `[logging]` section replaces the default log with any setup of Python's [`logging`](https://docs.python.org/3/library/logging.html): loggers pick what is logged and at which level, handlers where it goes, formatters what a line looks like. `version = 1` and `disable_existing_loggers = false` are set for you, so the bridge's loggers, created before the section applies, keep logging. A section `dictConfig` refuses stops the bridge at start with `invalid [logging] section:` and the reason.
+The `[logging]` section replaces the default log with any setup of Python's [`logging`](https://docs.python.org/3/library/logging.html): loggers pick what is logged and at which level, handlers where it goes, formatters what a line looks like. `version = 1` and `disable_existing_loggers = false` are set for you, so the bridge's loggers, created before the section applies, keep logging. A section `dictConfig` refuses stops the bridge at start with `invalid [logging] section:` and the reason; at a [reload](#reload-the-settings), it keeps the running logging and logs the same reason.
 
 To the systemd journal, through the `/dev/log` socket it listens on, with `httpx` quieted, then read it with `journalctl -t voice-bridge -f`:
 
@@ -443,7 +462,7 @@ By default, without a container or a collector to run, the bridge writes its tra
 - `metrics.jsonl`, the bridge's metrics, cumulative since the start, written every minute and when the bridge stops; `OTEL_METRIC_EXPORT_INTERVAL`, in milliseconds, changes the pace;
 - `logs.jsonl`, the [events](#events) of each utterance forwarded to Claude and each acknowledgement played, as OpenTelemetry log records, written in batches every few seconds and when the bridge stops.
 
-Every line names the run's settings that shape a turn as resource attributes: `voice_bridge.language`, `voice_bridge.hearing.silence`, `voice_bridge.hearing.settle`, `voice_bridge.hearing.smart_turn`, `voice_bridge.hearing.turn_threshold`, `voice_bridge.whisper.model`, `voice_bridge.speech.model`, `voice_bridge.speech.voice`, `voice_bridge.speech.speed`, `voice_bridge.speech.pace`, the method that paces the speech, `atempo`, and `voice_bridge.claude.model` and `voice_bridge.claude.subagent_model`, `default` when unset, so that runs with different settings can be told apart. Exported over OTLP, the resource comes from `opentelemetry-instrument` instead, and `OTEL_RESOURCE_ATTRIBUTES` sets it.
+Every line names the run's settings that shape a turn as resource attributes: `voice_bridge.language`, `voice_bridge.hearing.silence`, `voice_bridge.hearing.settle`, `voice_bridge.hearing.smart_turn`, `voice_bridge.hearing.turn_threshold`, `voice_bridge.whisper.model`, `voice_bridge.speech.model`, `voice_bridge.speech.voice`, `voice_bridge.speech.speed`, `voice_bridge.speech.pace`, the method that paces the speech, `atempo`, and `voice_bridge.claude.model` and `voice_bridge.claude.subagent_model`, `default` when unset, so that runs with different settings can be told apart; after a reload that changes one of them, or the files' directory or retention, the lines that follow carry the values now running, and the metrics count again from zero. Exported over OTLP, the resource comes from `opentelemetry-instrument` instead, and `OTEL_RESOURCE_ATTRIBUTES` sets it.
 
 Each line is one export request in the [OTLP JSON encoding](https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding), the format of OpenTelemetry's [file exporter](https://opentelemetry.io/docs/specs/otel/protocol/file-exporter/), written by the official [`opentelemetry-exporter-otlp-json-file`](https://pypi.org/project/opentelemetry-exporter-otlp-json-file/). Each file is rotated at midnight, like the log, into a compressed copy named after its day, such as `traces.jsonl.2026-11-14.gz`, and only `telemetry.opentelemetry.retention` days are kept ([Keep the files](#keep-the-files)). The OpenTelemetry Collector's [`otlpjsonfile` receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/otlpjsonfilereceiver) can replay them into any backend later.
 
@@ -656,7 +675,8 @@ tail -f ~/.local/state/voice-bridge/log/voice-bridge.log
 | A notification is never heard | `local control: a … notification asked by …`, then `notification voiced` and `said the notification …`; `telling the assistant of NotificationMissed(…)` without them means it found no pause within the delay of its kind, which `local_control.notifications` sets, and `the notification … could not be voiced` that the speech server failed |
 | Claude's tools are refused after a program cut the bridge off | `cut off by a local program: tools refused until the next message` in the log: your next words lift it, as after a spoken stop |
 | `voice-bridge-reload` says that no bridge runs | `no PID file at …`: the bridge has not started, or ended; `was left by a bridge that has ended`: a bridge stopped without removing it, such as after a crash, and the next start writes it again. `… is held by another bridge` in the log at start: a second bridge runs, and the command reaches the first one |
-| A changed setting has no effect | The lines after `reloading the settings from …`: `applied …` names what changed; `a restart is needed for …`, what waits for the next start; `… is set by VOICE_BRIDGE_…`, a key the environment holds; `settings not reloaded, the running ones are kept: …`, a file refused with its reason; `nothing changed`, a file saved elsewhere or not saved |
+| A changed setting has no effect | The lines after `reloading the settings from …`: `applied …` names what changed; `… refused, the running values are kept`, what the bridge tried and kept, after its reason: `the voice is kept, the speech server refused …` or `the logging is kept: …`; `a restart is needed for …`, what waits for the next start; `… is set by VOICE_BRIDGE_…`, a key the environment holds; `settings not reloaded, the running ones are kept: …`, a file refused with its reason; `nothing changed`, a file saved elsewhere or not saved |
+| The old voice still speaks after a reload that changed it | `voicing the clips for …` starts the voicing again of every clip, then `acknowledgements ready` and `announcements ready` end it; until then the old voice and clips play. `the rebuilt voice, clips and hold music are taken between turns` says when they changed: not before Claude's reply, your words and the hold music are over. A second reload during the voicing starts it again for the newer voice |
 | An invented sentence arrives, such as "Thank you." | Read its scores in the log; known Whisper hallucinations are filtered per language, as listed in its TOML file in [`languages/`](src/voice_bridge/configuration/languages) |
 
 ## Architecture
