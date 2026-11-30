@@ -129,6 +129,10 @@ def _agent_news(hook: _HookEvent, at: datetime) -> AgentStarted | AgentFinished 
             )
 
 
+def _agents_at_work(hook: _HookEvent) -> bool:
+    return any(task.type == AGENT_TASK for task in hook.background_tasks or ())
+
+
 def news_of(event: str, *, at: datetime) -> News | None:
     try:
         hook = _HookEvent.model_validate_json(event)
@@ -138,7 +142,7 @@ def news_of(event: str, *, at: datetime) -> News | None:
         case "UserPromptSubmit":
             return Busy()
         case "Stop":
-            return Busy(tasks=hook.background_tasks) if hook.background_tasks else Idle(tasks=hook.background_tasks)
+            return Busy(tasks=hook.background_tasks) if _agents_at_work(hook) else Idle(tasks=hook.background_tasks)
         case "StopFailure" | "SessionEnd":
             return Idle()
         case "SubagentStart" | "SubagentStop" | "PreToolUse":

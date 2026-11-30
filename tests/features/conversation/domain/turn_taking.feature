@@ -425,6 +425,8 @@ Feature: Turn taking
   Rule: Hold music plays while the assistant works and stays silent
     The assistant works from the words it was given, or from a turn it started on its own,
     until the assistant tells the bridge it is done; its own replies change nothing to it.
+    A turn that ends with an agent still at work keeps it working; shells and monitors left
+    in the background do not, so the music plays exactly while the board shows an agent at work.
     Words that the acknowledgement fully answers, such as "Can you hear me?", give the assistant
     nothing to do: they bring no music, unless they were said in pieces, over the assistant's voice,
     or while the assistant was already at work.

@@ -34,6 +34,10 @@ from voice_bridge.features.conversation.domain import board
 
 SEARCH = {"id": "a1", "type": "subagent", "status": "running", "description": "Search the notes", "agent_type": "x"}
 SEARCH_TASK = Task(id="a1", type="subagent", description="Search the notes", agent_type="x")
+WAIT = {"id": "b2", "type": "shell", "status": "running", "description": "Wait for mutmut"}
+WAIT_TASK = Task(id="b2", type="shell", description="Wait for mutmut")
+WATCH = {"id": "m1", "type": "monitor", "status": "running", "description": "Watch the CI"}
+WATCH_TASK = Task(id="m1", type="monitor", description="Watch the CI")
 
 
 MORNING = datetime(2026, 11, 15, 9, 0, tzinfo=UTC)
@@ -62,6 +66,14 @@ def test_a_stop_with_nothing_in_the_background_makes_claude_idle() -> None:
 
 def test_a_stop_with_background_tasks_keeps_claude_busy_and_tells_the_tasks() -> None:
     assert news_at(hook("Stop", background_tasks=[SEARCH])) == Busy(tasks=(SEARCH_TASK,))
+
+
+def test_a_stop_with_only_shells_and_monitors_in_the_background_makes_claude_idle_and_tells_the_tasks() -> None:
+    assert news_at(hook("Stop", background_tasks=[WAIT, WATCH])) == Idle(tasks=(WAIT_TASK, WATCH_TASK))
+
+
+def test_a_stop_with_an_agent_among_shells_keeps_claude_busy_and_tells_the_tasks() -> None:
+    assert news_at(hook("Stop", background_tasks=[WAIT, SEARCH])) == Busy(tasks=(WAIT_TASK, SEARCH_TASK))
 
 
 def test_a_stop_with_only_scheduled_wakeups_makes_claude_idle() -> None:
