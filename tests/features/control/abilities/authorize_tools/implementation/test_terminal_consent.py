@@ -1,4 +1,5 @@
 import io
+from dataclasses import replace
 
 from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import Question, signature
 from voice_bridge.features.control.abilities.authorize_tools.implementation.terminal_consent import TerminalConsent
@@ -74,6 +75,31 @@ def test_a_tool_reached_only_on_the_bus_is_described_without_being_run() -> None
     )
 
 
+DESCRIBED = Question(
+    tool=Tool(
+        alias="vlc",
+        dbus="org.mpris.MediaPlayer2.vlc",
+        dbus_path="/org/mpris/MediaPlayer2",
+        dbus_description=("https://example.org/org.mpris.MediaPlayer2.xml", "/home/me/player.xml"),
+        desktop="vlc",
+    ),
+    commands=(),
+)
+
+
+def test_a_described_tool_names_its_descriptions_and_its_desktop_entry() -> None:
+    consent, shown = answered("y\n")
+    _ = consent.ask(DESCRIBED)
+    assert shown.getvalue() == (
+        "vlc is declared with the D-Bus name org.mpris.MediaPlayer2.vlc, described by "
+        "https://example.org/org.mpris.MediaPlayer2.xml and /home/me/player.xml, launched from the desktop "
+        "entry vlc.\n"
+        "Accepting it lets the assistant and the bridge use it, and draws up its command sheet from these "
+        "descriptions and this entry, without starting it nor asking it anything.\n"
+        "Accept vlc? [y/n] "
+    )
+
+
 def test_a_new_version_lists_its_new_or_changed_commands() -> None:
     consent, shown = answered("y\n")
     _ = consent.ask(AGAIN)
@@ -81,4 +107,13 @@ def test_a_new_version_lists_its_new_or_changed_commands() -> None:
         "A new version of chrono brings new or changed commands: lap, stop.\n"
         "Refusing them refuses chrono, which then can no longer be run.\n"
         "Accept chrono with these commands? [y/n] "
+    )
+
+
+def test_a_tool_described_without_a_desktop_entry_names_only_its_descriptions() -> None:
+    consent, shown = answered("y\n")
+    _ = consent.ask(Question(tool=replace(DESCRIBED.tool, desktop=None), commands=()))
+    assert shown.getvalue().splitlines()[1] == (
+        "Accepting it lets the assistant and the bridge use it, and draws up its command sheet from these "
+        "descriptions, without starting it nor asking it anything."
     )
