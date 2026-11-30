@@ -1,5 +1,6 @@
 import logging
 import logging.config
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
@@ -31,10 +32,32 @@ def default_logging(log_file: Path, kept: int) -> dict[str, object]:
     }
 
 
-def apply_logging(config: Mapping[str, object]) -> None:
+def logging_of(log_file: Path, retention: Retention, section: Mapping[str, object] | None) -> Mapping[str, object]:
+    return default_logging(log_file, kept_days(retention)) if section is None else section
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LoggingRefused:
+    reason: str
+
+
+def _configured(config: Mapping[str, object]) -> LoggingRefused | None:
     try:
         logging.config.dictConfig({"version": 1, "disable_existing_loggers": False, **config})
     except ValueError as error:
-        message = f"invalid [logging] section: {error}"
-        raise SystemExit(message) from error
+        return LoggingRefused(reason=f"invalid [logging] section: {error}")
     logging.captureWarnings(capture=True)
+    return None
+
+
+def apply_logging(config: Mapping[str, object]) -> None:
+    refused = _configured(config)
+    if refused is not None:
+        raise SystemExit(refused.reason)
+
+
+def reapply_logging(config: Mapping[str, object], *, running: Mapping[str, object]) -> LoggingRefused | None:
+    refused = _configured(config)
+    if refused is not None:
+        _ = _configured(running)
+    return refused

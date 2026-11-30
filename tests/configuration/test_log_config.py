@@ -6,7 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from voice_bridge.configuration.log_config import apply_logging, default_logging, kept_days
+from voice_bridge.configuration.log_config import (
+    LoggingRefused,
+    apply_logging,
+    default_logging,
+    kept_days,
+    logging_of,
+    reapply_logging,
+)
 
 
 def close_handlers(logger: logging.Logger) -> None:
@@ -86,3 +93,51 @@ def test_warnings_reach_the_log(tmp_path: Path) -> None:
 def test_an_invalid_section_stops_with_a_message_naming_it() -> None:
     with pytest.raises(SystemExit, match=r"^invalid \[logging\] section: "):
         apply_logging({"handlers": {"broken": {"class": "logging.NoSuchHandler"}}})
+
+
+BROKEN: dict[str, object] = {"handlers": {"broken": {"class": "logging.NoSuchHandler"}}}
+
+
+def test_a_reapplied_section_writes_where_it_says(tmp_path: Path) -> None:
+    apply_logging(file_section(tmp_path / "before.log"))
+    _ = reapply_logging(file_section(tmp_path / "after.log"), running=file_section(tmp_path / "before.log"))
+    logging.getLogger("voice_bridge.test").info("a line to find")
+    assert "a line to find" in (tmp_path / "after.log").read_text(encoding="utf-8")
+
+
+def test_a_valid_section_reapplied_is_not_refused(tmp_path: Path) -> None:
+    apply_logging(file_section(tmp_path / "before.log"))
+    assert reapply_logging(file_section(tmp_path / "after.log"), running=file_section(tmp_path / "before.log")) is None
+
+
+def reason_of(refused: LoggingRefused | None) -> str:
+    return "" if refused is None else refused.reason
+
+
+def test_an_invalid_section_reapplied_is_refused_with_a_message_naming_it(tmp_path: Path) -> None:
+    apply_logging(file_section(tmp_path / "before.log"))
+    refused = reapply_logging(BROKEN, running=file_section(tmp_path / "before.log"))
+    assert reason_of(refused).startswith("invalid [logging] section: ")
+
+
+def test_an_invalid_section_reapplied_keeps_the_running_log(tmp_path: Path) -> None:
+    apply_logging(file_section(tmp_path / "before.log"))
+    _ = reapply_logging(BROKEN, running=file_section(tmp_path / "before.log"))
+    logging.getLogger("voice_bridge.test").info("a line to find")
+    assert "a line to find" in (tmp_path / "before.log").read_text(encoding="utf-8")
+
+
+def test_without_a_section_the_default_log_is_used(tmp_path: Path) -> None:
+    assert logging_of(tmp_path / "voice-bridge.log", 30, None) == default_logging(tmp_path / "voice-bridge.log", 30)
+
+
+def test_the_default_log_keeps_the_days_of_its_retention(tmp_path: Path) -> None:
+    assert logging_of(tmp_path / "voice-bridge.log", "forever", None) == default_logging(
+        tmp_path / "voice-bridge.log", 0
+    )
+
+
+def test_a_section_replaces_the_default_log(tmp_path: Path) -> None:
+    assert logging_of(tmp_path / "voice-bridge.log", 30, file_section(tmp_path / "chosen.log")) == file_section(
+        tmp_path / "chosen.log"
+    )
