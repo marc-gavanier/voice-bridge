@@ -470,8 +470,52 @@ class StreamSourceSettings(Section):
     stream: StreamSettings = Field(description="The stream adapter's settings.")
 
 
+class SubsonicSettings(Section):
+    url: HttpUrl = Field(
+        description="The address of a server of the Subsonic API, such as Navidrome, without its `/rest` path."
+    )
+    user: str = Field(description="The user whose library the songs come from.")
+    password: SecretStr = Field(
+        description=(
+            "That user's password, best given as `VOICE_BRIDGE_HOLD_MUSIC__SOURCE__SUBSONIC__PASSWORD` rather "
+            "than in the file; only a token salted afresh for each request is sent, never the password."
+        )
+    )
+    batch: Annotated[int, Field(ge=1, le=500)] = Field(
+        default=50, description="How many random songs are asked at once, at most the 500 Subsonic allows."
+    )
+    genre: str | None = Field(default=None, description="Only songs of this genre; unset, any genre.")
+    from_year: int | None = Field(default=None, description="Only songs from this year on; unset, any year.")
+    to_year: int | None = Field(default=None, description="Only songs up to this year; unset, any year.")
+    music_folder_id: str | None = Field(
+        default=None, description="Only songs of the library's folder with this id; unset, every folder."
+    )
+    stream_format: str | None = Field(
+        default=None,
+        description="The format the server transcodes the songs to, such as `opus` or `mp3`; unset, its own choice.",
+    )
+    max_bit_rate: PositiveInt | None = Field(
+        default=None, description="The highest bit rate, in kbit/s, the server streams at; unset, its own choice."
+    )
+    timeout: PositiveFloat = Field(
+        default=10.0,
+        description=(
+            "Seconds a request to the server, the opening of a song or any read from it may take before the "
+            "rest of the hold falls silent."
+        ),
+    )
+
+
+class SubsonicSourceSettings(Section):
+    adapter: Literal["subsonic"] = Field(
+        default="subsonic", description="Songs drawn at random from a library served with the Subsonic API."
+    )
+    subsonic: SubsonicSettings = Field(description="The Subsonic adapter's settings.")
+
+
 type AudioSourceSettings = Annotated[
-    FileSourceSettings | FolderSourceSettings | StreamSourceSettings, Field(discriminator="adapter")
+    FileSourceSettings | FolderSourceSettings | StreamSourceSettings | SubsonicSourceSettings,
+    Field(discriminator="adapter"),
 ]
 
 
@@ -495,8 +539,9 @@ class HoldMusicSettings(Section):
         description=(
             "Where the music played while you wait for a reply comes from: a file, looped, folders, whose "
             "files play in a shuffled order, each pass through them reshuffled, or a live stream such as a "
-            "radio; the audio is decoded as it plays, and each hold picks up where the last one stopped, "
-            "except a live stream, opened again at each hold. Without it, no music plays."
+            "radio, or the songs of a Subsonic server such as Navidrome, drawn at random; the audio is "
+            "decoded as it plays, and each hold picks up where the last one stopped, except a live stream, "
+            "opened again at each hold. Without it, no music plays."
         ),
     )
 

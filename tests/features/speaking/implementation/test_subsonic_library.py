@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
-from voice_bridge.features.speaking.implementation.subsonic_library import SubsonicLibrary
+from voice_bridge.features.speaking.implementation.subsonic_library import SubsonicLibrary, subsonic_client
 
 RATE = 48000
 SERVER = "https://navidrome.example.org"
@@ -242,3 +242,7 @@ def test_a_salt_is_sixteen_random_hexadecimal_digits_by_default() -> None:
         rate=RATE,
     ).pick()
     assert re.fullmatch(r"[0-9a-f]{16}", stream_of(decoder).params["s"])
+
+
+def test_the_client_gives_up_on_a_request_after_the_timeout_set() -> None:
+    assert subsonic_client(7.0).timeout == httpx.Timeout(7.0)

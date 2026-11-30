@@ -19,6 +19,8 @@ from voice_bridge.configuration.settings import (
     SilenceEndOfTurnSettings,
     SmartTurnEndOfTurnSettings,
     StreamSourceSettings,
+    SubsonicSettings,
+    SubsonicSourceSettings,
 )
 from voice_bridge.configuration.telemetry import run_attributes
 from voice_bridge.entrypoints.recording import chosen_recording
@@ -93,10 +95,12 @@ from voice_bridge.features.speaking.abilities.speak.implementation.speak import 
     voice_of,
     voice_streamed,
 )
+from voice_bridge.features.speaking.domain.subsonic import random_songs_query, transcoding_query
 from voice_bridge.features.speaking.implementation.audio_file import AudioFile
 from voice_bridge.features.speaking.implementation.audio_folder import AudioFolder
 from voice_bridge.features.speaking.implementation.audio_stream import AudioStream
 from voice_bridge.features.speaking.implementation.pyav_decoder import StreamDecoder, decode_audio
+from voice_bridge.features.speaking.implementation.subsonic_library import SubsonicLibrary, subsonic_client
 from voice_bridge.features.transport.abilities.carry.domain.received import Frame
 from voice_bridge.features.transport.abilities.carry.implementation.carry import carry, with_pauses
 from voice_bridge.features.understanding.abilities.understand.implementation.embeddings import load_encoder, router
@@ -268,6 +272,25 @@ async def _route(
             assert_never(each)
 
 
+def _subsonic_library(settings: SubsonicSettings, rate: int) -> SubsonicLibrary:
+    return SubsonicLibrary(
+        url=str(settings.url),
+        user=settings.user,
+        password=settings.password.get_secret_value(),
+        filters=random_songs_query(
+            size=settings.batch,
+            genre=settings.genre,
+            from_year=settings.from_year,
+            to_year=settings.to_year,
+            music_folder_id=settings.music_folder_id,
+        ),
+        transcoding=transcoding_query(stream_format=settings.stream_format, max_bit_rate=settings.max_bit_rate),
+        http=subsonic_client(settings.timeout),
+        decode=StreamDecoder(timeout=settings.timeout),
+        rate=rate,
+    )
+
+
 def audio_source(settings: AudioSourceSettings, rate: int) -> AudioSource:
     match settings:
         case FileSourceSettings(file=file):
@@ -276,6 +299,8 @@ def audio_source(settings: AudioSourceSettings, rate: int) -> AudioSource:
             return AudioFolder(directories=folder.directories, decode=decode_audio, rate=rate)
         case StreamSourceSettings(stream=stream):
             return AudioStream(url=str(stream.url), decode=StreamDecoder(timeout=stream.timeout), rate=rate)
+        case SubsonicSourceSettings(subsonic=subsonic):
+            return _subsonic_library(subsonic, rate)
         case _:
             assert_never(settings)
 
@@ -288,6 +313,8 @@ def _location(settings: AudioSourceSettings) -> str:
             return ", ".join(directory.name for directory in folder.directories)
         case StreamSourceSettings(stream=stream):
             return f"{stream.url.host}{stream.url.path or ''}"
+        case SubsonicSourceSettings(subsonic=subsonic):
+            return f"{subsonic.url.host}, as {subsonic.user}"
         case _:
             assert_never(settings)
 

@@ -38,6 +38,8 @@ from voice_bridge.configuration.settings import (
     SmartTurnSettings,
     StreamSettings,
     StreamSourceSettings,
+    SubsonicSettings,
+    SubsonicSourceSettings,
     ToolSettings,
     ToolSoundSettings,
     VoiceActivitySettings,
@@ -100,6 +102,15 @@ adapter = "stream"
 
 [hold_music.source.stream]
 url = "https://icecast.example.org/radio.mp3"
+"""
+
+HOLD_MUSIC_SUBSONIC = """
+[hold_music.source]
+adapter = "subsonic"
+
+[hold_music.source.subsonic]
+url = "https://navidrome.example.org"
+user = "marc"
 """
 
 EXAMPLE = Path(__file__).parents[2] / "config.example.toml"
@@ -581,6 +592,49 @@ def test_a_stream_that_is_not_http_stops_the_start(tmp_path: Path) -> None:
     _ = path.write_text(MINIMAL + HOLD_MUSIC_STREAM.replace("https://", "ftp://"), encoding="utf-8")
     with pytest.raises(ValidationError, match="URL scheme"):
         _ = load_settings(path)
+
+
+def subsonic_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SubsonicSettings:
+    monkeypatch.setenv("VOICE_BRIDGE_HOLD_MUSIC__SOURCE__SUBSONIC__PASSWORD", "sesame")
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + HOLD_MUSIC_SUBSONIC, encoding="utf-8")
+    match load_settings(path).hold_music.source:
+        case SubsonicSourceSettings(subsonic=subsonic):
+            return subsonic
+        case other:
+            pytest.fail(f"the source is {other!r}")
+
+
+def test_the_hold_music_comes_from_a_subsonic_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert subsonic_source(tmp_path, monkeypatch).url == HttpUrl("https://navidrome.example.org")
+
+
+def test_the_subsonic_password_is_read_from_the_environment_beside_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert subsonic_source(tmp_path, monkeypatch).password.get_secret_value() == "sesame"
+
+
+def test_the_subsonic_password_is_never_shown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert "sesame" not in repr(subsonic_source(tmp_path, monkeypatch))
+
+
+def test_a_subsonic_server_without_a_password_stops_the_start(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + HOLD_MUSIC_SUBSONIC, encoding="utf-8")
+    with pytest.raises(ValidationError, match="password"):
+        _ = load_settings(path)
+
+
+def test_random_songs_come_by_batches_of_fifty_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert subsonic_source(tmp_path, monkeypatch).batch == 50
+
+
+def test_a_batch_of_more_than_the_five_hundred_songs_subsonic_allows_stops_the_start() -> None:
+    with pytest.raises(ValidationError, match="batch"):
+        _ = SubsonicSettings.model_validate(
+            {"url": "https://navidrome.example.org", "user": "marc", "password": "sesame", "batch": 501}
+        )
 
 
 def test_the_hold_musics_file_path_is_read_from_the_environment(

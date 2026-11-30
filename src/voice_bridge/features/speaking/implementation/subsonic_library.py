@@ -24,6 +24,10 @@ CLIENT: Final = "voice-bridge"
 JSON: Final = TypeAdapter[JsonValue](JsonValue)
 
 
+def subsonic_client(timeout: float) -> httpx.Client:
+    return httpx.Client(timeout=timeout)
+
+
 def _salt() -> str:
     return secrets.token_hex(8)
 
