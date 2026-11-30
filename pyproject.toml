@@ -190,6 +190,112 @@ type = "protected"
 protected_modules = ["voice_bridge.features.*.implementation"]
 allowed_importers = ["voice_bridge.entrypoints", "voice_bridge.features.*.abilities.*.implementation"]
 
+[[tool.importlinter.contracts]]
+name = "Only the Mumble adapter imports pymumble-rev and its Opus codec"
+type = "protected"
+protected_modules = ["pymumble_rev"]
+allowed_importers = [
+    "voice_bridge.features.transport.abilities.carry.implementation.mumble",
+    "voice_bridge.features.transport.abilities.carry.implementation.mumble_connection",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the faster-whisper adapter imports faster-whisper"
+type = "protected"
+protected_modules = ["faster_whisper"]
+allowed_importers = [
+    "voice_bridge.features.hearing.abilities.transcribe.implementation.whisper",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the adapters that run an ONNX model import ONNX Runtime"
+type = "protected"
+protected_modules = ["onnxruntime"]
+allowed_importers = [
+    "voice_bridge.features.hearing.abilities.listen.implementation.silero",
+    "voice_bridge.features.hearing.abilities.listen.implementation.smart_turn",
+    "voice_bridge.features.understanding.abilities.understand.implementation.embeddings",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the adapters that download from Hugging Face import its hub client"
+type = "protected"
+protected_modules = ["huggingface_hub"]
+allowed_importers = [
+    "voice_bridge.features.hearing.abilities.listen.implementation.smart_turn",
+    "voice_bridge.features.understanding.abilities.understand.implementation.embeddings",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the Smart Turn adapter imports transformers"
+type = "protected"
+protected_modules = ["transformers"]
+allowed_importers = [
+    "voice_bridge.features.hearing.abilities.listen.implementation.smart_turn",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the encoder adapter imports tokenizers"
+type = "protected"
+protected_modules = ["tokenizers"]
+allowed_importers = [
+    "voice_bridge.features.understanding.abilities.understand.implementation.embeddings",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the Silero adapter imports pooch"
+type = "protected"
+protected_modules = ["pooch"]
+allowed_importers = [
+    "voice_bridge.features.hearing.abilities.listen.implementation.silero",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the FFmpeg adapters import PyAV"
+type = "protected"
+protected_modules = ["av"]
+allowed_importers = [
+    "voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects",
+    "voice_bridge.features.speaking.implementation.pyav_decoder",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the OpenAI speech adapter imports its HTTP client"
+type = "protected"
+protected_modules = ["httpx"]
+allowed_importers = [
+    "voice_bridge.features.speaking.abilities.speak.implementation.openai_speech",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the RapidFuzz adapter imports RapidFuzz"
+type = "protected"
+protected_modules = ["rapidfuzz"]
+allowed_importers = [
+    "voice_bridge.features.hearing.abilities.transcribe.implementation.rapidfuzz_likeness",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the audio library and adapters import numpy and soxr"
+type = "protected"
+protected_modules = ["numpy", "soxr"]
+allowed_importers = [
+    "voice_bridge.libraries.audio",
+    "voice_bridge.features.*.implementation",
+    "voice_bridge.features.*.abilities.*.implementation",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the Claude Code adapter imports the Claude Code library"
+type = "protected"
+protected_modules = ["voice_bridge.libraries.claude_code"]
+allowed_importers = [
+    "voice_bridge.features.conversation.abilities.hold_conversation.implementation.claude_tools",
+]
+ignore_imports = [
+    "voice_bridge.entrypoints.claude_settings -> voice_bridge.libraries.claude_code.*",
+]
+
 [tool.deptry]
 known_first_party = ["voice_bridge"]
 
