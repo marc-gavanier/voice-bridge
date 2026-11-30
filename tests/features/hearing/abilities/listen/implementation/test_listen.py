@@ -1,6 +1,6 @@
 import wave
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import reduce
 from pathlib import Path
 
@@ -18,12 +18,22 @@ from voice_bridge.features.hearing.abilities.listen.domain.heard import (
 from voice_bridge.features.hearing.abilities.listen.domain.ports import VoiceDetector
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing
 from voice_bridge.features.hearing.abilities.listen.implementation.listen import Ears, advance, listen
-from voice_bridge.features.hearing.domain.utterance import Dismissed, Listening, UtteranceRules
+from voice_bridge.features.hearing.domain.utterance import NOTHING_HEARD, Dismissed, Listening, UtteranceRules
 
 RATE = 48000
 PACKET_BYTES = 1920
 SPEECH = Path(__file__).parents[5] / "fixtures" / "speech.wav"
 ANY_VOLUME = Voicing(volume_threshold=0.0, probability=0.5)
+RULES = UtteranceRules(
+    silence=0.8,
+    longest=30.0,
+    shortest_voice=0.3,
+    preroll=0.3,
+    barge_in=0.5,
+    barge_window=1.0,
+    short_pause=None,
+    unfinished_silence=None,
+)
 
 
 def scoring(probability: float) -> VoiceDetector:
@@ -40,7 +50,7 @@ class RecordingDetector:
 
 
 def ears(detector: VoiceDetector, voicing: Voicing = ANY_VOLUME, turn: Turn | None = None) -> Ears:
-    rules = UtteranceRules() if turn is None else UtteranceRules(short_pause=0.2)
+    rules = RULES if turn is None else replace(RULES, short_pause=0.2)
     return Ears(detector=detector, voicing=voicing, rules=rules, rate=RATE, turn=turn)
 
 
@@ -83,7 +93,7 @@ def heard(ticks: list[Tick], ears: Ears = EARS) -> tuple[Heard, ...]:
         state, reported = advance(ears, result[0], tick[0], tick[1])
         return state, (*result[1], *reported)
 
-    return reduce(step, ticks, (Listening(), ()))[1]
+    return reduce(step, ticks, (NOTHING_HEARD, ()))[1]
 
 
 def test_speech_is_reported_first_as_starting_then_as_speaking() -> None:
@@ -117,7 +127,7 @@ def test_the_detector_scores_the_audio_of_each_packet() -> None:
 
 
 def test_a_pause_alone_is_never_reported() -> None:
-    assert advance(EARS, Listening(), None, 1.0)[1] == ()
+    assert advance(EARS, NOTHING_HEARD, None, 1.0)[1] == ()
 
 
 async def ticks_of(ticks: list[Tick]) -> AsyncIterator[Received | None]:

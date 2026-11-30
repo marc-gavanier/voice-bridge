@@ -1,3 +1,4 @@
+from dataclasses import replace
 from functools import reduce
 
 from voice_bridge.features.hearing.abilities.listen.domain.heard import (
@@ -11,10 +12,19 @@ from voice_bridge.features.hearing.abilities.listen.domain.heard import (
     paused,
 )
 from voice_bridge.features.hearing.abilities.listen.domain.ports import Judge
-from voice_bridge.features.hearing.domain.utterance import Dismissed, Frame, Listening, UtteranceRules
+from voice_bridge.features.hearing.domain.utterance import NOTHING_HEARD, Dismissed, Frame, Listening, UtteranceRules
 
-RULES = UtteranceRules()
-TURN_RULES = UtteranceRules(short_pause=0.2)
+RULES = UtteranceRules(
+    silence=0.8,
+    longest=30.0,
+    shortest_voice=0.3,
+    preroll=0.3,
+    barge_in=0.5,
+    barge_window=1.0,
+    short_pause=None,
+    unfinished_silence=None,
+)
+TURN_RULES = replace(RULES, short_pause=0.2)
 
 type Result = tuple[Listening, tuple[Heard, ...]]
 
@@ -35,7 +45,7 @@ def listened(frames: list[Frame], rules: UtteranceRules = RULES, turn: Turn | No
     def step(result: Result, frame: Frame) -> Result:
         return heard_frame(result[0], frame, rules, turn)
 
-    return reduce(step, frames, (Listening(), ()))
+    return reduce(step, frames, (NOTHING_HEARD, ()))
 
 
 def judging(probability: float) -> Turn:
@@ -93,7 +103,7 @@ def test_a_short_pause_keeps_listening() -> None:
 
 
 def test_a_pause_without_voice_is_not_reported() -> None:
-    assert paused(Listening(), 5.0, RULES, None) == (Listening(), ())
+    assert paused(NOTHING_HEARD, 5.0, RULES, None) == (NOTHING_HEARD, ())
 
 
 def test_a_finished_turn_ends_the_utterance_after_a_short_pause() -> None:

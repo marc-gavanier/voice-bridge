@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 from voice_bridge.features.hearing.abilities.listen.domain.heard import Heard, Turn, heard_frame, paused
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing, is_voiced
-from voice_bridge.features.hearing.domain.utterance import Frame, Listening, UtteranceRules
+from voice_bridge.features.hearing.domain.utterance import NOTHING_HEARD, Frame, Listening, UtteranceRules
 from voice_bridge.libraries.audio.pcm import duration, level
 
 if TYPE_CHECKING:
@@ -42,7 +42,7 @@ async def listen(
     report: Callable[[Heard], Awaitable[None]],
     clock: Callable[[], float],
 ) -> None:
-    state = Listening()
+    state = NOTHING_HEARD
     async for tick in ticks:
         state, heard = advance(ears, state, tick, clock())
         for each in heard:

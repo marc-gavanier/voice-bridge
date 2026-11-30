@@ -12,14 +12,14 @@ class Frame:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UtteranceRules:
-    silence: float = 0.8
-    longest: float = 30.0
-    shortest_voice: float = 0.3
-    preroll: float = 0.3
-    barge_in: float = 0.5
-    barge_window: float = 1.0
-    short_pause: float | None = None
-    unfinished_silence: float | None = None
+    silence: float
+    longest: float
+    shortest_voice: float
+    preroll: float
+    barge_in: float
+    barge_window: float
+    short_pause: float | None
+    unfinished_silence: float | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -39,12 +39,15 @@ type Closing = Kept | Dismissed
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Listening:
-    utterance: tuple[Frame, ...] = ()
-    preroll: tuple[Frame, ...] = ()
-    recent: tuple[Frame, ...] = ()
-    last_voice_at: float | None = None
-    checked_at: float | None = None
-    unfinished_at: float | None = None
+    utterance: tuple[Frame, ...]
+    preroll: tuple[Frame, ...]
+    recent: tuple[Frame, ...]
+    last_voice_at: float | None
+    checked_at: float | None
+    unfinished_at: float | None
+
+
+NOTHING_HEARD = Listening(utterance=(), preroll=(), recent=(), last_voice_at=None, checked_at=None, unfinished_at=None)
 
 
 def _duration(frames: tuple[Frame, ...]) -> float:
@@ -113,9 +116,7 @@ def _is_over(state: Listening, now: float, rules: UtteranceRules) -> bool:
     return silent_for(state, now) > _silence(state, rules) or _duration(state.utterance) >= rules.longest
 
 
-def close(
-    state: Listening, now: float, rules: UtteranceRules, *, finished: bool = False
-) -> tuple[Listening, Closing | None]:
+def close(state: Listening, now: float, rules: UtteranceRules, *, finished: bool) -> tuple[Listening, Closing | None]:
     if not state.utterance or not (finished or _is_over(state, now, rules)):
         return state, None
     voice = _voice_duration(state.utterance)

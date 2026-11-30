@@ -1,8 +1,10 @@
+from dataclasses import replace
 from functools import reduce
 
 import pytest
 
 from voice_bridge.features.hearing.domain.utterance import (
+    NOTHING_HEARD,
     Closing,
     Dismissed,
     Frame,
@@ -19,7 +21,17 @@ from voice_bridge.features.hearing.domain.utterance import (
 
 PACKET = 0.02
 PACKET_BYTES = 1920
-RULES = UtteranceRules(silence=0.8, longest=30.0, shortest_voice=0.2, preroll=0.1, barge_in=0.1, barge_window=1.0)
+SETTINGS_RULES = UtteranceRules(
+    silence=0.8,
+    longest=30.0,
+    shortest_voice=0.3,
+    preroll=0.3,
+    barge_in=0.5,
+    barge_window=1.0,
+    short_pause=None,
+    unfinished_silence=None,
+)
+RULES = replace(SETTINGS_RULES, shortest_voice=0.2, preroll=0.1, barge_in=0.1)
 
 
 def frame(*, voiced: bool, at: float) -> Frame:
@@ -29,7 +41,7 @@ def frame(*, voiced: bool, at: float) -> Frame:
 def listen(*runs: tuple[bool, int], rules: UtteranceRules = RULES) -> tuple[Listening, float]:
     voicing = [voiced for voiced, count in runs for _ in range(count)]
     frames = [frame(voiced=voiced, at=(index + 1) * PACKET) for index, voiced in enumerate(voicing)]
-    return reduce(lambda state, each: hear(state, each, rules), frames, Listening()), len(frames) * PACKET
+    return reduce(lambda state, each: hear(state, each, rules), frames, NOTHING_HEARD), len(frames) * PACKET
 
 
 VOICE, SILENCE = True, False
@@ -37,7 +49,7 @@ VOICE, SILENCE = True, False
 
 def closed(*runs: tuple[bool, int], rules: UtteranceRules = RULES) -> Closing | None:
     state, now = listen(*runs, rules=rules)
-    return close(state, now, rules)[1]
+    return close(state, now, rules, finished=False)[1]
 
 
 def test_nothing_is_closed_while_the_speaker_talks() -> None:
@@ -58,7 +70,7 @@ def test_the_utterance_holds_all_the_voice() -> None:
 
 def test_an_utterance_is_closed_only_once() -> None:
     state, now = listen((VOICE, 50), (SILENCE, 45))
-    assert close(close(state, now, RULES)[0], now, RULES)[1] is None
+    assert close(close(state, now, RULES, finished=False)[0], now, RULES, finished=False)[1] is None
 
 
 def test_a_short_noise_is_dismissed() -> None:
@@ -90,7 +102,7 @@ def test_the_utterance_keeps_the_audio_just_before_the_voice() -> None:
 
 
 def test_a_long_speech_is_closed_at_the_longest_duration() -> None:
-    assert closed((VOICE, 60), rules=UtteranceRules(longest=1.0, shortest_voice=0.2)) is not None
+    assert closed((VOICE, 60), rules=replace(SETTINGS_RULES, longest=1.0, shortest_voice=0.2)) is not None
 
 
 def test_a_brief_voice_is_not_speaking_yet() -> None:
@@ -107,23 +119,32 @@ def test_speaking_stops_after_a_long_silence() -> None:
 
 def test_speaking_tolerates_short_dips_between_syllables() -> None:
     dips = [(VOICE, 4), (SILENCE, 1)] * 8
-    assert is_speaking(listen(*dips, rules=UtteranceRules())[0], UtteranceRules())
+    assert is_speaking(listen(*dips, rules=SETTINGS_RULES)[0], SETTINGS_RULES)
 
 
 def test_by_default_speaking_needs_more_than_four_tenths_of_a_second() -> None:
-    assert not is_speaking(listen((VOICE, 20), rules=UtteranceRules())[0], UtteranceRules())
+    assert not is_speaking(listen((VOICE, 20), rules=SETTINGS_RULES)[0], SETTINGS_RULES)
 
 
 def test_by_default_half_a_second_of_voice_is_speaking() -> None:
-    assert is_speaking(listen((VOICE, 25), rules=UtteranceRules())[0], UtteranceRules())
+    assert is_speaking(listen((VOICE, 25), rules=SETTINGS_RULES)[0], SETTINGS_RULES)
 
 
 def test_a_lone_packet_long_after_the_speaker_stopped_is_not_speaking() -> None:
-    state, _ = listen((VOICE, 25), rules=UtteranceRules())
-    assert not is_speaking(hear(state, frame(voiced=True, at=3.0), UtteranceRules()), UtteranceRules())
+    state, _ = listen((VOICE, 25), rules=SETTINGS_RULES)
+    assert not is_speaking(hear(state, frame(voiced=True, at=3.0), SETTINGS_RULES), SETTINGS_RULES)
 
 
-QUARTER = UtteranceRules(silence=0.5, longest=1.0, shortest_voice=0.5, preroll=0.5, barge_in=0.5, barge_window=1.0)
+QUARTER = UtteranceRules(
+    silence=0.5,
+    longest=1.0,
+    shortest_voice=0.5,
+    preroll=0.5,
+    barge_in=0.5,
+    barge_window=1.0,
+    short_pause=None,
+    unfinished_silence=None,
+)
 
 
 def quarter(*, voiced: bool, at: float, pcm: bytes = b"\x01\x00") -> Frame:
@@ -135,7 +156,7 @@ def quarters(*moments: float, voiced: bool, pcm: bytes = b"\x01\x00") -> tuple[F
 
 
 def heard_quarters(*frames: Frame) -> Listening:
-    return reduce(lambda state, each: hear(state, each, QUARTER), frames, Listening())
+    return reduce(lambda state, each: hear(state, each, QUARTER), frames, NOTHING_HEARD)
 
 
 def test_the_preroll_keeps_just_enough_audio_before_the_voice() -> None:
@@ -159,34 +180,39 @@ def test_a_frame_exactly_one_window_old_no_longer_counts_as_recent() -> None:
 
 
 def test_an_utterance_goes_on_at_exactly_the_silence() -> None:
-    assert close(heard_quarters(quarter(voiced=True, at=0.25), quarter(voiced=True, at=0.5)), 1.0, QUARTER)[1] is None
+    assert (
+        close(
+            heard_quarters(quarter(voiced=True, at=0.25), quarter(voiced=True, at=0.5)), 1.0, QUARTER, finished=False
+        )[1]
+        is None
+    )
 
 
 def test_an_utterance_reaching_exactly_the_longest_duration_is_closed() -> None:
-    assert close(heard_quarters(*quarters(0.25, 0.5, 0.75, 1.0, voiced=True)), 1.0, QUARTER)[1] == Kept(
+    assert close(heard_quarters(*quarters(0.25, 0.5, 0.75, 1.0, voiced=True)), 1.0, QUARTER, finished=False)[1] == Kept(
         pcm=b"\x01\x00" * 4, ended=1.0
     )
 
 
 def test_exactly_the_shortest_voice_is_an_utterance() -> None:
     state = heard_quarters(quarter(voiced=True, at=0.25, pcm=b"a"), quarter(voiced=True, at=0.5, pcm=b"b"))
-    assert close(state, 2.0, QUARTER)[1] == Kept(pcm=b"ab", ended=0.5)
+    assert close(state, 2.0, QUARTER, finished=False)[1] == Kept(pcm=b"ab", ended=0.5)
 
 
 def test_closing_an_utterance_empties_it() -> None:
     state = heard_quarters(quarter(voiced=True, at=0.25), quarter(voiced=True, at=0.5))
-    assert close(state, 2.0, QUARTER)[0].utterance == ()
+    assert close(state, 2.0, QUARTER, finished=False)[0].utterance == ()
 
 
-WIDE_WINDOW = UtteranceRules(silence=0.8, barge_in=0.5, barge_window=5.0)
+WIDE_WINDOW = replace(SETTINGS_RULES, barge_window=5.0)
 
 
 def test_the_voice_of_a_closed_utterance_no_longer_counts_towards_an_interruption() -> None:
     state, now = listen((VOICE, 30), (SILENCE, 45), rules=WIDE_WINDOW)
-    assert not is_speaking(close(state, now, WIDE_WINDOW)[0], WIDE_WINDOW)
+    assert not is_speaking(close(state, now, WIDE_WINDOW, finished=False)[0], WIDE_WINDOW)
 
 
-TURNS = UtteranceRules(silence=0.8, shortest_voice=0.2, short_pause=0.2)
+TURNS = replace(SETTINGS_RULES, shortest_voice=0.2, short_pause=0.2)
 
 
 def awaits_check(*runs: tuple[bool, int], rules: UtteranceRules = TURNS) -> bool:
@@ -244,7 +270,7 @@ def test_a_finished_turn_without_an_utterance_closes_nothing() -> None:
     assert close(state, now, TURNS, finished=True)[1] is None
 
 
-PATIENT = UtteranceRules(silence=0.8, shortest_voice=0.2, short_pause=0.2, unfinished_silence=2.0)
+PATIENT = replace(SETTINGS_RULES, shortest_voice=0.2, short_pause=0.2, unfinished_silence=2.0)
 
 
 def unfinished(rules: UtteranceRules = PATIENT) -> tuple[Listening, float]:
@@ -254,28 +280,28 @@ def unfinished(rules: UtteranceRules = PATIENT) -> tuple[Listening, float]:
 
 def test_an_unfinished_turn_outlasts_the_silence() -> None:
     state, now = unfinished()
-    assert close(state, now + 0.7, PATIENT)[1] is None
+    assert close(state, now + 0.7, PATIENT, finished=False)[1] is None
 
 
 def test_an_unfinished_turn_ends_after_the_unfinished_silence() -> None:
     state, now = unfinished()
-    assert isinstance(close(state, now + 1.9, PATIENT)[1], Kept)
+    assert isinstance(close(state, now + 1.9, PATIENT, finished=False)[1], Kept)
 
 
 def test_without_an_unfinished_silence_the_silence_still_ends_an_unfinished_turn() -> None:
     state, now = unfinished(TURNS)
-    assert isinstance(close(state, now + 0.7, TURNS)[1], Kept)
+    assert isinstance(close(state, now + 0.7, TURNS, finished=False)[1], Kept)
 
 
 def test_a_finished_judgement_keeps_the_usual_silence() -> None:
     state, now = listen((VOICE, 50), (SILENCE, 11), rules=PATIENT)
-    assert isinstance(close(turn_checked(state, finished=True), now + 0.7, PATIENT)[1], Kept)
+    assert isinstance(close(turn_checked(state, finished=True), now + 0.7, PATIENT, finished=False)[1], Kept)
 
 
 def test_new_words_after_an_unfinished_turn_bring_back_the_usual_silence() -> None:
     state, now = unfinished()
     resumed = hear(state, frame(voiced=True, at=now + PACKET), PATIENT)
-    assert isinstance(close(resumed, now + PACKET + 0.9, PATIENT)[1], Kept)
+    assert isinstance(close(resumed, now + PACKET + 0.9, PATIENT, finished=False)[1], Kept)
 
 
 def test_no_silence_is_counted_before_any_voice() -> None:
@@ -283,4 +309,6 @@ def test_no_silence_is_counted_before_any_voice() -> None:
 
 
 def test_a_pause_of_exactly_the_short_pause_calls_for_a_turn_check() -> None:
-    assert needs_turn_check(heard_quarters(quarter(voiced=True, at=1.0)), 1.25, UtteranceRules(short_pause=0.25))
+    assert needs_turn_check(
+        heard_quarters(quarter(voiced=True, at=1.0)), 1.25, replace(SETTINGS_RULES, short_pause=0.25)
+    )
