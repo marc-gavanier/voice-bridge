@@ -1,7 +1,7 @@
 # ADR-060 — Each push that changes a rule opens one issue, reviewed after the fact
 
 **Date**: 2026-11-30
-**Status**: proposed
+**Status**: accepted
 
 ## Context
 
