@@ -1,12 +1,8 @@
 import secrets
-import subprocess
-from collections.abc import AsyncIterator, Callable, Mapping
-from pathlib import Path
+from collections.abc import Callable, Mapping
 from typing import Final
 
-import anyio
 import pytest
-from anyio.abc import ByteReceiveStream
 from dbus_fast import Message, MessageType
 from dbus_fast.aio import MessageBus
 
@@ -48,32 +44,6 @@ RECORDED: Final = {
     "/org/mpris": f"{HEADER}<node><node name='MediaPlayer2'/></node>",
     "/org/mpris/MediaPlayer2": MPRIS,
 }
-
-
-def configuration(directory: Path, address: str) -> Path:
-    path = directory / "bus.conf"
-    parts = (
-        "<!DOCTYPE busconfig PUBLIC '-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN'",
-        " 'http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd'>",
-        f"<busconfig><type>session</type><listen>{address}</listen><auth>EXTERNAL</auth>",
-        "<policy context='default'><allow send_destination='*'/><allow receive_sender='*'/><allow own='*'/>",
-        "</policy></busconfig>",
-    )
-    _ = path.write_text("".join(parts), encoding="utf-8")
-    return path
-
-
-@pytest.fixture
-async def bus(tmp_path: Path) -> AsyncIterator[str]:
-    address = f"unix:abstract=voice-bridge-test-{secrets.token_hex(8)}"
-    command = ["dbus-daemon", "--nofork", f"--config-file={configuration(tmp_path, address)}", "--print-address"]
-    async with await anyio.open_process(command, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as daemon:
-        stdout: ByteReceiveStream | None = daemon.stdout
-        assert stdout is not None
-        with anyio.fail_after(PATIENCE):
-            printed = await stdout.receive()
-        yield printed.decode().strip()
-        daemon.terminate()
 
 
 def answering(recorded: Mapping[str, str]) -> Callable[[Message], Message | bool | None]:
