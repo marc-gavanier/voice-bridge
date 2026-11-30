@@ -532,7 +532,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
 
         async def greet() -> None:
             await engine.wait_until_ready()
-            await events_in.send(Asked(sentences=sentences_of(greeting)))
+            await events_in.send(Asked(sentences=sentences_of(greeting), ending=False))
             acknowledging = cached("acknowledgements")
             await record_acknowledgements(
                 clips,

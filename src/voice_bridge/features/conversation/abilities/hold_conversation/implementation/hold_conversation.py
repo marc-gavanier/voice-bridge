@@ -14,7 +14,6 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     AwaitSilence,
     CancelSynthesis,
     Command,
-    Conversation,
     Event,
     Forward,
     HoldLasted,
@@ -33,6 +32,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Synthesized,
     Voiced,
     WarnVoiceLost,
+    new_conversation,
     step,
 )
 from voice_bridge.features.conversation.domain.turn_trace import (
@@ -333,7 +333,7 @@ async def _run(
 
 
 async def hold_conversation(mouth: Mouth, events: AsyncIterable[Event], emit: ObjectSendStream[Event]) -> None:
-    state = Conversation(
+    state = new_conversation(
         settle=mouth.settle,
         hold_music_delay=mouth.hold_music_delay,
         unanswered=mouth.unanswered,

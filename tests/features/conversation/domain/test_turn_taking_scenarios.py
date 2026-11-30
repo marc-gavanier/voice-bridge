@@ -39,9 +39,15 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Voiced,
     VoiceDetected,
     WarnVoiceLost,
+    new_conversation,
     step,
     unspoken,
 )
+
+
+def plain_words(text: str, *, at: float) -> Transcribed:
+    return Transcribed(text=text, at=at, noise=False, stops=False, answered=False, approving=False)
+
 
 scenarios("turn_taking.feature")
 
@@ -108,22 +114,29 @@ def recording(name: str) -> Recording:
 
 @given("the assistant is silent", target_fixture="turn")
 def claude_is_silent() -> Turn:
-    return Turn(state=Conversation())
+    return Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0))
 
 
 @given("the assistant has not answered since the bridge started", target_fixture="turn")
 def claude_code_has_not_answered() -> Turn:
-    return Turn(state=Conversation(unanswered=(UNANSWERED,), unanswered_after=10.0))
+    return Turn(
+        state=new_conversation(unanswered=(UNANSWERED,), unanswered_after=10.0, settle=0.0, hold_music_delay=0.0)
+    )
 
 
 def unanswered_words(state: Conversation) -> Turn:
-    said = after(Turn(state=state), Transcribed(text="Where are we?", at=SILENT_AT))
+    said = after(
+        Turn(state=state),
+        plain_words("Where are we?", at=SILENT_AT),
+    )
     return after(said, SilenceLasted(ticket=latest_silence(said), at=SILENT_AT))
 
 
 @given("the speaker's words reached an assistant that never answered", target_fixture="turn")
 def words_reached_a_claude_code_that_never_answered() -> Turn:
-    return unanswered_words(Conversation(unanswered=(UNANSWERED,), unanswered_after=10.0))
+    return unanswered_words(
+        new_conversation(unanswered=(UNANSWERED,), unanswered_after=10.0, settle=0.0, hold_music_delay=0.0)
+    )
 
 
 @given(
@@ -131,7 +144,9 @@ def words_reached_a_claude_code_that_never_answered() -> Turn:
     target_fixture="turn",
 )
 def words_reached_a_claude_code_that_never_answered_with_a_long_wait() -> Turn:
-    return unanswered_words(Conversation(unanswered=(UNANSWERED,), unanswered_after=10.0, hold_music_delay=60.0))
+    return unanswered_words(
+        new_conversation(unanswered=(UNANSWERED,), unanswered_after=10.0, hold_music_delay=60.0, settle=0.0)
+    )
 
 
 @given("the assistant told the bridge it works", target_fixture="turn")
@@ -156,7 +171,10 @@ def the_wait_for_the_earlier_words_goes_on(turn: Turn) -> Turn:
 
 @given(parsers.parse('the assistant is replying "{first}" then "{second}"'), target_fixture="turn")
 def claude_is_replying(first: str, second: str) -> Turn:
-    asked = after(Turn(state=Conversation()), Asked(sentences=(first, second)))
+    asked = after(
+        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Asked(sentences=(first, second), ending=False),
+    )
     return whole_voice(asked, ticket=synthesizing_ticket(asked), pcm=b"", duration=3.0, at=0.0)
 
 
@@ -167,7 +185,10 @@ def the_speaker_cut_claude_off(turn: Turn) -> Turn:
 
 @given("the speaker is talking", target_fixture="turn")
 def the_speaker_is_talking() -> Turn:
-    return after(Turn(state=Conversation()), VoiceDetected(at=SPEAKING_AT))
+    return after(
+        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        VoiceDetected(at=SPEAKING_AT),
+    )
 
 
 @given("the speaker started talking", target_fixture="turn")
@@ -182,11 +203,11 @@ def claudes_voice_was_ready(turn: Turn, sentence: str) -> Turn:
 
 @given(parsers.re(r'the assistant replied "(?P<sentence>[^"]*)"$'), target_fixture="turn")
 def claude_replied(turn: Turn, sentence: str) -> Turn:
-    return after(turn, Asked(sentences=(sentence,)))
+    return after(turn, Asked(sentences=(sentence,), ending=False))
 
 
 def voiced(turn: Turn, sentence: str, duration: float) -> Turn:
-    asked = after(turn, Asked(sentences=(sentence,)))
+    asked = after(turn, Asked(sentences=(sentence,), ending=False))
     ticket = next(command.ticket for command in asked.commands if isinstance(command, Synthesize))
     return whole_voice(asked, ticket=ticket, pcm=b"", duration=duration, at=SPEAKING_AT)
 
@@ -202,7 +223,10 @@ def claude_is_saying(turn: Turn, sentence: str) -> Turn:
 
 
 def working_on(words: str) -> Turn:
-    said = after(Turn(state=Conversation()), Transcribed(text=words, at=SILENT_AT))
+    said = after(
+        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        plain_words(words, at=SILENT_AT),
+    )
     return after(said, SilenceLasted(ticket=latest_silence(said), at=SILENT_AT))
 
 
@@ -213,7 +237,7 @@ def claude_is_working_on(words: str) -> Turn:
 
 @given(parsers.parse('the assistant replied "{first}" then "{second}"'), target_fixture="turn")
 def claude_replied_two_sentences(turn: Turn, first: str, second: str) -> Turn:
-    return after(turn, Asked(sentences=(first, second)))
+    return after(turn, Asked(sentences=(first, second), ending=False))
 
 
 @given("the assistant is done", target_fixture="turn")
@@ -228,7 +252,10 @@ def claude_is_done(turn: Turn) -> Turn:
 
 @given("the assistant started working on its own", target_fixture="turn")
 def claude_started_working_on_its_own() -> Turn:
-    return after(Turn(state=Conversation()), AssistantBusy(at=SILENT_AT))
+    return after(
+        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        AssistantBusy(at=SILENT_AT),
+    )
 
 
 @when("the assistant starts working on its own", target_fixture="turn")
@@ -249,7 +276,7 @@ def claude_is_saying_goodbye(turn: Turn, sentence: str) -> Turn:
 
 @given("the speaker only made a noise", target_fixture="turn")
 def the_speaker_made_a_noise(turn: Turn) -> Turn:
-    return after(turn, Transcribed(text="", at=SILENT_AT, noise=True))
+    return after(turn, Transcribed(text="", at=SILENT_AT, noise=True, stops=False, answered=False, approving=False))
 
 
 @given("the speaker made a sound too short to be heard", target_fixture="turn")
@@ -372,12 +399,12 @@ def the_warning_comes_before(turn: Turn, sentence: str) -> None:
 
 @given(parsers.parse('the speaker said "{words}"'), target_fixture="turn")
 def the_speaker_said(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=SILENT_AT))
+    return after(turn, plain_words(words, at=SILENT_AT))
 
 
 @given(parsers.parse('the speaker said "{words}", which its acknowledgement answers'), target_fixture="turn")
 def the_speaker_said_words_the_acknowledgement_answers(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=SILENT_AT, answered=True))
+    return after(turn, Transcribed(text=words, at=SILENT_AT, answered=True, noise=False, stops=False, approving=False))
 
 
 @given(parsers.parse('the speaker asked to stop with "{words}"'), target_fixture="turn")
@@ -387,7 +414,7 @@ def the_speaker_asked_to_stop(turn: Turn, words: str) -> Turn:
 
 @when(parsers.parse('the speaker asks to stop with "{words}"'), target_fixture="turn")
 def the_speaker_asks_to_stop(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=SILENT_AT, stops=True))
+    return after(turn, Transcribed(text=words, at=SILENT_AT, stops=True, noise=False, answered=False, approving=False))
 
 
 @given("the speaker stayed silent", target_fixture="turn")
@@ -407,7 +434,7 @@ def the_speaker_went_on(turn: Turn) -> Turn:
 
 @when(parsers.parse('the assistant replies "{sentence}"'), target_fixture="turn")
 def claude_replies(turn: Turn, sentence: str) -> Turn:
-    return after(turn, Asked(sentences=(sentence,)))
+    return after(turn, Asked(sentences=(sentence,), ending=False))
 
 
 @when("the speaker keeps talking", target_fixture="turn")
@@ -422,12 +449,12 @@ def the_speaker_starts_talking(turn: Turn) -> Turn:
 
 @when("the speaker only makes a noise", target_fixture="turn")
 def the_speaker_makes_a_noise(turn: Turn) -> Turn:
-    return after(turn, Transcribed(text="", at=SILENT_AT, noise=True))
+    return after(turn, Transcribed(text="", at=SILENT_AT, noise=True, stops=False, answered=False, approving=False))
 
 
 @when(parsers.parse('the speaker says "{words}"'), target_fixture="turn")
 def the_speaker_says(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=SILENT_AT))
+    return after(turn, plain_words(words, at=SILENT_AT))
 
 
 @when("the speaker stays silent", target_fixture="turn")
@@ -673,7 +700,7 @@ def the_hold_music_stops_before_the_announcement(turn: Turn) -> None:
 
 @when(parsers.parse('the assistant plays the recording "{name}"'), target_fixture="turn")
 def claude_plays_the_recording(turn: Turn, name: str) -> Turn:
-    return after(turn, Asked(sentences=(recording(name),)))
+    return after(turn, Asked(sentences=(recording(name),), ending=False))
 
 
 @given(parsers.parse('the assistant played the recording "{name}"'), target_fixture="turn")
@@ -683,7 +710,10 @@ def claude_played_the_recording(turn: Turn, name: str) -> Turn:
 
 @given(parsers.parse('the assistant is playing the recording "{name}"'), target_fixture="turn")
 def claude_is_playing_the_recording(name: str) -> Turn:
-    asked = after(Turn(state=Conversation()), Asked(sentences=(recording(name),)))
+    asked = after(
+        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Asked(sentences=(recording(name),), ending=False),
+    )
     return whole_voice(asked, ticket=synthesizing_ticket(asked), pcm=RECORDED, duration=3.0, at=0.0)
 
 
@@ -705,7 +735,7 @@ def claude_still_has_to_say_then_the_recording(turn: Turn, first: str, second: s
 
 
 def approving(turn: Turn, words: str, at: float) -> Turn:
-    return after(turn, Transcribed(text=words, at=at, approving=True))
+    return after(turn, Transcribed(text=words, at=at, approving=True, noise=False, stops=False, answered=False))
 
 
 @given(parsers.parse('the speaker approved with "{words}"'), target_fixture="turn")
@@ -725,22 +755,28 @@ def the_speaker_approves_over_the_acknowledgement(turn: Turn, words: str) -> Tur
 
 @given(parsers.parse('the speaker said "{words}" over the voice'), target_fixture="turn")
 def the_speaker_said_over_the_voice(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=SPEAKING_AT))
+    return after(turn, plain_words(words, at=SPEAKING_AT))
 
 
 @when(parsers.parse('the speaker says "{words}" over the voice'), target_fixture="turn")
 def the_speaker_says_over_the_voice(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=SPEAKING_AT))
+    return after(turn, plain_words(words, at=SPEAKING_AT))
 
 
 @given(parsers.parse('the speaker said "{words}" over the acknowledgement'), target_fixture="turn")
 def the_speaker_said_over_the_acknowledgement(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=OVER_THE_ACKNOWLEDGEMENT))
+    return after(
+        turn,
+        plain_words(words, at=OVER_THE_ACKNOWLEDGEMENT),
+    )
 
 
 @when(parsers.parse('the speaker says "{words}" over the acknowledgement'), target_fixture="turn")
 def the_speaker_says_over_the_acknowledgement(turn: Turn, words: str) -> Turn:
-    return after(turn, Transcribed(text=words, at=OVER_THE_ACKNOWLEDGEMENT))
+    return after(
+        turn,
+        plain_words(words, at=OVER_THE_ACKNOWLEDGEMENT),
+    )
 
 
 @when("the speaker's voice is detected over the acknowledgement", target_fixture="turn")

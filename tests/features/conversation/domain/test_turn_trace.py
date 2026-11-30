@@ -35,8 +35,12 @@ type Moment = tuple[float, Event | Command]
 type History = tuple[Trace, tuple[Report, ...]]
 
 LATER = 100.0
-FORWARD = Forward(text="Où en est-on ?", interrupted=False, acknowledging=True)
+FORWARD = Forward(text="Où en est-on ?", interrupted=False, acknowledging=True, pieces=1)
 QUESTION = Understood(route="question", ranking=(("question", 0.8), ("idea", 0.4)), fallback=None)
+
+
+def plain_words(text: str, *, at: float) -> Transcribed:
+    return Transcribed(text=text, at=at, noise=False, stops=False, answered=False, approving=False)
 
 
 def advance(history: History, moment: Moment) -> History:
@@ -68,12 +72,15 @@ def turn_starts(*moments: Moment) -> list[float]:
 def heard(
     at: float = 3.0, ended: float = 2.0, closed: float | None = None, text: str = "Où en est-on ?"
 ) -> tuple[Moment, ...]:
-    return ((ended if closed is None else closed, SpeechEnded(at=ended)), (at, Transcribed(text=text, at=LATER)))
+    return (
+        (ended if closed is None else closed, SpeechEnded(at=ended)),
+        (at, plain_words(text, at=LATER)),
+    )
 
 
 def answered(sentence: str = "Trois notes.", ready: float = 7.0, duration: float = 2.0) -> tuple[Moment, ...]:
     return (
-        (6.0, Asked(sentences=(sentence,))),
+        (6.0, Asked(sentences=(sentence,), ending=False)),
         (6.0, Synthesize(ticket=0, sentence=sentence)),
         (ready, Voiced(ticket=0, pcm=b"", duration=duration, at=ready)),
         (ready, Play(pcm=b"")),
@@ -116,9 +123,10 @@ def test_words_said_in_pieces_start_the_turn_at_the_end_of_the_first_voice() -> 
 
 
 def test_words_without_a_known_end_of_voice_are_transcribed_in_no_time() -> None:
-    assert steps_of((3.0, Transcribed(text="Bonjour.", at=LATER)), (4.0, FORWARD))[0] == Span(
-        name="transcription", start=3.0, end=3.0, attributes=()
-    )
+    assert steps_of(
+        (3.0, plain_words("Bonjour.", at=LATER)),
+        (4.0, FORWARD),
+    )[0] == Span(name="transcription", start=3.0, end=3.0, attributes=())
 
 
 def test_a_forward_without_words_starts_and_settles_at_once() -> None:
@@ -137,7 +145,10 @@ def test_the_wait_for_claude_lasts_from_the_forward_to_its_reply() -> None:
 
 def test_only_the_first_reply_ends_the_wait_for_claude() -> None:
     assert step_names(
-        *heard(), (4.0, FORWARD), (6.0, Asked(sentences=("Je regarde.",))), (9.0, Asked(sentences=("Voilà.",)))
+        *heard(),
+        (4.0, FORWARD),
+        (6.0, Asked(sentences=("Je regarde.",), ending=False)),
+        (9.0, Asked(sentences=("Voilà.",), ending=False)),
     ) == ["end of turn", "transcription", "settle", "claude"]
 
 
@@ -250,7 +261,14 @@ def test_a_turn_never_played_has_no_response() -> None:
 
 
 def test_words_without_a_known_end_of_voice_are_answered_from_their_forward() -> None:
-    assert turn_of((3.0, Transcribed(text="Bonjour.", at=LATER)), (4.0, FORWARD), *answered(ready=7.0)).response == 3.0
+    assert (
+        turn_of(
+            (3.0, plain_words("Bonjour.", at=LATER)),
+            (4.0, FORWARD),
+            *answered(ready=7.0),
+        ).response
+        == 3.0
+    )
 
 
 def test_a_noise_after_the_words_does_not_move_the_end_of_the_voice() -> None:
@@ -258,7 +276,7 @@ def test_a_noise_after_the_words_does_not_move_the_end_of_the_voice() -> None:
         turn_of(
             *heard(ended=2.0, at=3.0),
             (3.5, SpeechEnded(at=3.5)),
-            (3.8, Transcribed(text="", at=LATER, noise=True)),
+            (3.8, Transcribed(text="", at=LATER, noise=True, stops=False, answered=False, approving=False)),
             (4.0, FORWARD),
             *answered(ready=7.0),
         ).response
@@ -339,7 +357,7 @@ def test_a_noise_alone_does_not_start_the_next_turn() -> None:
     assert (
         turn_of(
             (1.0, SpeechEnded(at=1.0)),
-            (1.5, Transcribed(text="", at=LATER, noise=True)),
+            (1.5, Transcribed(text="", at=LATER, noise=True, stops=False, answered=False, approving=False)),
             *heard(ended=2.0),
             (4.0, FORWARD),
         ).start
@@ -352,7 +370,7 @@ def test_a_noise_after_words_keeps_the_start_of_the_turn() -> None:
         turn_of(
             *heard(ended=2.0),
             (2.5, SpeechEnded(at=2.5)),
-            (3.5, Transcribed(text="", at=LATER, noise=True)),
+            (3.5, Transcribed(text="", at=LATER, noise=True, stops=False, answered=False, approving=False)),
             (4.0, FORWARD),
         ).start
         == 2.0
@@ -361,7 +379,9 @@ def test_a_noise_after_words_keeps_the_start_of_the_turn() -> None:
 
 def test_a_noise_is_not_a_transcription_step() -> None:
     assert step_names(
-        (1.0, SpeechEnded(at=1.0)), (1.5, Transcribed(text="", at=LATER, noise=True)), (4.0, FORWARD)
+        (1.0, SpeechEnded(at=1.0)),
+        (1.5, Transcribed(text="", at=LATER, noise=True, stops=False, answered=False, approving=False)),
+        (4.0, FORWARD),
     ) == ["settle"]
 
 
@@ -384,16 +404,18 @@ def turns_of(*moments: Moment) -> list[FinishedTurn]:
 def test_words_after_a_noise_are_transcribed_from_their_own_arrival() -> None:
     assert steps_of(
         (1.0, SpeechEnded(at=1.0)),
-        (1.5, Transcribed(text="", at=LATER, noise=True)),
-        (3.0, Transcribed(text="Bonjour.", at=LATER)),
+        (1.5, Transcribed(text="", at=LATER, noise=True, stops=False, answered=False, approving=False)),
+        (3.0, plain_words("Bonjour.", at=LATER)),
         (4.0, FORWARD),
     )[0] == Span(name="transcription", start=3.0, end=3.0, attributes=())
 
 
 def test_a_second_piece_without_its_end_of_voice_is_transcribed_from_its_arrival() -> None:
-    assert steps_of(*heard(ended=2.0, at=3.0), (5.0, Transcribed(text="Encore.", at=LATER)), (6.0, FORWARD))[2] == Span(
-        name="transcription", start=5.0, end=5.0, attributes=()
-    )
+    assert steps_of(
+        *heard(ended=2.0, at=3.0),
+        (5.0, plain_words("Encore.", at=LATER)),
+        (6.0, FORWARD),
+    )[2] == Span(name="transcription", start=5.0, end=5.0, attributes=())
 
 
 def second_turn_names(*moments: Moment) -> list[str]:
@@ -455,7 +477,11 @@ def traced(*moments: Moment) -> Trace:
 
 
 def test_a_forwarded_utterance_tells_what_was_said_and_understood() -> None:
-    trace = traced((2.0, SpeechEnded(at=1.5)), (3.0, Transcribed(text="Où en est-on ?", at=LATER)), (4.0, FORWARD))
+    trace = traced(
+        (2.0, SpeechEnded(at=1.5)),
+        (3.0, plain_words("Où en est-on ?", at=LATER)),
+        (4.0, FORWARD),
+    )
     assert forwarded(trace, 4.0, FORWARD, QUESTION, "Voyons.") == Forwarded(
         text="Où en est-on ?",
         interrupted=False,
@@ -467,7 +493,7 @@ def test_a_forwarded_utterance_tells_what_was_said_and_understood() -> None:
 
 
 def test_a_forwarded_utterance_tells_it_interrupted_claude() -> None:
-    interrupting = Forward(text="Stop.", interrupted=True, acknowledging=False)
+    interrupting = Forward(text="Stop.", interrupted=True, acknowledging=False, pieces=1)
     assert forwarded(traced((4.0, interrupting)), 4.0, interrupting, QUESTION, None).interrupted
 
 

@@ -18,7 +18,7 @@ type Said = str | Recording
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Asked:
     sentences: tuple[Said, ...]
-    ending: bool = False
+    ending: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -49,10 +49,10 @@ class VoiceDetected:
 class Transcribed:
     text: str
     at: float
-    noise: bool = False
-    stops: bool = False
-    answered: bool = False
-    approving: bool = False
+    noise: bool
+    stops: bool
+    answered: bool
+    approving: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -166,7 +166,7 @@ class Forward:
     text: str
     interrupted: bool
     acknowledging: bool
-    pieces: int = 1
+    pieces: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -177,14 +177,14 @@ class Acknowledge:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AwaitSilence:
     ticket: int
-    until: float | None = None
-    lasting: float = 0.0
+    until: float | None
+    lasting: float
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AwaitHold:
     ticket: int
-    after: float = 0.0
+    after: float
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -241,7 +241,7 @@ type Command = (
 class Synthesis:
     ticket: int
     sentence: Said
-    ends_at: float | None = None
+    ends_at: float | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -255,35 +255,71 @@ class Scheduled:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Conversation:
-    waiting: tuple[Said, ...] = ()
-    synthesizing: Synthesis | None = None
-    playing: tuple[Scheduled, ...] = ()
-    paused: tuple[Said, ...] | None = None
-    interrupted: bool = False
-    hearing: bool = False
-    next_ticket: int = 0
-    heard: tuple[str, ...] = ()
-    answered: bool = False
-    settling: int | None = None
-    utterances: int = 0
-    reply_heard: bool = False
-    voice_ended_at: float | None = None
-    acknowledged: bool = False
-    next_silence: int = 0
-    awaiting_hold: int | None = None
-    holding: bool = False
-    working: bool = False
-    heard_from_claude_code: bool = False
-    awaiting_answer: int | None = None
-    ending: bool = False
-    announcing: Announce | None = None
-    voice_lost: bool = False
-    settle: float = 0.0
-    hold_music_delay: float = 0.0
-    unanswered: tuple[Said, ...] = ()
-    unanswered_after: float = 0.0
-    interjected_until: float = 0.0
-    tools_sounded_at: float = -math.inf
+    waiting: tuple[Said, ...]
+    synthesizing: Synthesis | None
+    playing: tuple[Scheduled, ...]
+    paused: tuple[Said, ...] | None
+    interrupted: bool
+    hearing: bool
+    next_ticket: int
+    heard: tuple[str, ...]
+    answered: bool
+    settling: int | None
+    utterances: int
+    reply_heard: bool
+    voice_ended_at: float | None
+    acknowledged: bool
+    next_silence: int
+    awaiting_hold: int | None
+    holding: bool
+    working: bool
+    heard_from_claude_code: bool
+    awaiting_answer: int | None
+    ending: bool
+    announcing: Announce | None
+    voice_lost: bool
+    settle: float
+    hold_music_delay: float
+    unanswered: tuple[Said, ...]
+    unanswered_after: float
+    interjected_until: float
+    tools_sounded_at: float
+
+
+def new_conversation(
+    *, settle: float, hold_music_delay: float, unanswered: tuple[Said, ...], unanswered_after: float
+) -> Conversation:
+    return Conversation(
+        waiting=(),
+        synthesizing=None,
+        playing=(),
+        paused=None,
+        interrupted=False,
+        hearing=False,
+        next_ticket=0,
+        heard=(),
+        answered=False,
+        settling=None,
+        utterances=0,
+        reply_heard=False,
+        voice_ended_at=None,
+        acknowledged=False,
+        next_silence=0,
+        awaiting_hold=None,
+        holding=False,
+        working=False,
+        heard_from_claude_code=False,
+        awaiting_answer=None,
+        ending=False,
+        announcing=None,
+        voice_lost=False,
+        settle=settle,
+        hold_music_delay=hold_music_delay,
+        unanswered=unanswered,
+        unanswered_after=unanswered_after,
+        interjected_until=0.0,
+        tools_sounded_at=-math.inf,
+    )
 
 
 type Step = tuple[Conversation, tuple[Command, ...]]
@@ -311,7 +347,7 @@ def _cuts_reply(state: Conversation, at: float) -> bool:
     return state.reply_heard and is_talking(state, at) and (_sounds(state, at) or not state.hearing)
 
 
-def _stop_holding(state: Conversation, commands: tuple[Command, ...] = ()) -> Step:
+def _stop_holding(state: Conversation, commands: tuple[Command, ...]) -> Step:
     if not state.holding:
         return state, commands
     return replace(state, holding=False), (StopHoldMusic(), *commands)
@@ -358,25 +394,25 @@ def _unanswered(state: Conversation, ticket: int) -> Step:
     if state.awaiting_answer != ticket or state.heard_from_claude_code:
         return state, ()
     told = replace(state, working=False, awaiting_hold=None, waiting=(*state.waiting, *state.unanswered))
-    return _synthesize_next(told)
+    return _synthesize_next(told, commands=())
 
 
 def _is_quiet(state: Conversation) -> bool:
     return not (state.hearing or state.utterances or state.ending or unspoken(state))
 
 
-def _announce(state: Conversation, commands: tuple[Command, ...] = ()) -> Step:
+def _announce(state: Conversation, commands: tuple[Command, ...]) -> Step:
     if state.announcing is None or not _is_quiet(state):
         return state, commands
-    announced, music = _stop_holding(replace(state, announcing=None))
+    announced, music = _stop_holding(replace(state, announcing=None), commands=())
     said = (*commands, *music, state.announcing)
     return _await_hold(announced, said, after=0.0) if music else (announced, said)
 
 
-def _synthesize_next(state: Conversation, commands: tuple[Command, ...] = ()) -> Step:
+def _synthesize_next(state: Conversation, commands: tuple[Command, ...]) -> Step:
     if state.hearing or state.synthesizing is not None or not state.waiting:
         return _announce(state, commands)
-    synthesis = Synthesis(ticket=state.next_ticket, sentence=state.waiting[0])
+    synthesis = Synthesis(ticket=state.next_ticket, sentence=state.waiting[0], ends_at=None)
     started = replace(state, waiting=state.waiting[1:], synthesizing=synthesis, next_ticket=synthesis.ticket + 1)
     return started, (*commands, Synthesize(ticket=synthesis.ticket, sentence=synthesis.sentence))
 
@@ -421,7 +457,9 @@ def _finish(state: Conversation, event: Synthesized) -> Step:
         return state, ()
     if synthesis.ends_at is None:
         return _skip(state, event.ticket)
-    voiced, commands = _synthesize_next(replace(state, synthesizing=None, playing=_played(state, synthesis)))
+    voiced, commands = _synthesize_next(
+        replace(state, synthesizing=None, playing=_played(state, synthesis)), commands=()
+    )
     if unspoken(voiced):
         return voiced, commands
     if voiced.ending:
@@ -433,7 +471,9 @@ def _skip(state: Conversation, ticket: int) -> Step:
     synthesis = state.synthesizing
     if synthesis is None or synthesis.ticket != ticket:
         return state, ()
-    skipped, commands = _synthesize_next(replace(state, synthesizing=None, playing=_played(state, synthesis)))
+    skipped, commands = _synthesize_next(
+        replace(state, synthesizing=None, playing=_played(state, synthesis)), commands=()
+    )
     if unspoken(skipped):
         return skipped, commands
     if skipped.ending:
@@ -452,7 +492,7 @@ def _fail(state: Conversation, ticket: int) -> Step:
 
 def _interrupt(state: Conversation, at: float) -> Step:
     if not _cuts_reply(state, at):
-        return _stop_holding(replace(state, hearing=True, awaiting_hold=None))
+        return _stop_holding(replace(state, hearing=True, awaiting_hold=None), commands=())
     unfinished = tuple(scheduled.sentence for scheduled in state.playing if scheduled.plays_at(at))
     stopped = (*unfinished, *unspoken(state))
     silenced = replace(
@@ -474,12 +514,12 @@ def _interrupt(state: Conversation, at: float) -> Step:
 def _resume(state: Conversation) -> Step:
     heard = replace(state, hearing=False)
     if heard.paused is None:
-        return _synthesize_next(heard)
+        return _synthesize_next(heard, commands=())
     resumed = replace(heard, waiting=(*heard.paused, *heard.waiting), paused=None, interrupted=False)
-    return _synthesize_next(resumed)
+    return _synthesize_next(resumed, commands=())
 
 
-def _settle(state: Conversation, commands: tuple[Command, ...] = ()) -> Step:
+def _settle(state: Conversation, commands: tuple[Command, ...]) -> Step:
     if state.utterances > 0:
         return state, commands
     ticket = state.next_silence
@@ -537,13 +577,13 @@ def _hear(state: Conversation, event: Transcribed) -> Step:
 def _noise(state: Conversation) -> Step:
     if not state.heard:
         return _resume(_transcribed(state))
-    return _settle(_transcribed(state))
+    return _settle(_transcribed(state), commands=())
 
 
 def _dismiss(state: Conversation) -> Step:
     if not state.heard:
-        return _announce(_transcribed(state))
-    return _settle(_transcribed(state))
+        return _announce(_transcribed(state), commands=())
+    return _settle(_transcribed(state), commands=())
 
 
 def _forward(state: Conversation, ticket: int, at: float) -> Step:
@@ -577,7 +617,8 @@ def _on_claude(state: Conversation, event: Asked | Voiced | Synthesized | Synthe
                     acknowledged=False,
                     awaiting_hold=None,
                     ending=ending,
-                )
+                ),
+                commands=(),
             )
         case Voiced():
             return _play(state, event)
@@ -627,7 +668,9 @@ def _on_activity(state: Conversation, event: AssistantBusy | AssistantIdle) -> S
             busy = replace(state, working=True, heard_from_claude_code=True)
             return (busy, ()) if busy.hearing else _await_hold_after_voice(busy, (), at)
         case AssistantIdle():
-            return _stop_holding(replace(state, working=False, awaiting_hold=None, heard_from_claude_code=True))
+            return _stop_holding(
+                replace(state, working=False, awaiting_hold=None, heard_from_claude_code=True), commands=()
+            )
         case _:
             assert_never(event)
 
@@ -635,7 +678,7 @@ def _on_activity(state: Conversation, event: AssistantBusy | AssistantIdle) -> S
 def _on_agents(state: Conversation, event: AgentsChanged) -> Step:
     if event.at_work < ANNOUNCED_FROM:
         return replace(state, announcing=None), ()
-    return _announce(replace(state, announcing=Announce(at_work=event.at_work)))
+    return _announce(replace(state, announcing=Announce(at_work=event.at_work)), commands=())
 
 
 def _interject(state: Conversation, event: Interjected) -> Step:
@@ -648,7 +691,7 @@ def _interject(state: Conversation, event: Interjected) -> Step:
 def _give_way(state: Conversation) -> Step:
     if not state.holding:
         return state, ()
-    return _await_hold(*_stop_holding(state), after=TOOLS_QUIET_AFTER)
+    return _await_hold(*_stop_holding(state, commands=()), after=TOOLS_QUIET_AFTER)
 
 
 def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSounded) -> Step:

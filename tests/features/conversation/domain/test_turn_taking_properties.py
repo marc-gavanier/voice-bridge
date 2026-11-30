@@ -37,6 +37,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Transcribed,
     Voiced,
     VoiceDetected,
+    new_conversation,
     step,
 )
 
@@ -69,8 +70,10 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(Interjected, duration=st.floats(min_value=0.0, max_value=5.0), at=MOMENTS),
     st.builds(ToolsSounded, at=MOMENTS),
 )
-START = Conversation(unanswered=("Claude Code does not answer.",))
-FLAGS = [field.name for field in fields(Conversation) if field.default is False]
+START = new_conversation(
+    unanswered=("Claude Code does not answer.",), settle=0.0, hold_music_delay=0.0, unanswered_after=0.0
+)
+FLAGS = [field.name for field in fields(Conversation) if field.type is bool]
 
 
 def commands_of(events: list[Event]) -> tuple[Command, ...]:
@@ -115,6 +118,10 @@ def states_of(events: list[Event]) -> list[Conversation]:
 
 def wait_tickets(commands: tuple[Command, ...]) -> list[int]:
     return [command.ticket for command in commands if isinstance(command, AwaitSilence | AwaitHold | AwaitAnswer)]
+
+
+def test_the_flags_of_the_conversation_are_its_boolean_fields() -> None:
+    assert len(FLAGS) == 10
 
 
 @given(st.lists(EVENTS, max_size=50))
