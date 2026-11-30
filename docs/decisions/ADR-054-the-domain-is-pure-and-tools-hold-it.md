@@ -1,7 +1,7 @@
 # ADR-054 — The domain is pure, and tools hold it
 
 **Date**: 2026-11-30
-**Status**: accepted
+**Status**: accepted, amended by [ADR-056](ADR-056-hold-music-from-a-live-stream-or-a-subsonic-server-falls-silent-when-they-fail.md) for a hold music that cannot be read at start
 
 ## Context
 

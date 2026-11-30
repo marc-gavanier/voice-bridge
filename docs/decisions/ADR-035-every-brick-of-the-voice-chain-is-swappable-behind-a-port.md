@@ -1,7 +1,7 @@
 # ADR-035 — Every brick of the voice chain is swappable behind a port
 
 **Date**: 2026-11-16
-**Status**: accepted
+**Status**: accepted, detailed by [ADR-056](ADR-056-hold-music-from-a-live-stream-or-a-subsonic-server-falls-silent-when-they-fail.md) for the audio sources of the hold music
 
 ## Context
 
