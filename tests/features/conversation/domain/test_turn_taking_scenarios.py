@@ -33,6 +33,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     NotificationUnvoiced,
     NotificationVoiced,
     Play,
+    Reconfigured,
     Recording,
     RefuseTools,
     SayNotification,
@@ -983,3 +984,32 @@ def the_notification_follows_the_assistants_voice(turn: Turn) -> None:
 @then("the hold music stops before the notification")
 def the_hold_music_stops_before_the_notification(turn: Turn) -> None:
     assert turn.commands[:2] == (StopHoldMusic(), SayNotification(sentence="Your tea is ready.", pcm=NOTICE))
+
+
+RELOADED = (
+    "reloaded with a settle of {settle:f} s, music after {delay:f} s and an answer awaited for {unanswered_after:f} s"
+)
+
+
+def reloaded(turn: Turn, settle: float, delay: float, unanswered_after: float) -> Turn:
+    return after(turn, Reconfigured(settle=settle, hold_music_delay=delay, unanswered_after=unanswered_after))
+
+
+@given(parsers.parse(f"the settings were {RELOADED}"), target_fixture="turn")
+def the_settings_were_reloaded(turn: Turn, settle: float, delay: float, unanswered_after: float) -> Turn:
+    return reloaded(turn, settle, delay, unanswered_after)
+
+
+@when(parsers.parse(f"the settings are {RELOADED}"), target_fixture="turn")
+def the_settings_are_reloaded(turn: Turn, settle: float, delay: float, unanswered_after: float) -> Turn:
+    return reloaded(turn, settle, delay, unanswered_after)
+
+
+@then(parsers.parse("the bridge waits for {seconds:f} s of silence"))
+def the_bridge_waits_for_silence(turn: Turn, seconds: float) -> None:
+    assert [command.lasting for command in turn.commands if isinstance(command, AwaitSilence)] == [seconds]
+
+
+@then(parsers.parse("the bridge waits {seconds:f} s for the assistant to answer"))
+def the_bridge_waits_for_the_assistant_for(turn: Turn, seconds: float) -> None:
+    assert [command.after for command in turn.commands if isinstance(command, AwaitAnswer)] == [seconds]

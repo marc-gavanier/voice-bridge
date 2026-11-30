@@ -1418,3 +1418,38 @@ Feature: Turn taking
       And the assistant's voice for "Let me look at your notes." was ready
       When the voice of an older sentence fails
       Then nothing happens
+
+  Rule: Reloaded settings apply from the next wait
+    The bridge reloads its settings when asked to, while the conversation goes on. A wait already
+    under way keeps the length it started with; the waits that follow take the new settings.
+
+    Scenario: Reloading the settings does nothing at once
+      Given the assistant is silent
+      When the settings are reloaded with a settle of 2.0 s, music after 3.0 s and an answer awaited for 20.0 s
+      Then nothing happens
+
+    Scenario: A wait under way keeps the length it started with
+      Given the assistant is silent
+      And the speaker said "Where are we?"
+      When the settings are reloaded with a settle of 2.0 s, music after 3.0 s and an answer awaited for 20.0 s
+      Then nothing happens
+
+    Scenario: The speaker's next words wait for the reloaded settle
+      Given the assistant is silent
+      And the settings were reloaded with a settle of 2.0 s, music after 3.0 s and an answer awaited for 20.0 s
+      When the speaker says "Where are we?"
+      Then the bridge waits for 2.0 s of silence
+
+    Scenario: The hold music waits for the reloaded delay
+      Given the assistant is silent
+      And the settings were reloaded with a settle of 2.0 s, music after 3.0 s and an answer awaited for 20.0 s
+      And the speaker said "Where are we?"
+      When the speaker stays silent
+      Then the bridge waits for the hold music for 3.0 s
+
+    Scenario: An assistant never heard from is waited for as long as the reloaded settings say
+      Given the assistant has not answered since the bridge started
+      And the settings were reloaded with a settle of 2.0 s, music after 3.0 s and an answer awaited for 20.0 s
+      And the speaker said "Where are we?"
+      When the speaker stays silent
+      Then the bridge waits 20.0 s for the assistant to answer

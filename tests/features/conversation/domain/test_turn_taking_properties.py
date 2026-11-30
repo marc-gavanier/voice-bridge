@@ -1,5 +1,5 @@
 from collections import Counter
-from dataclasses import fields
+from dataclasses import fields, replace
 from functools import reduce
 
 from hypothesis import given
@@ -31,6 +31,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     NotificationUnvoiced,
     NotificationVoiced,
     Play,
+    Reconfigured,
     RefuseTools,
     SayNotification,
     SilenceLasted,
@@ -90,7 +91,9 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(NotificationVoiced, ticket=TICKETS, pcm=st.just(b"notice")),
     st.builds(NotificationUnvoiced, ticket=TICKETS),
     st.builds(NotificationExpired, ticket=TICKETS),
+    st.builds(Reconfigured, settle=MOMENTS, hold_music_delay=MOMENTS, unanswered_after=MOMENTS),
 )
+RECONFIGURATIONS = st.builds(Reconfigured, settle=MOMENTS, hold_music_delay=MOMENTS, unanswered_after=MOMENTS)
 START = new_conversation(
     unanswered=("Claude Code does not answer.",), settle=0.0, hold_music_delay=0.0, unanswered_after=0.0
 )
@@ -330,3 +333,28 @@ def said_and_told(commands: tuple[Command, ...]) -> tuple[int, int]:
 def test_every_notification_said_is_told_to_the_assistant(events: list[Event]) -> None:
     said, told = said_and_told(commands_of(events))
     assert said == told
+
+
+def reconfigured_from(events: list[Event], reconfiguration: Reconfigured) -> Conversation:
+    return step(states_of(events)[-1], reconfiguration)[0]
+
+
+def with_settings_of(state: Conversation, reconfiguration: Reconfigured) -> Conversation:
+    return replace(
+        state,
+        settle=reconfiguration.settle,
+        hold_music_delay=reconfiguration.hold_music_delay,
+        unanswered_after=reconfiguration.unanswered_after,
+    )
+
+
+@given(st.lists(EVENTS, max_size=50), RECONFIGURATIONS)
+def test_a_reconfiguration_commands_nothing(events: list[Event], reconfiguration: Reconfigured) -> None:
+    assert step(states_of(events)[-1], reconfiguration)[1] == ()
+
+
+@given(st.lists(EVENTS, max_size=50), RECONFIGURATIONS)
+def test_a_reconfiguration_changes_only_the_settings_it_carries(
+    events: list[Event], reconfiguration: Reconfigured
+) -> None:
+    assert reconfigured_from(events, reconfiguration) == with_settings_of(states_of(events)[-1], reconfiguration)

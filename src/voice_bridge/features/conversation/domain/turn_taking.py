@@ -141,6 +141,13 @@ class NotificationExpired:
     ticket: int
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Reconfigured:
+    settle: float
+    hold_music_delay: float
+    unanswered_after: float
+
+
 type Event = (
     Asked
     | Voiced
@@ -164,6 +171,7 @@ type Event = (
     | NotificationVoiced
     | NotificationUnvoiced
     | NotificationExpired
+    | Reconfigured
 )
 
 
@@ -828,7 +836,16 @@ def _give_way(state: Conversation) -> Step:
     return _await_hold(*_stop_holding(state, commands=()), after=TOOLS_QUIET_AFTER)
 
 
-def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSounded) -> Step:
+def _reconfigure(state: Conversation, event: Reconfigured) -> Step:
+    return replace(
+        state,
+        settle=event.settle,
+        hold_music_delay=event.hold_music_delay,
+        unanswered_after=event.unanswered_after,
+    ), ()
+
+
+def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSounded | Reconfigured) -> Step:
     match event:
         case AgentsChanged():
             return _on_agents(state, event)
@@ -836,6 +853,8 @@ def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSo
             return _interject(state, event)
         case ToolsSounded(at=at):
             return _give_way(replace(state, tools_sounded_at=at))
+        case Reconfigured():
+            return _reconfigure(state, event)
         case _:
             assert_never(event)
 
@@ -913,7 +932,7 @@ def step(state: Conversation, event: Event) -> Step:
             return _on_wait(state, event)
         case AssistantBusy() | AssistantIdle():
             return _on_activity(state, event)
-        case AgentsChanged() | Interjected() | ToolsSounded():
+        case AgentsChanged() | Interjected() | ToolsSounded() | Reconfigured():
             return _on_bridge(state, event)
         case CutAsked() | NotificationAsked() | NotificationVoiced() | NotificationUnvoiced() | NotificationExpired():
             return _on_program(state, event)
