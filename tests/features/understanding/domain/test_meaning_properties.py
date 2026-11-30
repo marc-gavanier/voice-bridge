@@ -9,7 +9,8 @@ SCORED_ROUTES = st.lists(st.tuples(UNIT, UNIT, st.booleans()), max_size=8)
 
 def routes_of(scored: list[tuple[float, float, bool]]) -> tuple[Route, ...]:
     return tuple(
-        Route(name=str(index), threshold=threshold, stops=stops) for index, (_, threshold, stops) in enumerate(scored)
+        Route(name=str(index), threshold=threshold, stops=stops, answers=False)
+        for index, (_, threshold, stops) in enumerate(scored)
     )
 
 

@@ -10,7 +10,10 @@ from voice_bridge.features.understanding.abilities.understand.implementation.und
 )
 from voice_bridge.features.understanding.domain.meaning import Meaning, Route
 
-ROUTES = (Route(name="stop", threshold=0.75, stops=True), Route(name="yes", threshold=0.5))
+ROUTES = (
+    Route(name="stop", threshold=0.75, stops=True, answers=False),
+    Route(name="yes", threshold=0.5, stops=False, answers=False),
+)
 STOP = Meaning(route=0, score=0.9, stops=True, answers=False, ranking=(("stop", 0.9), ("yes", 0.2)))
 YES = Meaning(route=1, score=0.8, stops=False, answers=False, ranking=(("yes", 0.8), ("stop", 0.1)))
 ALLOWED = frozenset({"mcp__voice__reply"})
@@ -55,7 +58,7 @@ def test_new_words_are_scored_again() -> None:
 
 def test_words_close_to_no_route_are_understood_as_nothing() -> None:
     understood = Understanding(
-        scores=KeywordScores(), routes=(Route(name="stop", threshold=0.95, stops=True), ROUTES[1])
+        scores=KeywordScores(), routes=(Route(name="stop", threshold=0.95, stops=True, answers=False), ROUTES[1])
     )
     assert understood("Stop.").route is None
 

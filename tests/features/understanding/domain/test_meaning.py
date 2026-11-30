@@ -3,12 +3,15 @@ import pytest
 from voice_bridge.features.understanding.domain.meaning import RANKED, Meaning, Route, meaning_of, refused
 
 ROUTES = (
-    Route(name="stop", threshold=0.75, stops=True),
-    Route(name="yes", threshold=0.5),
-    Route(name="question", threshold=0.5),
+    Route(name="stop", threshold=0.75, stops=True, answers=False),
+    Route(name="yes", threshold=0.5, stops=False, answers=False),
+    Route(name="question", threshold=0.5, stops=False, answers=False),
 )
-ANSWERED_ROUTES = (Route(name="yes", threshold=0.5), Route(name="presence", threshold=0.5, answers=True))
-MANY_ROUTES = (*ROUTES, Route(name="thanks", threshold=0.5))
+ANSWERED_ROUTES = (
+    Route(name="yes", threshold=0.5, stops=False, answers=False),
+    Route(name="presence", threshold=0.5, answers=True, stops=False),
+)
+MANY_ROUTES = (*ROUTES, Route(name="thanks", threshold=0.5, stops=False, answers=False))
 
 
 def test_the_closest_route_above_its_threshold_is_chosen() -> None:
@@ -46,7 +49,7 @@ def test_words_close_to_no_route_have_no_route() -> None:
 
 
 def test_no_route_means_no_route_and_no_stop() -> None:
-    assert meaning_of((), ()) == Meaning(route=None, score=0.0, stops=False, answers=False)
+    assert meaning_of((), ()) == Meaning(route=None, score=0.0, stops=False, answers=False, ranking=())
 
 
 def test_only_the_closest_routes_are_ranked() -> None:

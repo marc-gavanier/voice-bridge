@@ -11,8 +11,8 @@ RANKED: Final = 3
 class Route:
     name: str
     threshold: float
-    stops: bool = False
-    answers: bool = False
+    stops: bool
+    answers: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -21,7 +21,7 @@ class Meaning:
     score: float
     stops: bool
     answers: bool
-    ranking: tuple[tuple[str, float], ...] = ()
+    ranking: tuple[tuple[str, float], ...]
 
 
 def _ranking(scored: Sequence[tuple[float, Route]]) -> tuple[tuple[str, float], ...]:
