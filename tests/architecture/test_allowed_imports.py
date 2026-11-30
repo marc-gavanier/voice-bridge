@@ -9,6 +9,22 @@ ROOT: Final = "voice_bridge"
 FEATURES: Final = f"{ROOT}.features"
 LIBRARIES: Final = f"{ROOT}.libraries"
 LANGUAGE_EXTENSIONS: Final = frozenset[str]()
+DOMAIN_STANDARD_LIBRARY: Final = frozenset(
+    {
+        "array",
+        "collections",
+        "dataclasses",
+        "datetime",
+        "enum",
+        "functools",
+        "itertools",
+        "json",
+        "math",
+        "pathlib",
+        "re",
+        "typing",
+    }
+)
 SHELL_PACKAGES: Final = frozenset({"anyio"})
 PURE_AUDIO: Final = (f"{LIBRARIES}.audio.pcm", f"{LIBRARIES}.audio.wav")
 
@@ -54,13 +70,16 @@ def _modules_of(graph: grimp.ImportGraph, kind: str) -> list[str]:
     return sorted(module for module in graph.modules if _kind(module) == kind)
 
 
-def _is_standard_or_extension(imported: str) -> bool:
-    top = imported.split(".", maxsplit=1)[0]
-    return top in sys.stdlib_module_names or top in LANGUAGE_EXTENSIONS
+def _top(imported: str) -> str:
+    return imported.split(".", maxsplit=1)[0]
+
+
+def _is_reviewed_standard_or_extension(imported: str) -> bool:
+    return _top(imported) in DOMAIN_STANDARD_LIBRARY or _top(imported) in LANGUAGE_EXTENSIONS
 
 
 def _feature_domain_may_import(importer: str, imported: str) -> bool:
-    return _is_standard_or_extension(imported) or _within(imported, f"{_feature(importer)}.domain")
+    return _is_reviewed_standard_or_extension(imported) or _within(imported, f"{_feature(importer)}.domain")
 
 
 def _ability_domain_may_import(importer: str, imported: str) -> bool:
@@ -81,7 +100,8 @@ def _ability_implementation_may_import(importer: str, imported: str) -> bool:
 def _shell_may_import(importer: str, imported: str) -> bool:
     return (
         _ability_domain_may_import(importer, imported)
-        or imported.split(".", maxsplit=1)[0] in SHELL_PACKAGES
+        or _top(imported) in sys.stdlib_module_names
+        or _top(imported) in SHELL_PACKAGES
         or any(_within(imported, library) for library in PURE_AUDIO)
     )
 
@@ -111,9 +131,24 @@ def test_the_rules_find_the_shell_of_an_ability_in_the_module_named_after_it(gra
     assert f"{FEATURES}.hearing.abilities.listen.implementation.listen" in _shells(graph)
 
 
-def test_a_feature_domain_imports_only_the_standard_library_and_language_extensions(graph: grimp.ImportGraph) -> None:
+def test_a_feature_domain_imports_only_the_reviewed_standard_library_and_language_extensions(
+    graph: grimp.ImportGraph,
+) -> None:
     forbidden = _forbidden_imports(graph, "feature domain", _feature_domain_may_import)
     assert not forbidden, forbidden
+
+
+def _standard_modules_of_domains(graph: grimp.ImportGraph) -> frozenset[str]:
+    return frozenset(
+        _top(imported)
+        for importer in (*_modules_of(graph, "feature domain"), *_modules_of(graph, "ability domain"))
+        for imported in graph.find_modules_directly_imported_by(importer)
+        if _top(imported) in sys.stdlib_module_names
+    )
+
+
+def test_every_standard_module_a_domain_may_import_is_imported_by_one(graph: grimp.ImportGraph) -> None:
+    assert _standard_modules_of_domains(graph) >= DOMAIN_STANDARD_LIBRARY
 
 
 def test_an_ability_domain_imports_only_what_a_feature_domain_may_and_its_own_feature_domain(
