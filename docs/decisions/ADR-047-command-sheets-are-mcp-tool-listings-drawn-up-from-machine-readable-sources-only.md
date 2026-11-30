@@ -1,7 +1,7 @@
 # ADR-047 — Command sheets are MCP tool listings drawn up from machine-readable sources only
 
 **Date**: 2026-11-29
-**Status**: accepted, amended by [ADR-049](ADR-049-each-declared-tool-is-accepted-or-refused-in-the-terminal-before-the-voice-session-opens.md): a sheet is drawn up only for an accepted tool, and `voice-bridge-sheets` draws up again only those
+**Status**: accepted, amended by [ADR-049](ADR-049-each-declared-tool-is-accepted-or-refused-in-the-terminal-before-the-voice-session-opens.md): a sheet is drawn up only for an accepted tool, and `voice-bridge-sheets` draws up again only those; amended by [ADR-051](ADR-051-an-application-on-d-bus-is-described-by-the-files-it-publishes-and-served-by-the-bridge.md): a D-Bus tool that links its descriptions is never introspected, its desktop entry gives its launch, and `desktop-launch` joins the actions
 
 ## Context
 

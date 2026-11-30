@@ -79,7 +79,13 @@ sink = "voice-bridge"
 
 [[tools]]
 alias = "VLC"
+desktop = "vlc"
 dbus = "org.mpris.MediaPlayer2.vlc"
+dbus_path = "/org/mpris/MediaPlayer2"
+dbus_description = [
+  "https://gitlab.freedesktop.org/mpris/mpris-spec/-/raw/84d2ccffdf/spec/org.mpris.MediaPlayer2.xml",
+  "https://gitlab.freedesktop.org/mpris/mpris-spec/-/raw/84d2ccffdf/spec/org.mpris.MediaPlayer2.Player.xml",
+]
 
 [[tools]]
 alias = "chrono"

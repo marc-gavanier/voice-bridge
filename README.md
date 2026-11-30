@@ -14,6 +14,8 @@ flowchart LR
         voxtral["Voxtral<br/>vLLM, systemd user unit"]
         hook["voice-bridge-tool-hook<br/>PreToolUse hook"]
         accepted["Your accepted tools<br/>MCP servers on stdio"]
+        service["voice-bridge-serve-tool<br/>one per accepted D-Bus tool"]
+        app["An application on D-Bus,<br/>such as VLC through MPRIS"]
         flag[("stop flag")]
         activity["voice-bridge-activity-hook<br/>UserPromptSubmit, PreToolUse, Stop, StopFailure,<br/>SessionEnd, SubagentStart, SubagentStop hooks"]
         tools["Any program that plays sound,<br/>such as a music player"]
@@ -26,6 +28,8 @@ flowchart LR
     server <-->|"voice, Opus over TLS<br/>pinned certificate"| bridge
     claude -->|"starts, MCP over stdio"| bridge
     claude -->|"starts, MCP over stdio"| accepted
+    claude -->|"starts, MCP over stdio"| service
+    service -->|"accepted calls on the session bus,<br/>or gio launch of its desktop entry"| app
     bridge -->|"channel message"| claude
     claude -->|"reply, board and play tools"| bridge
     bridge -->|"reads a file Claude asks to play"| clips[("clips directories")]
@@ -180,12 +184,12 @@ uv run voice-bridge-authorize
 uv run voice-bridge-authorize --alias chrono
 ```
 
-- Accepting a tool lets Claude and the bridge run it, and draws up its command sheet by running its description protocol; a tool declared only by its D-Bus name is never run nor started, its sheet comes from its D-Bus introspection. Refusing it, or leaving it unanswered, runs nothing and draws up no sheet. A choice is kept and not asked about again.
+- Accepting a tool lets Claude and the bridge run it, and draws up its command sheet by running its description protocol; a tool declared only by its D-Bus name is never run nor started, its sheet comes from the descriptions it links, or else from its D-Bus introspection. Refusing it, or leaving it unanswered, runs nothing and draws up no sheet. A choice is kept and not asked about again.
 - With `--alias`, the named tools are asked about again whatever was chosen: that is how a refusal is undone, or an acceptance withdrawn.
 - At each start, a tool removed from `[[tools]]` loses its sheet and its access. An accepted tool declared another way is asked about again.
-- When the file of an accepted tool's program changes, its sheet is drawn up again and compared with the commands accepted: the same commands, or fewer, ask nothing; a new command, or one whose parameters changed, is asked about, and refusing it refuses the tool. Drawing up the new sheet runs the new version under the earlier acceptance. A console script whose package was upgraded, or a server started through `uvx`, `npx` or an interpreter, keeps the same file: run `voice-bridge-sheets` after upgrading it.
+- When the file of an accepted tool's program changes, its sheet is drawn up again and compared with the commands accepted: the same commands, or fewer, ask nothing; a new command, or one whose parameters changed, is asked about, and refusing it refuses the tool. Drawing up the new sheet runs the new version under the earlier acceptance. The linked descriptions of a tool and its desktop entry are read at each start and count as its program: a change in them is compared the same way. A link that cannot be read, such as during a network failure, keeps the accepted sheet, and the start says why; pin a commit in the link to freeze a description. A console script whose package was upgraded, or a server started through `uvx`, `npx` or an interpreter, keeps the same file: run `voice-bridge-sheets` after upgrading it.
 - The choices are kept in `authorizations.state.json`, next to the sheets: for each tool, accepted or refused, the declaration, the fingerprint of its program and the commands accepted with their parameters, tools with no sheet included.
-- In a voice session, an accepted tool's MCP server is added to the session as `tool-<alias>`, letters and digits between dashes, and allowed whole, so Claude uses it with no prompt and the tool hook lets the main agent call it directly; an accepted `command` made of letters, digits and `._+/-` is allowed to Claude's agents through `Bash`. Nothing is written to your own Claude Code settings: `voice-bridge-claude-settings` generates them for the session.
+- In a voice session, an accepted tool's MCP server is added to the session as `tool-<alias>`, letters and digits between dashes, and allowed whole, so Claude uses it with no prompt and the tool hook lets the main agent call it directly; an accepted tool with a `dbus` name and no `mcp` server gets the bridge's own service under that name, `voice-bridge-serve-tool --alias <alias>`, which serves its accepted commands ([below](#an-application-on-d-bus)); an accepted `command` made of letters, digits and `._+/-` is allowed to Claude's agents through `Bash`. Nothing is written to your own Claude Code settings: `voice-bridge-claude-settings` generates them for the session.
 
 ### Command sheets
 
@@ -201,13 +205,34 @@ No language model takes part: each source reads a description the tool itself pu
 | Source | Reads | Runs the tool only when |
 |---|---|---|
 | `mcp` | the `tools/list` of the tool's MCP server, with its tools' annotations | its `mcp` server is declared |
-| `dbus` | the introspection of every object of the application on the session bus, its methods and properties | never: the application must already be running, and is never started by the request |
+| `dbus` | the D-Bus introspection files the tool links in `dbus_description`, read at `dbus_path`, with their `tp:docstring` as descriptions, and the launch of its desktop entry; without links, the introspection of every object of the running application on the session bus | never: nothing is started nor asked to find out what an application offers; without links, the application must already be running |
 | `cobra` | `<program> __complete`, the completion protocol of Go programs built with [cobra](https://cobra.dev) | the program is an ELF binary that holds cobra and its completion command |
 | `argcomplete` | the completion of Python programs built with [argcomplete](https://github.com/kislyuk/argcomplete) | the script, or the module a console script runs, carries the `PYTHON_ARGCOMPLETE_OK` mark in its first 1024 bytes, as argcomplete itself requires |
 
 A program is run without a shell, with a fixed argument list, from an empty temporary directory, its input closed, with only `PATH`, `HOME` and a neutral locale in its environment; it is killed with its children past its timeout, and an answer over 1 MiB is refused. Any other program is never run, not even with `--help`.
 
 A sheet is an MCP tool listing, the result of `tools/list`, so any MCP library reads it: each command has a `name`, a `title`, an `inputSchema` and, when the source tells, `annotations` such as `readOnlyHint`. Its `_meta` says how the command is run, under `voice-bridge/action`, and the sheet's own `_meta` gives the alias, the source and every source tried with its outcome. A tool no source describes gets no sheet, and loses the one it had: it has no direct orders, though Claude may still use it.
+
+### An application on D-Bus
+
+An application that publishes its actions on the session bus, such as a media player through [MPRIS](https://specifications.freedesktop.org/mpris-spec/latest/), is declared with the introspection files of the interfaces it implements, the object they live at and its desktop entry, and is never started nor asked anything to draw up its sheet ([ADR-051](docs/decisions/ADR-051-an-application-on-d-bus-is-described-by-the-files-it-publishes-and-served-by-the-bridge.md)):
+
+```toml
+[[tools]]
+alias = "vlc"
+desktop = "vlc"
+dbus = "org.mpris.MediaPlayer2.vlc"
+dbus_path = "/org/mpris/MediaPlayer2"
+dbus_description = [
+  "https://gitlab.freedesktop.org/mpris/mpris-spec/-/raw/84d2ccffdf/spec/org.mpris.MediaPlayer2.xml",
+  "https://gitlab.freedesktop.org/mpris/mpris-spec/-/raw/84d2ccffdf/spec/org.mpris.MediaPlayer2.Player.xml",
+]
+```
+
+- `dbus_description` takes https links or local paths, at most 1 MiB each; a link whose final address after redirections is not https is refused. An introspection file names interfaces, not the object that carries them, so `dbus_path` gives it; MPRIS puts it at `/org/mpris/MediaPlayer2`.
+- `desktop` names the file `<desktop>.desktop` in the `applications` folder of `$XDG_DATA_HOME`, then of each `$XDG_DATA_DIRS`. Its `Exec` key tells whether the launch takes addresses (`%u`, `%U`) or files (`%f`, `%F`), one or several, or nothing; an entry whose `TryExec` program is not installed, hidden, or not an application gives no launch, and the start says so.
+- The sheet holds a command for each method, a `Get` for each readable property and a `Set` for each writable one, and `launch`. It never changes while the bridge runs.
+- In a voice session, `voice-bridge-serve-tool --alias <alias>` serves over MCP on stdio the accepted commands of that sheet, and only those whose name and parameters `authorizations.state.json` attests; a tool refused, never chosen or declared another way serves nothing. A method or property is called on the session bus through a [dbus-fast](https://github.com/Bluetooth-Devices/dbus-fast) proxy built from the sheet, never by introspecting the application and never starting it through D-Bus activation, with each JSON value checked against its D-Bus type first. `launch` runs `gio launch <entry> <targets>`, each target an absolute path or an absolute URI with its scheme, never one starting with a dash; anything else is refused before gio runs.
 
 ### Migrate from the settings by tool
 
@@ -478,6 +503,8 @@ Two more commands help test the voice path without Claude:
 | Claude's tools are refused after a stop | `stop asked` and `stop lifted` in the log: any sentence that does not ask to stop lifts it |
 | Claude says it cannot edit, write or run a command itself | Expected in a session started by `scripts/claude-voice.sh`: `voice-bridge-tool-hook` refuses the main agent its working tools, and Claude should hand the task to a background agent. To run it once by hand: `echo '{"tool_name": "Bash"}' \| uv run voice-bridge-tool-hook` prints the refusal, and the same input with an `"agent_id"` prints nothing |
 | Claude does not know one of your tools, or asks for a permission to use it | The tool is not accepted, or was accepted as declared another way: its `decision` and `declaration` are in `authorizations.state.json`, next to the sheets. `uv run voice-bridge-authorize --alias <alias>` asks about it again; the next launch adds its server, `tool-<alias>`, which `/mcp` lists in the session. A tool with only a `command` has no MCP server, so Claude is not told about it |
+| Claude cannot drive an application on D-Bus | `/mcp` in the session lists `tool-<alias>` with the commands accepted; none at all: the tool has no sheet, see the start's line for it, such as `dbus-description: unreadable: …`. A call answered `the application is not running: launch it first` needs `launch`, which a sheet has only when `desktop` names an entry that launches an application. `uv run voice-bridge-serve-tool --alias <alias>` starts the service by hand, reading MCP on its standard input |
+| The start says that a tool's descriptions cannot be read | A link failed, often the network: the accepted sheet is kept as it was until the link reads again |
 | No acknowledgement after you speak | `acknowledgements ready` in the log: until Voxtral has voiced them, the bridge has none to play |
 | `server:voice · no MCP server configured with that name` | The session was not started with `scripts/claude-voice.sh` |
 | The bridge hears you but Claude never answers | `/mcp` in the session, then the log for `forwarded` lines |
@@ -563,13 +590,13 @@ src/voice_bridge/
     understanding/ routes by meaning for acknowledgements and stops (MiniLM on ONNX Runtime)
     recording/     the diagnostic recorder, which keeps its takes as WAV files
     transport/     the transport port: audio in at the transport's rate and out pulled from the player, the speaker's frames, stalls and reconnections; Mumble its first adapter, with the pinned connection and the speaker's certificate (pymumble-rev)
-    control/       your tools: accepted or refused in the terminal before the session, and their command sheets, drawn up from their MCP server, their D-Bus introspection (dbus-fast), or the completion of cobra and argcomplete programs
+    control/       your tools: accepted or refused in the terminal before the session, their command sheets, drawn up from their MCP server, the D-Bus descriptions they link or their introspection (dbus-fast), their desktop entry, or the completion of cobra and argcomplete programs, and the service that serves the accepted commands of an application on D-Bus over MCP (MCP SDK, dbus-fast, gio launch)
   libraries/
     audio/         PCM and WAV with numpy and soxr
     claude_code/   the input and the refusal of Claude Code's PreToolUse hook, the settings that register the hooks, choose the models and allow the accepted tools, and the MCP configuration of their servers
     rotation/      files rotated daily into gzip copies, kept a number of days (logging's TimedRotatingFileHandler)
   configuration/   settings (pydantic-settings), languages, default instructions
-  entrypoints/     voice-bridge-channel, voice-bridge-rehearsal, voice-bridge-recorder, voice-bridge-tool-hook, voice-bridge-activity-hook, voice-bridge-claude-settings, voice-bridge-authorize, voice-bridge-sheets
+  entrypoints/     voice-bridge-channel, voice-bridge-rehearsal, voice-bridge-recorder, voice-bridge-tool-hook, voice-bridge-activity-hook, voice-bridge-claude-settings, voice-bridge-authorize, voice-bridge-sheets, voice-bridge-serve-tool
 ```
 
 Each feature holds code shared by its abilities, and each ability is a vertical slice:
@@ -653,7 +680,8 @@ Only the pull request's branch is force-pushed, with `--force-with-lease` so tha
 - Channels are a Claude Code research preview: the bridge serves them on the MCP handshake protocol, since Claude Code does not deliver channel messages on the 2026-07-28 protocol.
 - A speech server that restarts during a session loses the sentences asked while it was down: the bridge warns once and refuses Claude's new replies until it answers, but it does not keep them to say later ([ADR-042](docs/decisions/ADR-042-the-launcher-waits-for-the-voice-before-starting-the-bridge.md)).
 - Command sheets are drawn up but not used yet: the bridge does not run direct orders, and a sheet comes only from MCP, D-Bus, cobra or argcomplete; OpenAPI, click, clap, other completions, man pages and `--help` are not read.
-- An accepted tool with only a `command` is allowed to Claude's agents, but nothing tells Claude it exists; one with only a `dbus` name is not reachable by Claude until #129. A new version is noticed only when its program's own file changes.
+- An accepted tool with only a `command` is allowed to Claude's agents, but nothing tells Claude it exists. A new version is noticed only when its program's own file, its linked descriptions or its desktop entry change.
+- A D-Bus tool exposes only the methods and properties of its descriptions, not its signals, and an argument of type variant takes only a boolean, a number or a text. Its commands keep their D-Bus names, which Claude Code prefixes with `mcp__tool-<alias>__`: the longest of MPRIS, `org.mpris.MediaPlayer2.Player.PlaybackStatus.Get`, gives 63 characters, and an interface with much longer names may outgrow what a client accepts. The desktop entry is looked up by its file name only, not through the subfolders of `applications`.
 - Voxtral's licence, [CC BY-NC 4.0](https://huggingface.co/mistralai/Voxtral-4B-TTS-2603), forbids commercial use.
 
 ## License
