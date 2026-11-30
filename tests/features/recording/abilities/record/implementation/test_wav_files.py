@@ -1,3 +1,4 @@
+import stat
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -79,3 +80,13 @@ async def test_an_expired_day_is_deleted_with_its_takes(tmp_path: Path) -> None:
     _ = await anyio.Path(tmp_path / "2026-01-01" / "070509.120-heard.wav").write_bytes(b"")
     _ = await kept_in(tmp_path, take_started_at(1.0), kept=1)
     assert not await anyio.Path(tmp_path / "2026-01-01").exists()
+
+
+async def test_the_folder_of_the_recordings_is_readable_by_its_owner_only(tmp_path: Path) -> None:
+    _ = await kept_in(tmp_path / "recordings", take_started_at(1.0))
+    assert stat.S_IMODE((await anyio.Path(tmp_path / "recordings").stat()).st_mode) == 0o700
+
+
+async def test_the_folder_of_a_day_is_readable_by_its_owner_only(tmp_path: Path) -> None:
+    path = await kept_in(tmp_path, take_started_at(1.0))
+    assert stat.S_IMODE((await anyio.Path(path.parent).stat()).st_mode) == 0o700
