@@ -20,6 +20,7 @@ flowchart LR
         activity["voice-bridge-activity-hook<br/>UserPromptSubmit, PreToolUse, Stop, StopFailure,<br/>SessionEnd, SubagentStart, SubagentStop hooks"]
         tools["Any program that plays sound,<br/>such as a music player"]
         output["voice-bridge output<br/>pw-record, a PipeWire output<br/>the bridge creates and removes"]
+        programs["Your own programs,<br/>such as a systemd timer"]
     end
     api["Anthropic API"]
     app["Claude app"]
@@ -39,6 +40,7 @@ flowchart LR
     claude -->|"turn or agent starts or ends,<br/>an agent calls a tool"| activity -->|"busy, idle, agent started, acted or finished,<br/>JSON lines over a Unix socket"| bridge
     bridge -->|"HTTP, one sentence at a time"| voxtral
     tools -->|"plays to"| output -->|"raw PCM over a pipe"| bridge
+    programs -->|"Cut, Announce<br/>D-Bus on the session bus"| bridge
     claude <-->|"HTTPS"| api
     app -.->|"Remote Control, optional"| claude
 ```
@@ -56,6 +58,8 @@ flowchart LR
    Claude can also let you hear an audio file, such as a recording or samples to compare, with the `play` tool: an absolute `path` and an optional `label`, a few words said just before the file ([ADR-021](docs/decisions/ADR-021-claude-plays-audio-files-from-one-directory.md), [ADR-040](docs/decisions/ADR-040-claude-plays-clips-streamed-from-a-list-of-directories.md)). The clips come from an audio source with the folder as its adapter, the same port the hold music reads: the bridge plays only a file inside one of `clips.source.folder.directories`, `~/.local/state/voice-bridge/clips` alone by default, once its path is resolved with links followed, with an audio suffix (`.aac`, `.flac`, `.m4a`, `.mp3`, `.ogg`, `.opus`, `.wav`), and whose first sound FFmpeg decodes; otherwise the tool answers with the reason, for Claude to fix its call. Its size and length are not limited: when its turn comes, the file is decoded as it plays, in pieces of half a second sent at most five seconds ahead of what was heard, and it takes its turn like a sentence of a reply: after what Claude still has to say, stopping the hold music, cut when you speak and played again from its start after a mere noise. The tool's description gives Claude the directories, and the instructions tell it to have a file copied into one of them first.
 
 The sound of your own tools, such as a music player, comes into the call too, with nothing proper to any of them ([ADR-046](docs/decisions/ADR-046-the-sound-of-the-users-tools-comes-back-through-an-output-the-bridge-creates-and-goes-down-under-every-voice.md)). At start, the bridge runs PipeWire's `pw-record` as an audio output of its own, named `voice-bridge`, with the lowest priority, so it never becomes the default; the output goes away when the bridge stops, and nothing needs setting up on the machine. Whatever a program plays to that output, chosen in its own settings or the desktop's, reaches you mixed under the bridge's voice; the bridge's voice never goes through it, and silence is not sent. `tool_sound.pipewire.target` takes the sound of an existing output instead, and `tool_sound.adapter = "none"` leaves it out. Whenever someone speaks, you or the bridge, that sound goes down at once to `tool_sound.lowered` of its level within `tool_sound.drop`, 0.3 within 0.15 s by default, then fades on to nothing within `tool_sound.fade`, 10 s, as the exchange lasts; once nobody has spoken for `tool_sound.quiet`, 2 s, it comes back up within `tool_sound.rise`, 1.5 s. Your voice counts from the first sound voice detection keeps, before it is long enough to cut Claude off, until your sentence ends or is dismissed as noise. Cutting Claude off, or asking it to stop, stops the bridge's voice and the hold music, never that sound. The hold music gives way to it: it does not start while a program sounds, falls as soon as one starts, and waits again until they have been quiet for a second ([ADR-048](docs/decisions/ADR-048-a-short-word-cuts-what-the-bridge-plays-unless-it-approves.md)). At zero the program keeps playing unheard: pausing it needs the direct orders of [#130](https://github.com/marc-gavanier/voice-bridge/issues/130). This assumes a headset or a close microphone: a microphone that hears the music from loudspeakers may take singing for your voice and keep it down.
+
+Your own programs, such as a timer that rings or a task that ends, can cut the bridge off or have it say a notification, through its interface `io.github.marc_gavanier.VoiceBridge` on your session bus, which only your own session reaches ([ADR-058](docs/decisions/ADR-058-the-users-programs-drive-the-bridge-on-the-session-bus-and-the-bridge-sets-the-priority-of-what-is-heard.md); see [Local control](#local-control)). A cut stops at once Claude's voice, what it still had to say, the synthesis under way, the acknowledgements and announcements, and the hold music, and nothing of it comes back; as after a spoken stop, Claude's tools are refused until your next words, and Claude is told, in a fixed sentence of the language file, whether you missed the end of its reply, and asked to stop its work and wait for you. A notification is a sentence and a kind, such as `timer` or `task`: the bridge voices it at once and says it at the first pause, once nobody speaks, your words have reached Claude and Claude has nothing left to say, never over a voice; the hold music gives way to it and comes back after it, and your words cut it as they cut an acknowledgement. What is heard has three priorities, set by the bridge from the kind of sound and never by the program: your voice and Claude's first, then the notifications, then the hold music and the sound of your tools. A notification that finds no pause within the delay of its kind, set in `local_control.notifications`, or whose voice fails, is never said. Claude is told the kind of each notification said, so it does not repeat it, or never said, so it can tell you one came; never its words.
 
 Speaking while Claude talks cuts its voice: the bridge pauses the reply, and closes the stream of the sentence still arriving, so the server stops voicing it. If what interrupted was only noise, the reply resumes; if you said something, the rest of the reply is dropped and your words reach Claude marked as an interruption. A reply you have not heard a sound of yet is not cut: it waits for the end of your words and plays after them. A word as short as « stop » holds less voice than `voice_activity.barge_in`, so it does not cut Claude off as you say it: once transcribed and understood as a stop, it cuts the voice itself and drops the rest of the reply. Any other short word does the same once transcribed, about 0.7 s after you stop speaking, the end of turn and Whisper's time, and up to `end_of_turn.smart_turn.unfinished_silence` later when Smart Turn judges it unfinished, such as « ou alors… »; it also stops the hold music, and an acknowledgement or announcement still playing. A word of approval, one or several of the list `approvals` of the language's TOML file in [`languages/`](src/voice_bridge/configuration/languages), such as « oui », « hm » or « d'accord », cuts nothing: it reaches Claude like any words, and the next sentence of the reply waits for it. A voice detected after a first short word still cuts what plays. Your voice alone never cuts an acknowledgement or an announcement, since its own echo without headphones would: your words do, once transcribed; the reply that follows them, and the hold music, wait for their end ([ADR-048](docs/decisions/ADR-048-a-short-word-cuts-what-the-bridge-plays-unless-it-approves.md)). Claude's work in progress goes on either way.
 
@@ -112,6 +116,16 @@ sequenceDiagram
     opt you ask what runs
         claude->>bridge: board tool
         bridge-->>claude: agents at work with their latest action, and finished
+    end
+    opt a program of yours cuts the bridge off, on the session bus
+        Note over bridge: Claude's voice, what it still had to say,<br/>the clips and the hold music stop; the stop flag is created
+        bridge->>claude: channel message of the bridge: what was cut, stop the work and wait
+    end
+    opt a program of yours asks to say a notification of a kind, on the session bus
+        bridge->>voxtral: synthesize the sentence at once
+        Note over bridge: waits for the first pause: nobody speaks,<br/>your words have gone, Claude has nothing left to say
+        bridge->>you: the notification, the hold music giving way
+        bridge->>claude: channel message of the bridge: a notification of that kind was said, or never was within its delay
     end
     opt you speak while Claude talks
         bridge->>bridge: pause the reply
@@ -234,6 +248,43 @@ dbus_description = [
 - `desktop` names the file `<desktop>.desktop` in the `applications` folder of `$XDG_DATA_HOME`, then of each `$XDG_DATA_DIRS`. Its `Exec` key tells whether the launch takes addresses (`%u`, `%U`) or files (`%f`, `%F`), one or several, or nothing; an entry whose `TryExec` program is not installed, hidden, or not an application gives no launch, and the start says so.
 - The sheet holds a command for each method, a `Get` for each readable property and a `Set` for each writable one, and `launch`. It never changes while the bridge runs.
 - In a voice session, `voice-bridge-serve-tool --alias <alias>` serves over MCP on stdio the accepted commands of that sheet, and only those whose name and parameters `authorizations.state.json` attests; a tool refused, never chosen or declared another way serves nothing. A method or property is called on the session bus through a [dbus-fast](https://github.com/Bluetooth-Devices/dbus-fast) proxy built from the sheet, never by introspecting the application and never starting it through D-Bus activation, with each JSON value checked against its D-Bus type first. `launch` runs `gio launch <entry> <targets>`, each target an absolute path or an absolute URI with its scheme, never one starting with a dash; anything else is refused before gio runs.
+
+### Local control
+
+Any program of yours drives the running bridge through D-Bus on your session bus ([ADR-058](docs/decisions/ADR-058-the-users-programs-drive-the-bridge-on-the-session-bus-and-the-bridge-sets-the-priority-of-what-is-heard.md)): the bridge owns the name `io.github.marc_gavanier.VoiceBridge` and answers at `/io/github/marc_gavanier/VoiceBridge`, interface `io.github.marc_gavanier.VoiceBridge`, described in [`interfaces/io.github.marc_gavanier.VoiceBridge.xml`](interfaces/io.github.marc_gavanier.VoiceBridge.xml). Any D-Bus tool calls it, such as `busctl` from systemd or `gdbus` from GLib:
+
+```bash
+busctl --user call io.github.marc_gavanier.VoiceBridge /io/github/marc_gavanier/VoiceBridge \
+  io.github.marc_gavanier.VoiceBridge Cut
+busctl --user call io.github.marc_gavanier.VoiceBridge /io/github/marc_gavanier/VoiceBridge \
+  io.github.marc_gavanier.VoiceBridge Announce ss "Le thé est prêt." timer
+systemd-run --user --on-active=10min busctl --user call io.github.marc_gavanier.VoiceBridge \
+  /io/github/marc_gavanier/VoiceBridge io.github.marc_gavanier.VoiceBridge Announce ss "Dix minutes." timer
+```
+
+| Method | Does | Fails with |
+|---|---|---|
+| `Cut()` | stops Claude's voice, what it still had to say, the synthesis under way, the clips and the hold music; refuses Claude's tools but `reply` and `TaskStop` until your next words; tells Claude what was cut. The notifications still waiting and the sound of your tools are kept | — |
+| `Announce(s sentence, s kind)` | has the bridge say the sentence at the first pause, without cutting anything, and tells Claude the kind once it is said or never was | `.Error.UnknownKind`, a kind `local_control.notifications` does not name; `.Error.NothingToSay`, a sentence of spaces only; `.Error.TooLong`, over 300 characters once its spaces are joined |
+
+| Priority | Sounds | When something higher sounds |
+|---|---|---|
+| High | your voice, Claude's voice | your voice cuts Claude's, as before |
+| Medium | the notifications | wait for the first pause; never said past the delay of their kind |
+| Low | the hold music, the sound of your tools | the hold music stops and comes back; the tools' sound goes down and back up |
+
+- `local_control.notifications` names the kinds a program may ask for and the seconds each may wait for a pause: a `timer` a minute and a `task` ten by default. The program chooses neither the priority nor the delay.
+- Only your own session reaches your session bus, so no other user's program reaches the bridge. Every call is logged with its caller.
+- A second bridge finds the name taken and runs without local control; `local_control.adapter = "none"` leaves the session bus alone.
+- The interface file can be linked as a tool's `dbus_description`, so that Claude, too, may cut the bridge or have it say something, once you accept it:
+
+```toml
+[[tools]]
+alias = "bridge"
+dbus = "io.github.marc_gavanier.VoiceBridge"
+dbus_path = "/io/github/marc_gavanier/VoiceBridge"
+dbus_description = ["https://raw.githubusercontent.com/marc-gavanier/voice-bridge/<commit>/interfaces/io.github.marc_gavanier.VoiceBridge.xml"]
+```
 
 ### Migrate from the settings by tool
 
@@ -552,6 +603,10 @@ tail -f ~/.local/state/voice-bridge/log/voice-bridge.log
 | The sound of a program does not reach the call | `capturing the tools' sound from …` at start; `the tools' sound cannot be captured` means `pw-record` was not found, and `the capture of the tools' sound ended with code …` gives PipeWire's reason, such as a `tool_sound.pipewire.target` that does not exist. Then check that the program plays to the `voice-bridge` output: `pw-link -l` lists what is linked to it |
 | A program's sound stays low | It comes back only once nobody has spoken for `tool_sound.quiet`. Lines `dismissed a sound of …` while you are silent show that the microphone hears something, often the loudspeakers playing that sound: use a headset |
 | You want to hear what the bridge heard, or how late its own voice came back | Turn on the [recording](#record-what-the-bridge-hears-and-plays): `recording … to …` at start, then `kept …-heard.wav` and `kept …-played.wav` for each take. A take heard while the bridge spoke, named a few hundred milliseconds after the take played, holds its echo |
+| A program cannot reach the bridge on the session bus | `local control listens on the session bus as io.github.marc_gavanier.VoiceBridge` at start; otherwise `local control is off: …` says why: no session bus, often a `DBUS_SESSION_BUS_ADDRESS` missing from the bridge's environment, another program owning the name, such as a second bridge, or `local_control.adapter` set to `none`. `busctl --user list \| grep VoiceBridge` shows who owns it |
+| A program's announcement is refused | The D-Bus error and `local control: a notification of … refused: …` in the log give the reason, such as a kind `local_control.notifications` does not name |
+| A notification is never heard | `local control: a … notification asked by …`, then `notification voiced` and `said the notification …`; `telling the assistant of NotificationMissed(…)` without them means it found no pause within the delay of its kind, which `local_control.notifications` sets, and `the notification … could not be voiced` that the speech server failed |
+| Claude's tools are refused after a program cut the bridge off | `cut off by a local program: tools refused until the next message` in the log: your next words lift it, as after a spoken stop |
 | An invented sentence arrives, such as "Thank you." | Read its scores in the log; known Whisper hallucinations are filtered per language, as listed in its TOML file in [`languages/`](src/voice_bridge/configuration/languages) |
 
 ## Architecture
@@ -574,6 +629,7 @@ flowchart LR
         mouth["Voice<br/>sentences for the ear"]
         telemetry["Telemetry<br/>OpenTelemetry"]
         recording["Recording<br/>takes split at silences,<br/>only when the settings turn it on"]
+        orders["Local control<br/>D-Bus, session bus"]
     end
     claude["Claude Code"]
     voxtral["Voxtral"]
@@ -587,6 +643,8 @@ flowchart LR
     ears -->|"voice started, sentence ended"| player
     output["voice-bridge output<br/>PipeWire"] -->|"raw PCM"| relay -->|"tools layer"| player
     relay -->|"tools sounded"| turns
+    programs["Your programs"] -->|"Cut, Announce"| orders -->|"cut, notification of a known kind"| turns
+    turns -->|"what a program did, in fixed sentences"| channel
     whisper -->|"text, or noise"| turns
     turns -->|"sentences said, from when"| whisper
     turns -->|"forward"| understanding -->|"route, stop"| channel -->|"channel message"| claude
@@ -617,7 +675,7 @@ src/voice_bridge/
     understanding/ routes by meaning for acknowledgements and stops (MiniLM on ONNX Runtime)
     recording/     what the bridge hears and plays, cut into takes at silences, laid on one clock and kept as WAV files for a number of days; plugged in by the entry points only, when the settings ask
     transport/     the transport port: audio in at the transport's rate and out pulled from the player, the speaker's frames, stalls and reconnections; Mumble its first adapter, with the pinned connection and the speaker's certificate (pymumble-rev)
-    control/       your tools: accepted or refused in the terminal before the session, their command sheets, drawn up from their MCP server, the D-Bus descriptions they link or their introspection (dbus-fast), their desktop entry, or the completion of cobra and argcomplete programs, and the service that serves the accepted commands of an application on D-Bus over MCP (MCP SDK, dbus-fast, gio launch)
+    control/       your tools: accepted or refused in the terminal before the session, their command sheets, drawn up from their MCP server, the D-Bus descriptions they link or their introspection (dbus-fast), their desktop entry, or the completion of cobra and argcomplete programs, the orders your own programs give on the session bus (dbus-fast), and the service that serves the accepted commands of an application on D-Bus over MCP (MCP SDK, dbus-fast, gio launch)
   libraries/
     audio/         PCM and WAV with numpy and soxr
     claude_code/   the input and the refusal of Claude Code's PreToolUse hook, the settings that register the hooks, choose the models and allow the accepted tools, and the MCP configuration of their servers
