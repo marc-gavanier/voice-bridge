@@ -19,6 +19,7 @@ class DbusMethod:
     interface: str
     member: str
     signature: str
+    returns: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

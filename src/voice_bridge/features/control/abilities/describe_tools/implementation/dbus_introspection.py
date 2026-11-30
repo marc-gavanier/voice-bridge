@@ -35,6 +35,7 @@ def _interface(interface: introspection.Interface) -> Interface:
                 arguments=tuple(
                     Argument(name=argument.name, signature=argument.type.signature) for argument in method.in_args
                 ),
+                returns=tuple(argument.type.signature for argument in method.out_args),
             )
             for method in interface.methods
         ),

@@ -87,6 +87,7 @@ def test_each_command_says_how_it_is_run() -> None:
             "interface": "org.mpris.MediaPlayer2.Player",
             "member": "Pause",
             "signature": "",
+            "returns": "",
         },
         {
             "kind": "dbus-property",

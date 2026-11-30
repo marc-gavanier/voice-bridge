@@ -21,6 +21,8 @@ class Argument:
 class Method:
     name: str
     arguments: tuple[Argument, ...] = ()
+    returns: tuple[str, ...] = ()
+    description: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -28,6 +30,7 @@ class Property:
     name: str
     signature: str
     access: Literal["read", "write", "readwrite"]
+    description: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -63,11 +66,12 @@ def _method(place: _Place, method: Method) -> Command | None:
     properties = {
         argument.name or f"arg{index}": schema_of(argument.signature) for index, argument in enumerate(method.arguments)
     }
-    if None in properties.values():
+    if None in properties.values() or any(schema_of(each) is None for each in method.returns):
         return None
     return Command(
         name=f"{place.interface}.{method.name}",
         title=method.name,
+        description=method.description,
         input_schema=_input(properties),
         action=DbusMethod(
             destination=place.destination,
@@ -75,6 +79,7 @@ def _method(place: _Place, method: Method) -> Command | None:
             interface=place.interface,
             member=method.name,
             signature="".join(argument.signature for argument in method.arguments),
+            returns="".join(method.returns),
         ),
     )
 
@@ -98,6 +103,7 @@ def _property(place: _Place, prop: Property) -> Iterator[Command]:
         yield Command(
             name=f"{place.interface}.{prop.name}.Get",
             title=prop.name,
+            description=prop.description,
             hints=Hints(read_only=True),
             action=action("get"),
         )
@@ -105,6 +111,7 @@ def _property(place: _Place, prop: Property) -> Iterator[Command]:
         yield Command(
             name=f"{place.interface}.{prop.name}.Set",
             title=prop.name,
+            description=prop.description,
             input_schema=_input({"value": schema}),
             action=action("set"),
         )

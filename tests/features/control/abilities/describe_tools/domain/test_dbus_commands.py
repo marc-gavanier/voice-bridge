@@ -134,3 +134,30 @@ def test_methods_come_before_properties_and_objects_keep_their_order() -> None:
         DbusObject(path="/other", interfaces=(Interface(name="org.example.Other", methods=(Method(name="Go"),)),)),
     )
     assert tuple(command.title for command in dbus_commands(VLC, (*first, *second))) == ("Play", "Rate", "Go")
+
+
+def test_a_method_returns_what_its_output_arguments_say() -> None:
+    method = Method(name="GetTracks", returns=("ao", "s"))
+    assert only(player(methods=(method,))).action == DbusMethod(
+        destination=VLC, path=PATH, interface=PLAYER, member="GetTracks", signature="", returns="aos"
+    )
+
+
+def test_a_method_returning_a_file_descriptor_is_left_out() -> None:
+    method = Method(name="GetArtworkFd", returns=("s", "h"))
+    assert dbus_commands(VLC, player(methods=(method,))) == ()
+
+
+def test_a_method_keeps_its_description() -> None:
+    method = Method(name="Next", description="Skips to the next track in the tracklist.")
+    assert only(player(methods=(method,))).description == "Skips to the next track in the tracklist."
+
+
+def test_a_property_keeps_its_description_when_read() -> None:
+    prop = Property(name="Volume", signature="d", access="read", description="The volume level.")
+    assert only(player(properties=(prop,))).description == "The volume level."
+
+
+def test_a_property_keeps_its_description_when_set() -> None:
+    prop = Property(name="Volume", signature="d", access="write", description="The volume level.")
+    assert only(player(properties=(prop,))).description == "The volume level."

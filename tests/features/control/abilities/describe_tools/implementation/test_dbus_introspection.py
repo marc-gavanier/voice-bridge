@@ -36,6 +36,10 @@ MPRIS: Final = (
     '<method name="PlayPause"/>'
     '<method name="Seek"><arg name="Offset" direction="in" type="x"/></method>'
     '<property name="Volume" type="d" access="readwrite"/>'
+    "</interface>"
+    '<interface name="org.mpris.MediaPlayer2.TrackList">'
+    '<method name="GetTracksMetadata"><arg name="TrackIds" direction="in" type="ao"/>'
+    '<arg name="Metadata" direction="out" type="aa{sv}"/></method>'
     "</interface></node>"
 )
 RECORDED: Final = {
@@ -104,6 +108,7 @@ async def test_a_player_on_the_bus_lists_its_methods_and_properties(bus: str) ->
         "org.mpris.MediaPlayer2.Player.Seek",
         "org.mpris.MediaPlayer2.Player.Volume.Get",
         "org.mpris.MediaPlayer2.Player.Volume.Set",
+        "org.mpris.MediaPlayer2.TrackList.GetTracksMetadata",
     )
 
 
@@ -117,6 +122,20 @@ async def test_a_method_is_called_on_the_object_that_holds_it(bus: str) -> None:
         interface="org.mpris.MediaPlayer2.Player",
         member="Seek",
         signature="x",
+    )
+
+
+async def test_a_method_returns_what_its_output_arguments_say(bus: str) -> None:
+    service = await served(bus, VLC, RECORDED)
+    attempt = await source(bus).commands(Tool(alias="VLC", dbus=VLC))
+    service.disconnect()
+    assert attempt.commands[-1].action == DbusMethod(
+        destination=VLC,
+        path="/org/mpris/MediaPlayer2",
+        interface="org.mpris.MediaPlayer2.TrackList",
+        member="GetTracksMetadata",
+        signature="ao",
+        returns="aa{sv}",
     )
 
 
