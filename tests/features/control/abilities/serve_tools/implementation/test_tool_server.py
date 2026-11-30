@@ -1,6 +1,6 @@
 import io
 import json
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Final, cast
 
@@ -107,8 +107,17 @@ class Bus:
         return self.answer
 
 
-def runners_of(bus: Bus, launcher: Launcher, starter: Starter) -> Runners:
-    return Runners(bus=bus, launcher=launcher, starter=starter)
+@dataclass(slots=True)
+class Instance:
+    checked: list[tuple[str, ...]] = field(default_factory=list[tuple[str, ...]])
+
+    async def launch(self, targets: tuple[str, ...], start: Callable[[], Awaitable[Outcome]], /) -> Outcome:
+        self.checked.append(targets)
+        return await start()
+
+
+def runners_of(bus: Bus, launcher: Launcher, starter: Starter, instance: Instance | None = None) -> Runners:
+    return Runners(bus=bus, launcher=launcher, starter=starter, instance=instance or Instance())
 
 
 def server(bus: Bus, accepts: Accepts = everything) -> Client:
@@ -171,7 +180,27 @@ async def test_an_application_is_launched_with_its_targets() -> None:
     assert bus.received == [Launch(action=LAUNCH, targets=("/home/me/song.ogg",))]
 
 
+async def test_a_launch_looks_at_the_running_instance_with_its_targets_first() -> None:
+    instance = Instance()
+    commands = served_commands(SHEET, everything)
+    client = Client(
+        tool_server(name="tool-vlc", alias="VLC", commands=commands, runners=runners_of(Bus(), Bus(), Bus(), instance))
+    )
+    _ = await called(client, "launch", {"targets": ["/home/me/song.ogg"]})
+    assert instance.checked == [("/home/me/song.ogg",)]
+
+
 PLAYER_LAUNCH: Final = ProgramLaunch(argv=("cvlc", "--control", "dbus"))
+
+
+async def test_a_declared_launch_looks_at_the_running_instance_with_its_targets_first() -> None:
+    instance = Instance()
+    commands = served_commands(sheet(tool("launch", PLAYER_LAUNCH)), everything)
+    client = Client(
+        tool_server(name="tool-vlc", alias="VLC", commands=commands, runners=runners_of(Bus(), Bus(), Bus(), instance))
+    )
+    _ = await called(client, "launch", {"targets": ["/home/me/song.ogg"]})
+    assert instance.checked == [("/home/me/song.ogg",)]
 
 
 async def test_a_declared_launch_starts_its_program_with_its_targets() -> None:

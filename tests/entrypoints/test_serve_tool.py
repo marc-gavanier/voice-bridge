@@ -7,7 +7,8 @@ from typing import Final, cast
 
 import anyio
 import pytest
-from mcp import Client
+from dbus_fast.aio import MessageBus
+from mcp import Client, types
 
 from voice_bridge.configuration.settings import (
     NoToolSoundSettings,
@@ -102,6 +103,13 @@ def test_a_tool_that_is_not_declared_is_refused(tmp_path: Path, monkeypatch: pyt
         _ = server_for([*configured(tmp_path, monkeypatch), "--alias", "ghost"])
 
 
+def test_a_tool_without_a_dbus_name_is_not_served(tmp_path: Path) -> None:
+    config = tmp_path / "config.toml"
+    _ = config.write_text(f'{TRANSPORT}\n[[tools]]\nalias = "grep"\ncommand = "grep"\n', encoding="utf-8")
+    with pytest.raises(SystemExit, match="grep has no dbus name"):
+        _ = server_for(["--config", str(config), "--alias", "grep"])
+
+
 def named_over_stdio(arguments: list[str]) -> str:
     written = io.StringIO()
     main(
@@ -147,20 +155,47 @@ def launched(home: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
         f'dbus_description = ["{spec}"]\nlaunch = ["fake-player", "--control", "dbus"]\n'
     )
     config = home / "config.toml"
-    sheets = f'[command_sheets]\ndirectory = "{home / "sheets"}"\n'
+    sheets = f'[command_sheets]\ndirectory = "{home / "sheets"}"\n[command_sheets.dbus]\ntimeout = 0.5\n'
     _ = config.write_text(f'{TRANSPORT}\n{tool}\n[tool_sound.pipewire]\nsink = "call"\n{sheets}', encoding="utf-8")
     return ["--config", str(config)]
 
 
-async def _launch(arguments: list[str], record: Path) -> str:
+async def _launch(arguments: list[str]) -> str:
     async with Client(server_for(arguments)) as client:
-        _ = await client.call_tool("launch", {"targets": ["https://example.org/radio.ogg"]})
-    return await anyio.Path(record).read_text(encoding="utf-8")
+        result = await client.call_tool("launch", {"targets": ["https://example.org/radio.ogg"]})
+    content = result.content[0]
+    return content.text if isinstance(content, types.TextContent) else ""
 
 
-def test_a_declared_launch_runs_its_program_toward_the_bridge_output(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+async def chosen_launch(home: Path, monkeypatch: pytest.MonkeyPatch, bus: str) -> list[str]:
+    monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", bus)
+    return await anyio.to_thread.run_sync(chosen, launched(home, monkeypatch), "y\n")
+
+
+@pytest.mark.anyio
+async def test_a_declared_launch_runs_its_program_toward_the_bridge_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bus: str
 ) -> None:
-    assert anyio.run(_launch, chosen(launched(tmp_path, monkeypatch), "y\n"), tmp_path / "record") == repr(
-        [["--control", "dbus", "https://example.org/radio.ogg"], "call"]
+    arguments = await chosen_launch(tmp_path, monkeypatch, bus)
+    heard: list[str] = []
+    async with anyio.create_task_group() as tasks:
+        _ = tasks.start_soon(_launch, arguments)
+        heard.append(await anyio.Path(tmp_path / "record").read_text(encoding="utf-8"))
+    assert heard[0] == repr([["--control", "dbus", "https://example.org/radio.ogg"], "call"])
+
+
+@pytest.mark.anyio
+async def test_a_declared_launch_of_a_running_tool_starts_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bus: str
+) -> None:
+    arguments = await chosen_launch(tmp_path, monkeypatch, bus)
+    player = await MessageBus(bus_address=bus).connect()
+    _ = await player.request_name("org.mpris.MediaPlayer2.vlc")
+    try:
+        said = await _launch(arguments)
+    finally:
+        player.disconnect()
+    assert said == (
+        "VLC already runs under org.mpris.MediaPlayer2.vlc and none of its accepted commands opens "
+        "https://example.org/radio.ogg: nothing started"
     )

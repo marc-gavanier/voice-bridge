@@ -1,5 +1,6 @@
 import json
 from dataclasses import dataclass
+from functools import partial
 from importlib.metadata import version
 from typing import TYPE_CHECKING, assert_never
 
@@ -22,7 +23,7 @@ if TYPE_CHECKING:
     import anyio
     from mcp.server.context import ServerRequestContext
 
-    from voice_bridge.features.control.abilities.serve_tools.domain.ports import Launcher, Starter
+    from voice_bridge.features.control.abilities.serve_tools.domain.ports import Instance, Launcher, Starter
     from voice_bridge.features.control.domain.calls import Call
     from voice_bridge.features.control.domain.ports import Bus
     from voice_bridge.features.control.implementation.served_commands import ServedCommand
@@ -33,6 +34,7 @@ class Runners:
     bus: Bus
     launcher: Launcher
     starter: Starter
+    instance: Instance
 
 
 def _text(text: str, *, error: bool = False) -> types.CallToolResult:
@@ -60,9 +62,9 @@ async def _run(call: Call, runners: Runners) -> Outcome:
         case PropertyWrite():
             return await runners.bus.write(call)
         case Launch():
-            return await runners.launcher.launch(call)
+            return await runners.instance.launch(call.targets, partial(runners.launcher.launch, call))
         case Start():
-            return await runners.starter.start(call)
+            return await runners.instance.launch(call.targets, partial(runners.starter.start, call))
         case _:
             assert_never(call)
 
