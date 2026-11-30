@@ -1,7 +1,7 @@
 import json
 from importlib.resources import files
 from pathlib import Path
-from typing import cast
+from typing import Final, cast
 
 import pytest
 from platformdirs import user_data_path, user_runtime_path, user_state_path
@@ -893,6 +893,67 @@ def test_an_alias_longer_than_64_characters_is_refused() -> None:
 def test_a_d_bus_name_that_is_not_a_well_known_name_is_refused(name: str) -> None:
     with pytest.raises(ValidationError, match="dbus"):
         _ = ToolSettings(alias="VLC", dbus=name)
+
+
+MPRIS: Final = "https://gitlab.freedesktop.org/mpris/mpris-spec/-/raw/84d2ccffdf/spec/org.mpris.MediaPlayer2.xml"
+DESCRIBED_VLC = f"""
+[[tools]]
+alias = "VLC"
+dbus = "org.mpris.MediaPlayer2.vlc"
+dbus_path = "/org/mpris/MediaPlayer2"
+dbus_description = ["{MPRIS}", "~/mpris/org.mpris.MediaPlayer2.Player.xml"]
+desktop = "vlc"
+"""
+
+
+def test_a_d_bus_tool_may_link_its_descriptions_and_name_its_desktop_entry(tmp_path: Path) -> None:
+    assert load_settings(with_tools(tmp_path, DESCRIBED_VLC)).tools == (
+        ToolSettings(
+            alias="VLC",
+            dbus="org.mpris.MediaPlayer2.vlc",
+            dbus_path="/org/mpris/MediaPlayer2",
+            dbus_description=(MPRIS, "~/mpris/org.mpris.MediaPlayer2.Player.xml"),
+            desktop="vlc",
+        ),
+    )
+
+
+@pytest.mark.parametrize("link", ["http://example.org/spec.xml", "spec.xml", "ftp://example.org/spec.xml", ""])
+def test_a_description_neither_secure_nor_absolute_is_refused(link: str) -> None:
+    with pytest.raises(ValidationError, match="dbus_description"):
+        _ = ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc", dbus_path="/", dbus_description=(link,))
+
+
+def test_a_description_without_the_path_of_its_object_is_refused() -> None:
+    with pytest.raises(ValidationError, match="tool 'VLC' links a dbus_description without its dbus_path"):
+        _ = ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc", dbus_description=(MPRIS,))
+
+
+def test_a_description_without_a_d_bus_name_is_refused() -> None:
+    with pytest.raises(ValidationError, match="tool 'VLC' links a dbus_description without a dbus name"):
+        _ = ToolSettings(alias="VLC", command="vlc", dbus_path="/", dbus_description=(MPRIS,))
+
+
+def test_an_object_path_without_a_description_is_refused() -> None:
+    with pytest.raises(ValidationError, match="tool 'VLC' gives a dbus_path without a dbus_description"):
+        _ = ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc", dbus_path="/org/mpris/MediaPlayer2")
+
+
+@pytest.mark.parametrize("path", ["org/mpris", "/org/", "/org//mpris", "/org/mpris.MediaPlayer2", ""])
+def test_an_object_path_d_bus_refuses_is_refused(path: str) -> None:
+    with pytest.raises(ValidationError, match="dbus_path"):
+        _ = ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc", dbus_path=path, dbus_description=(MPRIS,))
+
+
+def test_a_desktop_entry_without_a_d_bus_name_is_refused() -> None:
+    with pytest.raises(ValidationError, match="tool 'VLC' names a desktop entry without a dbus name"):
+        _ = ToolSettings(alias="VLC", command="vlc", desktop="vlc")
+
+
+@pytest.mark.parametrize("desktop", ["", "../vlc", "apps/vlc", ".vlc", "vlc.desktop"])
+def test_a_desktop_entry_that_is_not_a_desktop_file_id_is_refused(desktop: str) -> None:
+    with pytest.raises(ValidationError, match="desktop"):
+        _ = ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc", desktop=desktop)
 
 
 def test_two_tools_with_the_same_alias_whatever_its_case_are_refused(tmp_path: Path) -> None:

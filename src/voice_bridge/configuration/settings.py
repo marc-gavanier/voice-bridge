@@ -715,7 +715,21 @@ class TelemetrySettings(Section):
 
 type Alias = Annotated[str, Field(pattern=r"^\w[\w -]*$", max_length=64)]
 type BusName = Annotated[str, Field(pattern=r"^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)+$", max_length=255)]
+type ObjectPath = Annotated[str, Field(pattern=r"^/([A-Za-z0-9_]+(/[A-Za-z0-9_]+)*)?$", max_length=255)]
+type DescriptionLink = Annotated[str, Field(pattern=r"^(https://[^\s]+|/.+|~.*)$")]
 type SheetSource = Literal["mcp", "dbus", "cobra", "argcomplete"]
+
+
+def _a_desktop_file_id(desktop: str) -> str:
+    if desktop.endswith(".desktop"):
+        message = f"desktop names the entry without its suffix: {desktop.removesuffix('.desktop')!r}"
+        raise ValueError(message)
+    return desktop
+
+
+type DesktopId = Annotated[
+    str, Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$", max_length=255), AfterValidator(_a_desktop_file_id)
+]
 
 DEFAULT_SHEET_SOURCES: tuple[SheetSource, ...] = ("mcp", "dbus", "cobra", "argcomplete")
 
@@ -739,11 +753,52 @@ class ToolSettings(Section):
     dbus: BusName | None = Field(
         default=None, description="The tool's well-known name on the session bus, such as `org.mpris.MediaPlayer2.vlc`."
     )
+    dbus_path: ObjectPath | None = Field(
+        default=None,
+        description=(
+            "The object the linked descriptions describe, such as `/org/mpris/MediaPlayer2`: a description file "
+            "names its interfaces, not the path they live at. Required with `dbus_description`."
+        ),
+    )
+    dbus_description: tuple[DescriptionLink, ...] = Field(
+        default=(),
+        description=(
+            "D-Bus introspection files describing the application, https links or local paths; when given, the "
+            "running application is never introspected, and a commit pinned in a link freezes it."
+        ),
+    )
+    desktop: DesktopId | None = Field(
+        default=None,
+        description=(
+            "The id of the application's desktop entry, such as `vlc`, without `.desktop`: its launch joins the "
+            "command sheet."
+        ),
+    )
 
     @model_validator(mode="after")
     def _a_tool_is_reached_some_way(self) -> Self:
         if self.command is None and self.mcp is None and self.dbus is None:
             message = f"tool {self.alias!r} needs a command, an mcp server or a dbus name"
+            raise ValueError(message)
+        return self
+
+    @model_validator(mode="after")
+    def _a_description_describes_one_object_of_a_name(self) -> Self:
+        if self.dbus_description and self.dbus is None:
+            message = f"tool {self.alias!r} links a dbus_description without a dbus name"
+            raise ValueError(message)
+        if self.dbus_description and self.dbus_path is None:
+            message = f"tool {self.alias!r} links a dbus_description without its dbus_path"
+            raise ValueError(message)
+        if self.dbus_path is not None and not self.dbus_description:
+            message = f"tool {self.alias!r} gives a dbus_path without a dbus_description"
+            raise ValueError(message)
+        return self
+
+    @model_validator(mode="after")
+    def _a_desktop_entry_launches_a_d_bus_application(self) -> Self:
+        if self.desktop is not None and self.dbus is None:
+            message = f"tool {self.alias!r} names a desktop entry without a dbus name"
             raise ValueError(message)
         return self
 

@@ -36,6 +36,9 @@ def _tool(declared: ToolSettings) -> Tool:
         command=declared.command,
         mcp=None if mcp is None else McpServer(command=mcp.command, args=mcp.args),
         dbus=declared.dbus,
+        dbus_path=declared.dbus_path,
+        dbus_description=declared.dbus_description,
+        desktop=declared.desktop,
     )
 
 

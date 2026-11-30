@@ -1,11 +1,13 @@
 import json
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Final, Literal
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
     from voice_bridge.features.control.domain.tool import Tool
+
+UNSET: Final[tuple[object, ...]] = (None, (), [])
 
 type Decision = Literal["accepted", "refused"]
 type Step = Literal["ask", "keep", "recheck", "refused"]
@@ -35,8 +37,16 @@ def canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True)
 
 
+def _set_keys(declaration: Mapping[str, object]) -> dict[str, object]:
+    return {key: value for key, value in declaration.items() if value not in UNSET}
+
+
 def declaration_of(tool: Tool) -> str:
-    return canonical(asdict(tool))
+    return canonical(_set_keys(asdict(tool)))
+
+
+def stored_declaration(declaration: Mapping[str, object]) -> str:
+    return canonical(_set_keys(declaration))
 
 
 def signature(name: str, schema: Mapping[str, object]) -> Signature:

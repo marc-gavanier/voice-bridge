@@ -11,6 +11,7 @@ from voice_bridge.features.control.abilities.authorize_tools.domain.authorizatio
     Decision,
     Signature,
     canonical,
+    stored_declaration,
 )
 
 if TYPE_CHECKING:
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
 
 
 JSON: Final = TypeAdapter[JsonValue](JsonValue)
+DECLARATION: Final = TypeAdapter[dict[str, JsonValue]](dict[str, JsonValue])
 
 
 class _Model(BaseModel):
@@ -31,7 +33,7 @@ class _Command(_Model):
 
 class _Choice(_Model):
     decision: Decision
-    declaration: JsonValue
+    declaration: dict[str, JsonValue]
     program: str | None
     commands: tuple[_Command, ...]
 
@@ -47,7 +49,7 @@ def _command(signature: Signature) -> _Command:
 def _stored(choice: Choice) -> _Choice:
     return _Choice(
         decision=choice.decision,
-        declaration=JSON.validate_json(choice.declaration),
+        declaration=DECLARATION.validate_json(choice.declaration),
         program=choice.program,
         commands=tuple(_command(each) for each in choice.commands),
     )
@@ -56,7 +58,7 @@ def _stored(choice: Choice) -> _Choice:
 def _loaded(choice: _Choice) -> Choice:
     return Choice(
         decision=choice.decision,
-        declaration=canonical(choice.declaration),
+        declaration=stored_declaration(choice.declaration),
         program=choice.program,
         commands=tuple(Signature(name=each.name, parameters=canonical(each.parameters)) for each in choice.commands),
     )

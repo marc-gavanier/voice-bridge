@@ -4,6 +4,7 @@ from voice_bridge.features.control.abilities.authorize_tools.domain.authorizatio
     refusal,
     signature,
     step_for,
+    stored_declaration,
 )
 from voice_bridge.features.control.domain.tool import McpServer, Tool
 
@@ -20,10 +21,22 @@ def test_the_parameters_of_a_command_are_kept_as_json() -> None:
     assert signature("start", {"type": "object"}).parameters == '{"type": "object"}'
 
 
-def test_a_declaration_is_kept_as_json() -> None:
-    assert declaration_of(CHRONO) == (
-        '{"alias": "chrono", "command": null, "dbus": null, "mcp": {"args": ["serve"], "command": "chrono"}}'
+def test_a_declaration_is_kept_as_json_with_the_keys_it_sets() -> None:
+    assert declaration_of(CHRONO) == '{"alias": "chrono", "mcp": {"args": ["serve"], "command": "chrono"}}'
+
+
+def test_a_declaration_keeps_its_descriptions_and_its_desktop_entry() -> None:
+    vlc = Tool(alias="VLC", dbus="org.mpris.vlc", dbus_path="/", dbus_description=("/spec.xml",), desktop="vlc")
+    assert declaration_of(vlc) == (
+        '{"alias": "VLC", "dbus": "org.mpris.vlc", "dbus_description": ["/spec.xml"], "dbus_path": "/", '
+        '"desktop": "vlc"}'
     )
+
+
+def test_a_declaration_kept_with_its_unset_keys_is_the_same_declaration() -> None:
+    assert stored_declaration(
+        {"alias": "chrono", "command": None, "dbus_description": [], "mcp": {"args": ["serve"], "command": "chrono"}}
+    ) == declaration_of(CHRONO)
 
 
 def test_a_refusal_attests_no_program_and_no_command() -> None:

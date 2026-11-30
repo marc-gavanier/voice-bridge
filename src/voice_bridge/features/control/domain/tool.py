@@ -13,3 +13,6 @@ class Tool:
     command: str | None = None
     mcp: McpServer | None = None
     dbus: str | None = None
+    dbus_path: str | None = None
+    dbus_description: tuple[str, ...] = ()
+    desktop: str | None = None

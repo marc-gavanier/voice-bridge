@@ -3,6 +3,7 @@ from pathlib import Path
 
 from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import (
     acceptance,
+    holds,
     refusal,
     signature,
 )
@@ -34,12 +35,7 @@ def test_the_file_shows_each_choice_as_plain_json(tmp_path: Path) -> None:
         "tools": {
             "chrono": {
                 "decision": "accepted",
-                "declaration": {
-                    "alias": "chrono",
-                    "command": None,
-                    "dbus": None,
-                    "mcp": {"args": ["mcp"], "command": "chrono"},
-                },
+                "declaration": {"alias": "chrono", "mcp": {"args": ["mcp"], "command": "chrono"}},
                 "program": "sha256:1",
                 "commands": [
                     {"name": "start", "parameters": {"properties": {"at": {"type": "number"}}, "type": "object"}}
@@ -47,6 +43,13 @@ def test_the_file_shows_each_choice_as_plain_json(tmp_path: Path) -> None:
             }
         }
     }
+
+
+def test_an_acceptance_saved_before_new_keys_existed_still_holds(tmp_path: Path) -> None:
+    path = tmp_path / "authorizations.state.json"
+    choice: dict[str, object] = {"decision": "accepted", "declaration": DECLARED, "program": None, "commands": []}
+    _ = path.write_text(json.dumps({"tools": {"chrono": choice}}), encoding="utf-8")
+    assert holds(CHRONO, LedgerFile(path).load()["chrono"])
 
 
 def test_saving_leaves_no_draft_behind(tmp_path: Path) -> None:
