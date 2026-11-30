@@ -85,6 +85,13 @@ rise = 1.5
 [tool_sound.pipewire]
 sink = "voice-bridge"
 
+[local_control]
+adapter = "dbus"
+
+[local_control.notifications]
+timer = 60.0
+task = 600.0
+
 [[tools]]
 alias = "VLC"
 desktop = "vlc"

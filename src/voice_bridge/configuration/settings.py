@@ -540,6 +540,23 @@ type ToolSoundSettings = Annotated[
 ]
 
 
+class LocalControlSettings(Section):
+    adapter: Literal["dbus", "none"] = Field(
+        default="dbus",
+        description=(
+            "How your own programs, such as a timer, reach the bridge: `dbus`, the interface "
+            "`io.github.marc_gavanier.VoiceBridge` on your session bus, or `none`."
+        ),
+    )
+    notifications: Annotated[dict[str, PositiveFloat], Field(min_length=1)] = Field(
+        default={"timer": 60.0, "task": 600.0},
+        description=(
+            "The kinds of notification a program may ask the bridge to say, each with the seconds it may"
+            " wait for a pause; after them it is never said, and Claude is told so."
+        ),
+    )
+
+
 REMOVED_CLIP_KEYS: dict[str, str] = {
     "directory": (
         'clips.directory became directories in [clips.source.folder], a list: directories = ["/path/to/clips"]'
@@ -1017,6 +1034,11 @@ class Settings(BaseSettings):
     tool_sound: ToolSoundSettings = Field(
         default=PipeWireToolSoundSettings(),
         description=("What brings the sound of your own programs into the call: `pipewire`, the default, or `none`."),
+        json_schema_extra=_without_default,
+    )
+    local_control: LocalControlSettings = Field(
+        default=LocalControlSettings(),
+        description="How your own programs cut the bridge off or have it say a notification.",
         json_schema_extra=_without_default,
     )
     understanding: UnderstandingSettings = Field(

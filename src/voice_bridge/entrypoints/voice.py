@@ -22,6 +22,7 @@ from voice_bridge.configuration.settings import (
 from voice_bridge.configuration.telemetry import run_attributes
 from voice_bridge.entrypoints.recording import chosen_recording
 from voice_bridge.entrypoints.telemetry import chosen_telemetry
+from voice_bridge.features.control.abilities.take_orders.implementation.session_bus import take_orders
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import AgentMessageChunk
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import NewsWording
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.hold_conversation import (
@@ -30,7 +31,9 @@ from voice_bridge.features.conversation.abilities.hold_conversation.implementati
 )
 from voice_bridge.features.conversation.domain.turn_taking import (
     Asked,
+    CutAsked,
     Event,
+    NotificationAsked,
     SoundDismissed,
     SpeechEnded,
     SpeechStarted,
@@ -110,10 +113,12 @@ if TYPE_CHECKING:
     from voice_bridge.configuration.language import LanguagePack
     from voice_bridge.configuration.settings import (
         AudioSourceSettings,
+        LocalControlSettings,
         Settings,
         SmartTurnSettings,
         ToolSoundSettings,
     )
+    from voice_bridge.features.control.abilities.take_orders.domain.orders import Notification
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import Prompt, SessionUpdate
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import (
         Assistant,
@@ -353,6 +358,31 @@ async def _relay_tools(
         await relay_tools(capture, speaker, sounded, anyio.current_time)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _OrdersTaken:
+    events: MemoryObjectSendStream[Event]
+
+    def cut(self) -> None:
+        self.events.send_nowait(CutAsked(at=anyio.current_time()))
+
+    def notify(self, notification: Notification) -> None:
+        self.events.send_nowait(
+            NotificationAsked(
+                sentence=notification.sentence, kind=notification.kind, expires_after=notification.expires_after
+            )
+        )
+
+
+async def _take_orders(settings: LocalControlSettings, events: MemoryObjectSendStream[Event]) -> None:
+    match settings.adapter:
+        case "dbus":
+            await take_orders(_OrdersTaken(events=events), settings.notifications, address=None)
+        case "none":
+            logger.info("local control is off: its adapter is none")
+        case _:
+            assert_never(settings.adapter)
+
+
 def _understanding(settings: Settings, language: LanguagePack) -> Understanding:
     routes = language.acknowledgements
     onnx = settings.understanding.onnx
@@ -509,7 +539,6 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             last=greeting,
         )
         announcements = Announcements(wording=_wording(language))
-        stop_flag = StopFile(settings.assistant.claude_code.stop_flag)
         mouth = Mouth(
             voice=partial(voice_streamed, engine),
             recordings=ClipStream(
@@ -521,7 +550,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             assistant=_FollowingStops(
                 assistant=side.assistant,
                 understanding=understanding,
-                flag=stop_flag,
+                flag=StopFile(settings.assistant.claude_code.stop_flag),
             ),
             rate=transport.rate,
             clock=anyio.current_time,
@@ -536,7 +565,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             unanswered_after=settings.assistant.claude_code.unanswered_after,
             telemetry=telemetry,
             said_aloud=echo_filter.said,
-            refuse_tools=stop_flag.hoist,
+            refuse_tools=StopFile(settings.assistant.claude_code.stop_flag).hoist,
             news=_news(language),
             notification_voice=partial(voice_of, engine),
         )
@@ -575,4 +604,5 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         _ = tasks.start_soon(transcribe_utterances, transcription, utterances_out, transcribed)
         _ = tasks.start_soon(hold_conversation, mouth, events_out, events_in.clone())
         _ = tasks.start_soon(relay_updates)
+        _ = tasks.start_soon(_take_orders, settings.local_control, events_in)
         _ = tasks.start_soon(greet)

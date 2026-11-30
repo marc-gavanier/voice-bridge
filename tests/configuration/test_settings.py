@@ -18,6 +18,7 @@ from voice_bridge.configuration.settings import (
     FilesRecordingSettings,
     FolderSettings,
     FolderSourceSettings,
+    LocalControlSettings,
     McpServerSettings,
     MumbleTransportSettings,
     NoEchoFilterSettings,
@@ -1123,3 +1124,29 @@ def test_a_silence_of_no_time_stops_the_start() -> None:
 def test_a_negative_jitter_stops_the_start() -> None:
     with pytest.raises(ValidationError, match="jitter"):
         _ = FilesRecordingSettings(jitter=-0.01)
+
+
+def test_local_control_listens_on_the_session_bus_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).local_control.adapter == "dbus"
+
+
+def test_a_timer_and_a_task_are_the_kinds_of_notification_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).local_control.notifications == {"timer": 60.0, "task": 600.0}
+
+
+def test_local_control_may_be_left_out() -> None:
+    assert LocalControlSettings.model_validate({"adapter": "none"}).adapter == "none"
+
+
+def test_a_kind_of_notification_may_be_added_with_its_delay() -> None:
+    assert LocalControlSettings.model_validate({"notifications": {"mail": 30}}).notifications == {"mail": 30.0}
+
+
+def test_a_kind_of_notification_that_never_waits_is_refused() -> None:
+    with pytest.raises(ValidationError, match="notifications"):
+        _ = LocalControlSettings.model_validate({"notifications": {"timer": 0}})
+
+
+def test_local_control_with_no_kind_of_notification_is_refused() -> None:
+    with pytest.raises(ValidationError, match="notifications"):
+        _ = LocalControlSettings.model_validate({"notifications": {}})
