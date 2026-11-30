@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Done:
-    value: object = None
+    value: object
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -39,7 +39,7 @@ PLAYER: Final = {
     "path": "/org/mpris/MediaPlayer2",
     "interface": "org.mpris.MediaPlayer2.Player",
 }
-SEEK: Final = DbusMethod(**PLAYER, member="Seek", signature="x")
+SEEK: Final = DbusMethod(**PLAYER, member="Seek", signature="x", returns="")
 VOLUME: Final = DbusProperty(**PLAYER, property="Volume", signature="d", operation="get")
 SET_VOLUME: Final = DbusProperty(**PLAYER, property="Volume", signature="d", operation="set")
 LAUNCH: Final = DesktopLaunch(entry="/usr/share/applications/vlc.desktop", targets="uris")
@@ -82,7 +82,7 @@ def nothing_but_seek(name: str, _schema: Mapping[str, object]) -> bool:
 
 @dataclass(slots=True)
 class Bus:
-    answer: Outcome = field(default_factory=Done)
+    answer: Outcome = field(default_factory=lambda: Done(value=None))
     received: list[object] = field(default_factory=list[object])
 
     async def call(self, call: MethodCall, /) -> Outcome:

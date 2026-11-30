@@ -56,7 +56,7 @@ def target_refusal(target: object) -> str | None:
     return f"{target!r} is neither an absolute path nor an absolute URI with its scheme"
 
 
-def _unexpected(arguments: Mapping[str, object], required: list[str], optional: tuple[str, ...] = ()) -> Refused | None:
+def _unexpected(arguments: Mapping[str, object], required: list[str], optional: tuple[str, ...]) -> Refused | None:
     missing = [name for name in required if name not in arguments]
     extra = sorted(name for name in arguments if name not in required and name not in optional)
     if missing:
@@ -96,14 +96,14 @@ def _required(schema: Mapping[str, object]) -> list[str]:
 
 def call_of(action: Action, schema: Mapping[str, object], arguments: Mapping[str, object]) -> Call | Refused:
     match action:
-        case DbusMethod():
+        case DbusMethod(returns=""):
             names = _required(schema)
-            unexpected = _unexpected(arguments, names)
+            unexpected = _unexpected(arguments, names, ())
             return unexpected or MethodCall(action=action, values=tuple(arguments[name] for name in names))
         case DbusProperty(operation="get"):
-            return _unexpected(arguments, []) or PropertyRead(action=action)
+            return _unexpected(arguments, [], ()) or PropertyRead(action=action)
         case DbusProperty():
-            return _unexpected(arguments, ["value"]) or PropertyWrite(action=action, value=arguments["value"])
+            return _unexpected(arguments, ["value"], ()) or PropertyWrite(action=action, value=arguments["value"])
         case DesktopLaunch():
             return _launch(action, arguments)
         case _:

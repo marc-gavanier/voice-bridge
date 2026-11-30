@@ -20,6 +20,7 @@ PAUSE = Command(
         interface="org.mpris.MediaPlayer2.Player",
         member="Pause",
         signature="",
+        returns="",
     ),
 )
 VOLUME = Command(

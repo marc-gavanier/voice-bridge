@@ -36,11 +36,12 @@ def _interface(interface: introspection.Interface) -> Interface:
                     Argument(name=argument.name, signature=argument.type.signature) for argument in method.in_args
                 ),
                 returns=tuple(argument.type.signature for argument in method.out_args),
+                description="",
             )
             for method in interface.methods
         ),
         properties=tuple(
-            Property(name=prop.name, signature=prop.signature, access=prop.access.value)
+            Property(name=prop.name, signature=prop.signature, access=prop.access.value, description="")
             for prop in interface.properties
         ),
     )

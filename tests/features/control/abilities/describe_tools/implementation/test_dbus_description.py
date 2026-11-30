@@ -53,7 +53,7 @@ LIVE: Final = listed(
         Command(
             name="Live.Play",
             title="Play",
-            action=DbusMethod(destination=VLC, path=PATH, interface="Live", member="Play", signature=""),
+            action=DbusMethod(destination=VLC, path=PATH, interface="Live", member="Play", signature="", returns=""),
         ),
     ),
 )
@@ -115,7 +115,7 @@ async def test_the_source_says_the_sheet_comes_from_descriptions() -> None:
 async def test_a_described_member_is_called_on_the_declared_object() -> None:
     attempt = await source(Shelf(SPECS)).commands(described(PLAYER_SPEC))
     assert attempt.commands[0].action == DbusMethod(
-        destination=VLC, path=PATH, interface="org.mpris.MediaPlayer2.Player", member="Seek", signature="x"
+        destination=VLC, path=PATH, interface="org.mpris.MediaPlayer2.Player", member="Seek", signature="x", returns=""
     )
 
 

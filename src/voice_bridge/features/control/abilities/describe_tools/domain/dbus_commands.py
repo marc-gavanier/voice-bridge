@@ -21,8 +21,8 @@ class Argument:
 class Method:
     name: str
     arguments: tuple[Argument, ...] = ()
-    returns: tuple[str, ...] = ()
-    description: str = ""
+    returns: tuple[str, ...]
+    description: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -30,7 +30,7 @@ class Property:
     name: str
     signature: str
     access: Literal["read", "write", "readwrite"]
-    description: str = ""
+    description: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

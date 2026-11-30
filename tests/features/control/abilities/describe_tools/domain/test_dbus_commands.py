@@ -34,16 +34,18 @@ def only(objects: tuple[DbusObject, ...]) -> Command:
 
 
 def test_a_method_without_arguments_takes_no_input() -> None:
-    assert only(player(methods=(Method(name="PlayPause"),))) == Command(
+    assert only(player(methods=(Method(name="PlayPause", returns=(), description=""),))) == Command(
         name="org.mpris.MediaPlayer2.Player.PlayPause",
         title="PlayPause",
         input_schema={"type": "object", "properties": {}, "required": [], "additionalProperties": False},
-        action=DbusMethod(destination=VLC, path=PATH, interface=PLAYER, member="PlayPause", signature=""),
+        action=DbusMethod(destination=VLC, path=PATH, interface=PLAYER, member="PlayPause", signature="", returns=""),
     )
 
 
 def test_a_method_takes_its_arguments_by_name_all_required() -> None:
-    assert only(player(methods=(Method(name="Seek", arguments=(POSITION,)),))).input_schema == {
+    assert only(
+        player(methods=(Method(name="Seek", arguments=(POSITION,), returns=(), description=""),))
+    ).input_schema == {
         "type": "object",
         "properties": {"Offset": POSITION_SCHEMA},
         "required": ["Offset"],
@@ -53,7 +55,9 @@ def test_a_method_takes_its_arguments_by_name_all_required() -> None:
 
 def test_an_unnamed_argument_is_named_after_its_position() -> None:
     arguments = (Argument(name=None, signature="o"), Argument(name=None, signature="x"))
-    assert only(player(methods=(Method(name="SetPosition", arguments=arguments),))).input_schema == {
+    assert only(
+        player(methods=(Method(name="SetPosition", arguments=arguments, returns=(), description=""),))
+    ).input_schema == {
         "type": "object",
         "properties": {"arg0": {"type": "string"}, "arg1": POSITION_SCHEMA},
         "required": ["arg0", "arg1"],
@@ -63,18 +67,25 @@ def test_an_unnamed_argument_is_named_after_its_position() -> None:
 
 def test_a_method_calls_its_member_with_the_signature_of_its_arguments() -> None:
     arguments = (Argument(name="TrackId", signature="o"), POSITION)
-    assert only(player(methods=(Method(name="SetPosition", arguments=arguments),))).action == DbusMethod(
-        destination=VLC, path=PATH, interface=PLAYER, member="SetPosition", signature="ox"
+    assert only(
+        player(methods=(Method(name="SetPosition", arguments=arguments, returns=(), description=""),))
+    ).action == DbusMethod(
+        destination=VLC, path=PATH, interface=PLAYER, member="SetPosition", signature="ox", returns=""
     )
 
 
 def test_a_method_with_an_argument_json_cannot_carry_is_left_out() -> None:
     arguments = (Argument(name="fd", signature="h"),)
-    assert dbus_commands(VLC, player(methods=(Method(name="Pass", arguments=arguments),))) == ()
+    assert (
+        dbus_commands(VLC, player(methods=(Method(name="Pass", arguments=arguments, returns=(), description=""),)))
+        == ()
+    )
 
 
 def test_a_readable_property_is_read_without_changing_anything() -> None:
-    assert only(player(properties=(Property(name="PlaybackStatus", signature="s", access="read"),))) == Command(
+    assert only(
+        player(properties=(Property(name="PlaybackStatus", signature="s", access="read", description=""),))
+    ) == Command(
         name="org.mpris.MediaPlayer2.Player.PlaybackStatus.Get",
         title="PlaybackStatus",
         hints=Hints(read_only=True),
@@ -91,7 +102,9 @@ def test_a_readable_property_is_read_without_changing_anything() -> None:
 
 
 def test_a_writable_property_is_set_from_a_value() -> None:
-    assert only(player(properties=(Property(name="LoopStatus", signature="s", access="write"),))) == Command(
+    assert only(
+        player(properties=(Property(name="LoopStatus", signature="s", access="write", description=""),))
+    ) == Command(
         name="org.mpris.MediaPlayer2.Player.LoopStatus.Set",
         title="LoopStatus",
         input_schema=STRING_INPUT,
@@ -107,7 +120,9 @@ def test_a_writable_property_is_set_from_a_value() -> None:
 
 
 def test_a_property_read_and_written_is_both_read_and_set() -> None:
-    commands = dbus_commands(VLC, player(properties=(Property(name="Volume", signature="d", access="readwrite"),)))
+    commands = dbus_commands(
+        VLC, player(properties=(Property(name="Volume", signature="d", access="readwrite", description=""),))
+    )
     assert tuple(command.name for command in commands) == (
         "org.mpris.MediaPlayer2.Player.Volume.Get",
         "org.mpris.MediaPlayer2.Player.Volume.Set",
@@ -115,41 +130,52 @@ def test_a_property_read_and_written_is_both_read_and_set() -> None:
 
 
 def test_a_property_json_cannot_carry_is_left_out() -> None:
-    assert dbus_commands(VLC, player(properties=(Property(name="Fd", signature="h", access="readwrite"),))) == ()
+    assert (
+        dbus_commands(VLC, player(properties=(Property(name="Fd", signature="h", access="readwrite", description=""),)))
+        == ()
+    )
 
 
 def test_the_standard_interfaces_of_d_bus_are_left_out() -> None:
-    introspectable = Interface(name="org.freedesktop.DBus.Introspectable", methods=(Method(name="Introspect"),))
+    introspectable = Interface(
+        name="org.freedesktop.DBus.Introspectable", methods=(Method(name="Introspect", returns=(), description=""),)
+    )
     assert dbus_commands(VLC, (DbusObject(path=PATH, interfaces=(introspectable,)),)) == ()
 
 
 def test_an_interface_merely_starting_like_the_standard_ones_is_kept() -> None:
-    own = Interface(name="org.freedesktop.DBusExtra", methods=(Method(name="Do"),))
+    own = Interface(name="org.freedesktop.DBusExtra", methods=(Method(name="Do", returns=(), description=""),))
     assert only((DbusObject(path=PATH, interfaces=(own,)),)).name == "org.freedesktop.DBusExtra.Do"
 
 
 def test_methods_come_before_properties_and_objects_keep_their_order() -> None:
-    first = player(methods=(Method(name="Play"),), properties=(Property(name="Rate", signature="d", access="read"),))
+    first = player(
+        methods=(Method(name="Play", returns=(), description=""),),
+        properties=(Property(name="Rate", signature="d", access="read", description=""),),
+    )
     second = (
-        DbusObject(path="/other", interfaces=(Interface(name="org.example.Other", methods=(Method(name="Go"),)),)),
+        DbusObject(
+            path="/other",
+            interfaces=(Interface(name="org.example.Other", methods=(Method(name="Go", returns=(), description=""),)),),
+        ),
     )
     assert tuple(command.title for command in dbus_commands(VLC, (*first, *second))) == ("Play", "Rate", "Go")
 
 
 def test_a_method_returns_what_its_output_arguments_say() -> None:
-    method = Method(name="GetTracks", returns=("ao", "s"))
+    method = Method(name="GetTracks", returns=("ao", "s"), description="")
     assert only(player(methods=(method,))).action == DbusMethod(
         destination=VLC, path=PATH, interface=PLAYER, member="GetTracks", signature="", returns="aos"
     )
 
 
 def test_a_method_returning_a_file_descriptor_is_left_out() -> None:
-    method = Method(name="GetArtworkFd", returns=("s", "h"))
+    method = Method(name="GetArtworkFd", returns=("s", "h"), description="")
     assert dbus_commands(VLC, player(methods=(method,))) == ()
 
 
 def test_a_method_keeps_its_description() -> None:
-    method = Method(name="Next", description="Skips to the next track in the tracklist.")
+    method = Method(name="Next", description="Skips to the next track in the tracklist.", returns=())
     assert only(player(methods=(method,))).description == "Skips to the next track in the tracklist."
 
 

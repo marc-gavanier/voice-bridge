@@ -24,11 +24,11 @@ VLC: Final = "org.mpris.MediaPlayer2.vlc"
 PATH: Final = "/org/mpris/MediaPlayer2"
 PLAYER: Final = "org.mpris.MediaPlayer2.Player"
 PROPERTIES: Final = "org.freedesktop.DBus.Properties"
-SEEK: Final = DbusMethod(destination=VLC, path=PATH, interface=PLAYER, member="Seek", signature="x")
+SEEK: Final = DbusMethod(destination=VLC, path=PATH, interface=PLAYER, member="Seek", signature="x", returns="")
 METADATA: Final = DbusMethod(
     destination=VLC, path=PATH, interface=PLAYER, member="GetMetadata", signature="a{sv}", returns="a{sv}"
 )
-BROKEN: Final = DbusMethod(destination=VLC, path=PATH, interface=PLAYER, member="Break", signature="")
+BROKEN: Final = DbusMethod(destination=VLC, path=PATH, interface=PLAYER, member="Break", signature="", returns="")
 LIAR: Final = DbusMethod(destination=VLC, path=PATH, interface=PLAYER, member="Lie", signature="", returns="s")
 VOLUME: Final = DbusProperty(
     destination=VLC, path=PATH, interface=PLAYER, property="Volume", signature="d", operation="get"
@@ -70,7 +70,7 @@ async def test_a_method_is_called_with_its_arguments(bus: str) -> None:
     service = await served(bus, player)
     outcome = await SessionBus(timeout=5.0, address=bus).call(MethodCall(action=SEEK, values=(5,)))
     service.disconnect()
-    assert (outcome, player.received) == (Done(), [("Seek", [5])])
+    assert (outcome, player.received) == (Done(value=None), [("Seek", [5])])
 
 
 async def test_what_a_method_returns_comes_back_as_json(bus: str) -> None:
@@ -93,7 +93,7 @@ async def test_a_property_is_set_to_its_value(bus: str) -> None:
     service = await served(bus, player)
     outcome = await SessionBus(timeout=5.0, address=bus).write(PropertyWrite(action=SET_VOLUME, value=1))
     service.disconnect()
-    assert (outcome, player.received) == (Done(), [("Set", [PLAYER, "Volume", Variant("d", 1.0)])])
+    assert (outcome, player.received) == (Done(value=None), [("Set", [PLAYER, "Volume", Variant("d", 1.0)])])
 
 
 async def test_an_application_not_on_the_bus_is_not_running(bus: str) -> None:

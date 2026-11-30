@@ -39,4 +39,4 @@ class GioLaunch:
         if ended.returncode != 0:
             said = ended.stderr.decode(errors="replace").strip()
             return Failed(reason=said or f"gio launch ended with code {ended.returncode}")
-        return Done()
+        return Done(value=None)

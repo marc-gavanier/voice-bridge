@@ -34,7 +34,7 @@ async def test_a_launch_runs_gio_with_its_arguments(tmp_path: Path) -> None:
 
 
 async def test_a_launch_that_succeeds_is_done(tmp_path: Path) -> None:
-    assert await GioLaunch(timeout=5.0, program=program(tmp_path, "print('noise')")).launch(SONG) == Done()
+    assert await GioLaunch(timeout=5.0, program=program(tmp_path, "print('noise')")).launch(SONG) == Done(value=None)
 
 
 async def test_a_launch_gio_refuses_says_what_gio_said(tmp_path: Path) -> None:

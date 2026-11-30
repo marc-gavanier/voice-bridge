@@ -92,6 +92,7 @@ async def test_a_method_is_called_on_the_object_that_holds_it(bus: str) -> None:
         interface="org.mpris.MediaPlayer2.Player",
         member="Seek",
         signature="x",
+        returns="",
     )
 
 

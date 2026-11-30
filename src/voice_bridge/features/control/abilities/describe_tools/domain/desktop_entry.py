@@ -36,6 +36,12 @@ class FieldCode:
 type Part = str | FieldCode
 type Argument = tuple[Part, ...]
 
+CODE_PARTS: Final[dict[str, Part]] = {
+    "%": "%",
+    **dict.fromkeys(DEPRECATED_CODES, ""),
+    **{code: FieldCode(code=code) for code in sorted(FIELD_CODES)},
+}
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DesktopEntry:
@@ -45,9 +51,9 @@ class DesktopEntry:
     try_exec: str | None
 
 
-class MalformedExecError(ValueError):
-    def __init__(self, value: str) -> None:
-        super().__init__(f"not an Exec value of the Desktop Entry specification: {value!r}")
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MalformedExec:
+    value: str
 
 
 def unescaped(value: str) -> str:
@@ -64,33 +70,30 @@ def group_entries(text: str) -> dict[str, str]:
     return {entry[1]: entry[2] for entry in reversed(found)}
 
 
-def _quoted(value: str, text: str) -> tuple[Part, ...]:
-    def escape(found: re.Match[str]) -> str:
-        if found[1] not in QUOTED_ESCAPES:
-            raise MalformedExecError(value)
-        return found[1]
-
-    def percent(found: re.Match[str]) -> str:
-        if found[1] != "%":
-            raise MalformedExecError(value)
-        return "%"
-
-    return (PERCENT.sub(percent, QUOTED_ESCAPE.sub(escape, text)),)
+def _quoted_well_formed(text: str) -> bool:
+    escapes_known = all(found[1] in QUOTED_ESCAPES for found in QUOTED_ESCAPE.finditer(text))
+    literal = QUOTED_ESCAPE.sub(lambda found: found[1], text)
+    return escapes_known and all(found[1] == "%" for found in PERCENT.finditer(literal))
 
 
-def _code(value: str, code: str) -> Part:
-    if code == "%":
-        return "%"
-    if code in DEPRECATED_CODES:
-        return ""
-    if code in FIELD_CODES:
-        return FieldCode(code=code)
-    raise MalformedExecError(value)
+def _unquoted_well_formed(text: str) -> bool:
+    return all(found[1] in CODE_PARTS for found in PERCENT.finditer(text))
 
 
-def _unquoted(value: str, text: str) -> tuple[Part, ...]:
+def _well_formed(value: str) -> bool:
+    pieces = (piece for argument in ARGUMENT.finditer(value) for piece in PIECE.finditer(argument[0]))
+    return COMMAND_LINE.fullmatch(value) is not None and all(
+        _unquoted_well_formed(piece[2]) if piece[1] is None else _quoted_well_formed(piece[1]) for piece in pieces
+    )
+
+
+def _quoted(text: str) -> tuple[Part, ...]:
+    return (PERCENT.sub("%", QUOTED_ESCAPE.sub(lambda found: found[1], text)),)
+
+
+def _unquoted(text: str) -> tuple[Part, ...]:
     pieces = PERCENT.split(text)
-    return tuple(piece if index % 2 == 0 else _code(value, piece) for index, piece in enumerate(pieces))
+    return tuple(piece if index % 2 == 0 else CODE_PARTS[piece] for index, piece in enumerate(pieces))
 
 
 def _joined(parts: tuple[Part, ...], part: Part) -> tuple[Part, ...]:
@@ -101,18 +104,16 @@ def _joined(parts: tuple[Part, ...], part: Part) -> tuple[Part, ...]:
     return (*parts, part)
 
 
-def _argument(value: str, text: str) -> Argument | None:
-    pieces = (
-        _unquoted(value, piece[2]) if piece[1] is None else _quoted(value, piece[1]) for piece in PIECE.finditer(text)
-    )
+def _argument(text: str) -> Argument | None:
+    pieces = (_unquoted(piece[2]) if piece[1] is None else _quoted(piece[1]) for piece in PIECE.finditer(text))
     parts = reduce(_joined, (part for each in pieces for part in each), ())
     return None if not parts and '"' not in text else parts
 
 
-def exec_arguments(value: str) -> tuple[Argument, ...]:
-    if COMMAND_LINE.fullmatch(value) is None:
-        raise MalformedExecError(value)
-    arguments = (_argument(value, found[0]) for found in ARGUMENT.finditer(value))
+def exec_arguments(value: str) -> tuple[Argument, ...] | MalformedExec:
+    if not _well_formed(value):
+        return MalformedExec(value=value)
+    arguments = (_argument(found[0]) for found in ARGUMENT.finditer(value))
     return tuple(argument for argument in arguments if argument is not None)
 
 
@@ -122,9 +123,8 @@ def desktop_entry(text: str) -> DesktopEntry | None:
         return None
     if "Name" not in entries or "Exec" not in entries:
         return None
-    try:
-        arguments = exec_arguments(unescaped(entries["Exec"]))
-    except MalformedExecError:
+    arguments = exec_arguments(unescaped(entries["Exec"]))
+    if isinstance(arguments, MalformedExec):
         return None
     try_exec = entries.get("TryExec")
     return DesktopEntry(

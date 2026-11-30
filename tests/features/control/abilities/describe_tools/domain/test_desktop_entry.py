@@ -8,7 +8,7 @@ from voice_bridge.features.control.abilities.describe_tools.domain.desktop_entry
     Argument,
     DesktopEntry,
     FieldCode,
-    MalformedExecError,
+    MalformedExec,
     desktop_entry,
     exec_arguments,
     group_entries,
@@ -32,6 +32,11 @@ Type=Application
 Name=Play
 Exec=/usr/bin/vlc --play %U
 """
+
+
+def parsed(value: str) -> tuple[Argument, ...]:
+    arguments = exec_arguments(value)
+    return () if isinstance(arguments, MalformedExec) else arguments
 
 
 def entry_of(*lines: str) -> str:
@@ -151,21 +156,20 @@ def test_a_deprecated_field_code_is_removed() -> None:
 
 @pytest.mark.parametrize("value", ['vlc "open', r'vlc "a\qb"', 'vlc "%U"', "vlc %z", "vlc %", 'vlc "100%"', 'vlc "a\\'])
 def test_a_malformed_command_line_is_refused(value: str) -> None:
-    with pytest.raises(MalformedExecError, match="not an Exec value"):
-        _ = exec_arguments(value)
+    assert exec_arguments(value) == MalformedExec(value=value)
 
 
 @pytest.mark.parametrize(("code", "targets"), [("f", "file"), ("F", "files"), ("u", "uri"), ("U", "uris")])
 def test_the_field_code_tells_what_the_application_takes(code: str, targets: str) -> None:
-    assert targets_of(exec_arguments(f"vlc %i --play %{code}")) == targets
+    assert targets_of(parsed(f"vlc %i --play %{code}")) == targets
 
 
 def test_an_application_without_a_field_code_for_files_takes_none() -> None:
-    assert targets_of(exec_arguments("vlc %i %c %k")) is None
+    assert targets_of(parsed("vlc %i %c %k")) is None
 
 
 def test_the_first_field_code_for_files_tells_what_the_application_takes() -> None:
-    assert targets_of(exec_arguments("vlc %U %f")) == "uris"
+    assert targets_of(parsed("vlc %U %f")) == "uris"
 
 
 def player(*arguments: Argument) -> DesktopEntry:

@@ -19,7 +19,7 @@ PLAYER: Final = {
     "path": "/org/mpris/MediaPlayer2",
     "interface": "org.mpris.MediaPlayer2.Player",
 }
-SET_POSITION: Final = DbusMethod(**PLAYER, member="SetPosition", signature="ox")
+SET_POSITION: Final = DbusMethod(**PLAYER, member="SetPosition", signature="ox", returns="")
 SET_POSITION_SCHEMA: Final = {"type": "object", "required": ["TrackId", "Position"]}
 VOLUME_GET: Final = DbusProperty(**PLAYER, property="Volume", signature="d", operation="get")
 VOLUME_SET: Final = DbusProperty(**PLAYER, property="Volume", signature="d", operation="set")

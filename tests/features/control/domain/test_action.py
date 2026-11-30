@@ -17,6 +17,7 @@ SEEK: Final = DbusMethod(
     interface="org.mpris.MediaPlayer2.Player",
     member="Seek",
     signature="x",
+    returns="",
 )
 VOLUME: Final = DbusProperty(
     destination="org.mpris.MediaPlayer2.vlc",
