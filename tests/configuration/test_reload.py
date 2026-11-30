@@ -1,0 +1,226 @@
+import tomllib
+from typing import Final
+
+from voice_bridge.configuration.reload import (
+    Loaded,
+    Overridden,
+    Reloaded,
+    reloaded,
+)
+from voice_bridge.configuration.settings import Settings
+
+MUMBLE: Final = """
+[transport.mumble]
+host = "voice.example.org"
+password = "secret"
+server_certificate = "/etc/voice-bridge/server.pem"
+speaker_certificate_hash = "6f0b58787b96ff978ba512c74a1c3ca4aabab441"
+"""
+
+SMART_TURN: Final = """
+[end_of_turn]
+adapter = "smart_turn"
+"""
+
+NO_ECHO_FILTER: Final = """
+[echo_filter]
+adapter = "none"
+"""
+
+NO_TOOL_SOUND: Final = """
+[tool_sound]
+adapter = "none"
+"""
+
+NO_ENVIRONMENT: dict[str, str] = {}
+
+
+def file_of(*sections: str) -> dict[str, object]:
+    return tomllib.loads("\n".join((*sections, MUMBLE)))
+
+
+def reload_of(before: dict[str, object], after: dict[str, object], environ: dict[str, str]) -> Reloaded:
+    return reloaded(
+        running=Loaded(settings=Settings.model_validate(before), file=before),
+        loaded=Loaded(settings=Settings.model_validate(after), file=after),
+        environ=environ,
+    )
+
+
+def changed(before: str, after: str) -> Reloaded:
+    return reload_of(file_of(before), file_of(after), NO_ENVIRONMENT)
+
+
+def test_a_changed_settle_is_applied() -> None:
+    assert changed("", "[end_of_turn]\nsettle = 2.0").settings.end_of_turn.settle == 2.0
+
+
+def test_the_settings_applied_are_named() -> None:
+    assert changed("", "[end_of_turn]\nsettle = 2.0").applied == ("end_of_turn.settle",)
+
+
+def test_a_changed_voice_is_not_applied() -> None:
+    reload = changed("", '[speech_synthesis.openai]\nvoice = "fr_female"')
+    assert reload.settings.speech_synthesis.openai.voice is None
+
+
+def test_a_changed_voice_is_named_as_needing_a_restart() -> None:
+    reload = changed("", '[speech_synthesis.openai]\nvoice = "fr_female"')
+    assert reload.restart == ("speech_synthesis.openai.voice",)
+
+
+def test_a_setting_applied_needs_no_restart() -> None:
+    assert changed("", "[end_of_turn]\nsettle = 2.0").restart == ()
+
+
+def test_an_unchanged_file_applies_nothing() -> None:
+    assert changed("", "").applied == ()
+
+
+def test_the_reloaded_file_becomes_the_running_one() -> None:
+    after = file_of("[end_of_turn]\nsettle = 2.0")
+    assert reload_of(file_of(), after, NO_ENVIRONMENT).file == after
+
+
+def test_the_voice_activity_thresholds_and_durations_are_applied() -> None:
+    reload = changed(
+        "",
+        """
+        [voice_activity]
+        volume_threshold = 400.0
+        longest = 20.0
+        shortest_voice = 0.2
+        preroll = 0.4
+        barge_in = 0.6
+        barge_window = 1.5
+        [voice_activity.silero]
+        voice_probability = 0.6
+        """,
+    )
+    assert reload.applied == (
+        "voice_activity.barge_in",
+        "voice_activity.barge_window",
+        "voice_activity.longest",
+        "voice_activity.preroll",
+        "voice_activity.shortest_voice",
+        "voice_activity.silero.voice_probability",
+        "voice_activity.volume_threshold",
+    )
+
+
+def test_the_silence_that_ends_a_sentence_is_applied() -> None:
+    assert changed("", "[end_of_turn]\nsilence = 1.0").settings.end_of_turn.silence == 1.0
+
+
+def test_the_timings_and_threshold_of_smart_turn_are_applied() -> None:
+    reload = changed(
+        SMART_TURN,
+        SMART_TURN + "[end_of_turn.smart_turn]\nshort_pause = 0.3\nunfinished_silence = 2.5\nturn_threshold = 0.7",
+    )
+    assert reload.applied == (
+        "end_of_turn.smart_turn.short_pause",
+        "end_of_turn.smart_turn.turn_threshold",
+        "end_of_turn.smart_turn.unfinished_silence",
+    )
+
+
+def test_the_settle_is_applied_when_the_end_of_turn_changes_adapter() -> None:
+    assert changed("", SMART_TURN + "settle = 2.0").applied == ("end_of_turn.settle",)
+
+
+def test_a_new_end_of_turn_adapter_needs_a_restart() -> None:
+    assert "end_of_turn.adapter" in changed("", SMART_TURN).restart
+
+
+def test_the_silence_waits_for_a_restart_when_the_end_of_turn_changes_adapter() -> None:
+    assert "end_of_turn.silence" in changed("", SMART_TURN + "silence = 1.0").restart
+
+
+def test_the_echo_filter_rules_are_applied() -> None:
+    reload = changed("", "[echo_filter]\nwindow = 30.0\nfewest_words = 5\nlikeness = 0.8")
+    assert reload.applied == ("echo_filter.fewest_words", "echo_filter.likeness", "echo_filter.window")
+
+
+def test_the_echo_filter_rules_wait_for_a_restart_when_it_changes_adapter() -> None:
+    assert changed(NO_ECHO_FILTER, "[echo_filter]\nlikeness = 0.8").restart == (
+        "echo_filter.adapter",
+        "echo_filter.fewest_words",
+        "echo_filter.likeness",
+        "echo_filter.window",
+    )
+
+
+def test_the_ducking_of_the_tools_sound_is_applied() -> None:
+    reload = changed("", "[tool_sound]\nheld = 0.3\nlowered = 0.2\ndrop = 0.2\nfade = 8.0\nquiet = 1.0\nrise = 1.0")
+    assert reload.applied == (
+        "tool_sound.drop",
+        "tool_sound.fade",
+        "tool_sound.held",
+        "tool_sound.lowered",
+        "tool_sound.quiet",
+        "tool_sound.rise",
+    )
+
+
+def test_the_ducking_of_the_tools_sound_is_applied_when_it_changes_adapter() -> None:
+    assert changed("", NO_TOOL_SOUND + "lowered = 0.2").applied == ("tool_sound.lowered",)
+
+
+def test_the_delay_of_the_hold_music_is_applied() -> None:
+    assert changed("", "[hold_music]\ndelay = 3.0").applied == ("hold_music.delay",)
+
+
+def test_the_wait_for_an_assistant_never_heard_from_is_applied() -> None:
+    reload = changed("", "[assistant.claude_code]\nunanswered_after = 20.0")
+    assert reload.applied == ("assistant.claude_code.unanswered_after",)
+
+
+def test_the_threshold_of_the_understanding_is_applied() -> None:
+    assert changed("", "[understanding]\nthreshold = 0.65").applied == ("understanding.threshold",)
+
+
+def test_the_cache_directory_needs_a_restart() -> None:
+    assert changed("", 'cache_directory = "/tmp/cache"').restart == ("cache_directory",)
+
+
+def moved_server() -> dict[str, object]:
+    return tomllib.loads(MUMBLE.replace("voice.example.org", "other.example.org"))
+
+
+def overridden_by(environ: dict[str, str]) -> tuple[Overridden, ...]:
+    return reload_of(file_of(), moved_server(), environ).overridden
+
+
+def test_a_key_changed_in_the_file_but_set_by_the_environment_is_named_with_its_variable() -> None:
+    assert overridden_by({"VOICE_BRIDGE_TRANSPORT__MUMBLE__HOST": "env.example.org"}) == (
+        Overridden(key="transport.mumble.host", variable="VOICE_BRIDGE_TRANSPORT__MUMBLE__HOST"),
+    )
+
+
+def test_a_variable_that_sets_a_whole_section_overrides_its_keys() -> None:
+    assert overridden_by({"VOICE_BRIDGE_TRANSPORT": "{}"}) == (
+        Overridden(key="transport.mumble.host", variable="VOICE_BRIDGE_TRANSPORT"),
+    )
+
+
+def test_a_variable_is_recognised_whatever_its_case() -> None:
+    assert overridden_by({"voice_bridge_transport__mumble__host": "env.example.org"}) == (
+        Overridden(key="transport.mumble.host", variable="voice_bridge_transport__mumble__host"),
+    )
+
+
+def test_a_variable_of_another_key_overrides_nothing() -> None:
+    assert overridden_by({"VOICE_BRIDGE_TRANSPORT__MUMBLE__PORT": "1"}) == ()
+
+
+def test_a_variable_with_a_longer_name_overrides_nothing() -> None:
+    assert overridden_by({"VOICE_BRIDGE_TRANSPORT__MUMBLE__HOSTNAME": "env.example.org"}) == ()
+
+
+def test_a_variable_of_another_program_overrides_nothing() -> None:
+    assert overridden_by({"TRANSPORT__MUMBLE__HOST": "env.example.org"}) == ()
+
+
+def test_a_key_set_by_the_environment_and_unchanged_in_the_file_is_not_named() -> None:
+    environ = {"VOICE_BRIDGE_TRANSPORT__MUMBLE__HOST": "env.example.org"}
+    assert reload_of(file_of(), file_of(), environ).overridden == ()
