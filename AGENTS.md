@@ -75,4 +75,4 @@ What each gate holds:
 - Record a decision in `docs/decisions/ADR-NNN-title-in-words.md` when it picks a library, a protocol, a security rule or a project rule, or sets aside a plausible alternative. Follow the existing ADRs: Date, Status, then Context, Decision, Consequences, Alternatives considered. When a decision replaces an earlier one, update the earlier one's status.
 - The Mermaid diagrams in the README are written by hand ([ADR-007](docs/decisions/ADR-007-hand-written-mermaid-for-the-system.md)): a change to a protocol, a process or turn taking updates them in the same pull request.
 - The dependency diagram is generated with `uv run pydeps src/voice_bridge` and never committed ([ADR-006](docs/decisions/ADR-006-generated-diagrams-never-committed.md)). Nothing that a build produces is committed.
-- Keep the README in step with what the code does: configuration keys, commands, diagnostics.
+- Keep the README in step with what the code does: commands, diagnostics. A setting is documented by the `description` of its `Field`, which a test requires; `scripts/settings-doc.sh` generates the documentation from the schema, never committed.

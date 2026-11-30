@@ -1,6 +1,6 @@
 import tomllib
 from pathlib import Path
-from typing import Annotated, ClassVar, Literal, Self, cast, override
+from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, Self, cast, override
 
 from platformdirs import (
     user_cache_path,
@@ -26,6 +26,9 @@ from pydantic import (
     model_validator,
 )
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+
+if TYPE_CHECKING:
+    from pydantic.config import JsonDict
 
 APP_NAME = "voice-bridge"
 
@@ -57,22 +60,35 @@ def _refused_if_removed(data: object, removed_keys: dict[str, str]) -> object:
     return data
 
 
+def _without_default(schema: JsonDict) -> None:
+    _ = schema.pop("default", None)
+
+
 class Section(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True)
 
 
 class MumbleSettings(Section):
-    host: str
-    port: int = 64738
-    password: SecretStr
-    username: str = "claude"
-    server_certificate: Path
-    speaker_certificate_hash: str
+    host: str = Field(description="The Mumble server's host name or address.")
+    port: int = Field(default=64738, description="The Mumble server's port.")
+    password: SecretStr = Field(description="The server password.")
+    username: str = Field(default="claude", description="The bridge's name on the server.")
+    server_certificate: Path = Field(
+        description=(
+            "The server certificate the bridge trusts, a PEM file: the bridge pins it rather than "
+            "checking the server's name (ADR-003)."
+        )
+    )
+    speaker_certificate_hash: str = Field(
+        description="The certificate hash of the one person the bridge listens to, as Mumble shows it."
+    )
 
 
 class MumbleTransportSettings(Section):
-    adapter: Literal["mumble"] = "mumble"
-    mumble: MumbleSettings
+    adapter: Literal["mumble"] = Field(
+        default="mumble", description="What carries the voice between you and the bridge; Mumble is the only adapter."
+    )
+    mumble: MumbleSettings = Field(description="The Mumble adapter's settings.")
 
 
 def _transport_adapter(value: object) -> object:
@@ -90,13 +106,54 @@ type TransportSettings = Annotated[
 
 
 class OpenAISpeechSettings(Section):
-    url: HttpUrl = HttpUrl("http://127.0.0.1:8123")
-    model: str = "mistralai/Voxtral-4B-TTS-2603"
-    voice: str | None = None
-    timeout: PositiveFloat = 120.0
-    connect_timeout: PositiveFloat = 5.0
-    first_audio_timeout: PositiveFloat = 10.0
-    health: str = "/health"
+    url: HttpUrl = Field(
+        default=HttpUrl("http://127.0.0.1:8123"),
+        description=(
+            "The speech server: Voxtral by default, or any server with the OpenAI speech API (`POST "
+            "/v1/audio/speech`) that streams raw PCM for the replies, with vLLM-Omni's `stream` field, "
+            "and returns WAV for the acknowledgements and announcements."
+        ),
+    )
+    model: str = Field(default="mistralai/Voxtral-4B-TTS-2603", description="The model the speech server is asked for.")
+    voice: str | None = Field(
+        default=None,
+        description=(
+            "A voice of the speech server, such as Voxtral's `neutral_female` or `fr_female`; unset, the language's."
+        ),
+    )
+    timeout: PositiveFloat = Field(
+        default=120.0,
+        description=(
+            "Seconds the bridge waits on the speech server for any step of a request, reading a whole "
+            "acknowledgement or announcement among them, before giving up on it; never below "
+            "`connect_timeout` and `first_audio_timeout`."
+        ),
+    )
+    connect_timeout: PositiveFloat = Field(
+        default=5.0,
+        description=(
+            "Seconds the bridge waits for the speech server to accept the connection before giving up on "
+            "the sentence and going on to the next. A cautious value rather than a measured one: it "
+            "leaves room for the two retries of a lost connection request that Linux sends after one and "
+            "three seconds."
+        ),
+    )
+    first_audio_timeout: PositiveFloat = Field(
+        default=10.0,
+        description=(
+            "Seconds the bridge waits from the request, connection included, to the first audio of a "
+            "reply's sentence before giving up on it and going on to the next; once the audio flows, only"
+            " `timeout` applies. Over 3,120 sentences the first audio came in 0.22 s at the 99th "
+            "percentile and 0.43 s at most (ADR-035)."
+        ),
+    )
+    health: str = Field(
+        default="/health",
+        description=(
+            "The route the bridge polls at start until the speech server answers, and asks before each "
+            "reply of Claude's; empty for a server without one, which is then taken as ready."
+        ),
+    )
 
     @model_validator(mode="after")
     def _the_connection_is_bounded_by_the_timeout(self) -> Self:
@@ -119,9 +176,15 @@ REMOVED_SPEECH_SYNTHESIS_KEYS: dict[str, str] = {
 
 
 class SpeechSynthesisSettings(Section):
-    adapter: Literal["openai"] = "openai"
-    gain: float = 1.0
-    openai: OpenAISpeechSettings = OpenAISpeechSettings()
+    adapter: Literal["openai"] = Field(
+        default="openai", description="What voices the replies; a client of the OpenAI speech API is the only adapter."
+    )
+    gain: float = Field(default=1.0, description="Loudness of the speech; values above 1 raise it without clipping.")
+    openai: OpenAISpeechSettings = Field(
+        default=OpenAISpeechSettings(),
+        description="The OpenAI speech API adapter's settings.",
+        json_schema_extra=_without_default,
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -130,37 +193,87 @@ class SpeechSynthesisSettings(Section):
 
 
 class PostProcessingSettings(Section):
-    adapter: Literal["ffmpeg"] = "ffmpeg"
-    speed: Annotated[float, Field(ge=0.5, le=2.0)] = 1.0
+    adapter: Literal["ffmpeg"] = Field(
+        default="ffmpeg",
+        description=(
+            "What shapes the voice the speech server returns before it is played; FFmpeg's filters, "
+            "through PyAV, are the only adapter, and need no settings of their own (ADR-050)."
+        ),
+    )
+    speed: Annotated[float, Field(ge=0.5, le=2.0)] = Field(
+        default=1.0,
+        description=(
+            "Pace of the speech, from 0.5 to 2.0: 1.2 speaks a fifth faster at the same pitch. The speech"
+            " server is asked for no speed; changing it voices the cached acknowledgements and "
+            "announcements again (ADR-027)."
+        ),
+    )
 
 
 class FasterWhisperSettings(Section):
-    model: str = "large-v3-turbo"
-    revision: str | None = None
-    device: Literal["auto", "cuda", "cpu"] = "auto"
-    compute_type: str = "default"
+    model: str = Field(default="large-v3-turbo", description="The faster-whisper model.")
+    revision: str | None = Field(
+        default=None,
+        description="The commit, branch or tag of the model's Hugging Face repository to download; unset, `main`.",
+    )
+    device: Literal["auto", "cuda", "cpu"] = Field(default="auto", description="Where the model runs.")
+    compute_type: str = Field(
+        default="default", description="The precision the model runs at, as CTranslate2 names it."
+    )
 
 
 class SpeechRecognitionSettings(Section):
-    adapter: Literal["faster_whisper"] = "faster_whisper"
-    faster_whisper: FasterWhisperSettings = FasterWhisperSettings()
+    adapter: Literal["faster_whisper"] = Field(
+        default="faster_whisper", description="What transcribes your sentences; faster-whisper is the only adapter."
+    )
+    faster_whisper: FasterWhisperSettings = Field(
+        default=FasterWhisperSettings(),
+        description="The faster-whisper adapter's settings.",
+        json_schema_extra=_without_default,
+    )
 
 
 class SileroSettings(Section):
-    url: HttpUrl = HttpUrl(DEFAULT_SILERO_URL)
-    hash: str = "sha256:597d30b3ec076608d059477bb14cfeffdf951bf5cae370d38f65d33bbfe82004"
-    voice_probability: float = 0.5
+    url: HttpUrl = Field(
+        default=HttpUrl(DEFAULT_SILERO_URL), description="Where Silero's model is downloaded from on first start."
+    )
+    hash: str = Field(
+        default="sha256:597d30b3ec076608d059477bb14cfeffdf951bf5cae370d38f65d33bbfe82004",
+        description="The hash the download must match, in pooch's `algorithm:digest` form, or the start stops.",
+    )
+    voice_probability: float = Field(
+        default=0.5,
+        description=(
+            "The probability, as Silero scores it, from which a sound counts as voice, if it is also loud enough."
+        ),
+    )
 
 
 class VoiceActivitySettings(Section):
-    adapter: Literal["silero"] = "silero"
-    volume_threshold: float = 500.0
-    longest: float = 30.0
-    shortest_voice: float = 0.3
-    preroll: float = 0.3
-    barge_in: float = 0.5
-    barge_window: float = 1.0
-    silero: SileroSettings = SileroSettings()
+    adapter: Literal["silero"] = Field(
+        default="silero", description="What tells voice from noise; Silero VAD is the only adapter."
+    )
+    volume_threshold: float = Field(
+        default=500.0, description="The loudness below which a sound is never voice, whatever the detector scores."
+    )
+    longest: float = Field(
+        default=30.0, description="Seconds after which an utterance is cut, even if the voice goes on."
+    )
+    shortest_voice: float = Field(
+        default=0.3,
+        description=(
+            "Seconds of voice under which an utterance is dropped as noise; never above `barge_in`, since"
+            " an interruption could then be dismissed as too short."
+        ),
+    )
+    preroll: float = Field(
+        default=0.3, description="Seconds of audio kept before the voice starts, so its first syllable is heard."
+    )
+    barge_in: float = Field(default=0.5, description="Seconds of voice that interrupt what the bridge plays.")
+    barge_window: float = Field(default=1.0, description="Seconds within which that voice must add up to interrupt.")
+    silero: SileroSettings = Field(
+        default=SileroSettings(), description="The Silero VAD adapter's settings.", json_schema_extra=_without_default
+    )
 
     @model_validator(mode="after")
     def _an_interruption_is_never_dismissed(self) -> Self:
@@ -171,26 +284,63 @@ class VoiceActivitySettings(Section):
 
 
 class SmartTurnSettings(Section):
-    model: str = "pipecat-ai/smart-turn-v3"
-    file: str = "smart-turn-v3.2-cpu.onnx"
-    revision: str = "f766f81d3cfdf7737ac64aad813d91bbfd56bf93"
-    short_pause: float = 0.2
-    unfinished_silence: float = 2.0
-    turn_threshold: float = 0.5
+    model: str = Field(
+        default="pipecat-ai/smart-turn-v3", description="The Hugging Face repository of Smart Turn's model."
+    )
+    file: str = Field(default="smart-turn-v3.2-cpu.onnx", description="The ONNX file in that repository.")
+    revision: str = Field(
+        default="f766f81d3cfdf7737ac64aad813d91bbfd56bf93",
+        description="The commit, branch or tag of the repository to download.",
+    )
+    short_pause: float = Field(
+        default=0.2,
+        description=(
+            "The pause after which Smart Turn is asked whether you have finished, shorter than `end_of_turn.silence`."
+        ),
+    )
+    unfinished_silence: float = Field(
+        default=2.0,
+        description=(
+            "The silence that ends a sentence Smart Turn judged unfinished, longer than "
+            "`end_of_turn.silence`, so a pause mid-thought does not cut it."
+        ),
+    )
+    turn_threshold: float = Field(default=0.5, description="The probability above which the turn counts as finished.")
 
 
 class EndOfTurnSection(Section):
-    silence: float = 0.8
-    settle: float = 1.2
+    silence: float = Field(
+        default=0.8, description="The silence, in seconds, that ends a sentence, and Smart Turn's fallback."
+    )
+    settle: float = Field(
+        default=1.2,
+        description=(
+            "The silence after the end of your voice before your words reach Claude with their "
+            "acknowledgement; speaking again within it holds them back and joins the next words to them, "
+            "so a pause mid-thought is neither answered nor sent in pieces. Every reply comes that much "
+            "later."
+        ),
+    )
 
 
 class SilenceEndOfTurnSettings(EndOfTurnSection):
-    adapter: Literal["silence"] = "silence"
+    adapter: Literal["silence"] = Field(default="silence", description="What ends a sentence: here, the silence alone.")
 
 
 class SmartTurnEndOfTurnSettings(EndOfTurnSection):
-    adapter: Literal["smart_turn"] = "smart_turn"
-    smart_turn: SmartTurnSettings = SmartTurnSettings()
+    adapter: Literal["smart_turn"] = Field(
+        default="smart_turn",
+        description=(
+            "What ends a sentence: here, Smart Turn, when it judges after a short pause that you have "
+            "finished, the silence staying as a fallback. Its model, 9 MB, is downloaded from Hugging "
+            "Face on first start."
+        ),
+    )
+    smart_turn: SmartTurnSettings = Field(
+        default=SmartTurnSettings(),
+        description="The Smart Turn adapter's settings.",
+        json_schema_extra=_without_default,
+    )
 
     @model_validator(mode="after")
     def _a_short_pause_comes_before_the_silence(self) -> Self:
@@ -222,14 +372,41 @@ type EndOfTurnSettings = Annotated[
 
 
 class NoEchoFilterSettings(Section):
-    adapter: Literal["none"] = "none"
+    adapter: Literal["none"] = Field(default="none", description="Lets every transcript through.")
 
 
 class RapidfuzzEchoFilterSettings(Section):
-    adapter: Literal["rapidfuzz"] = "rapidfuzz"
-    window: PositiveFloat = 20.0
-    fewest_words: PositiveInt = 4
-    likeness: Annotated[float, Field(gt=0.0, le=1.0)] = 0.75
+    adapter: Literal["rapidfuzz"] = Field(
+        default="rapidfuzz",
+        description=(
+            "Recognises the bridge's own sentences heard back by the speaker's microphone by comparing "
+            "each transcript with what the bridge said. With headphones nothing comes back, and the "
+            "filter only risks dropping words of yours that repeat four or more words of a sentence said "
+            "just before."
+        ),
+    )
+    window: PositiveFloat = Field(
+        default=20.0,
+        description=(
+            "How long after a sentence begins to play its words may come back, in seconds: the length of "
+            "the sentence, the silence that ends an utterance and the transcription."
+        ),
+    )
+    fewest_words: PositiveInt = Field(
+        default=4,
+        description=(
+            "The fewest words compared as a fragment of what was said; fewer are an echo only when they "
+            "match one whole sentence."
+        ),
+    )
+    likeness: Annotated[float, Field(gt=0.0, le=1.0)] = Field(
+        default=0.75,
+        description=(
+            "How alike, above 0 and at most 1, a transcript must be with what was said to be dropped. The"
+            " one known echo of the trial of #35 scores 0.82; the speaker's own sentences tried in the "
+            "tests score 0.68 and below."
+        ),
+    )
 
 
 def _echo_filter_adapter(value: object) -> object:
@@ -247,61 +424,106 @@ type EchoFilterSettings = Annotated[
 
 
 class FileSettings(Section):
-    path: Path
+    path: Path = Field(description="An audio file, in any format FFmpeg reads, decoded once at startup.")
 
 
 type Directories = Annotated[tuple[Annotated[Path, AfterValidator(Path.expanduser)], ...], Field(min_length=1)]
 
 
 class FolderSettings(Section):
-    directories: Directories
+    directories: Directories = Field(
+        description=(
+            "Folders whose audio files, subfolders included, are read, at least one, a leading `~` "
+            "standing for the home directory."
+        )
+    )
 
 
 class FileSourceSettings(Section):
-    adapter: Literal["file"] = "file"
-    file: FileSettings
+    adapter: Literal["file"] = Field(default="file", description="Audio from one file.")
+    file: FileSettings = Field(description="The file adapter's settings.")
 
 
 class FolderSourceSettings(Section):
-    adapter: Literal["folder"] = "folder"
-    folder: FolderSettings
+    adapter: Literal["folder"] = Field(default="folder", description="Audio from folders.")
+    folder: FolderSettings = Field(description="The folder adapter's settings.")
 
 
 type AudioSourceSettings = Annotated[FileSourceSettings | FolderSourceSettings, Field(discriminator="adapter")]
 
 
 class HoldMusicSettings(Section):
-    delay: float = 2.0
-    volume: float = 0.3
-    fade_in: NonNegativeFloat = 1.0
-    fade_out: NonNegativeFloat = 0.3
-    source: AudioSourceSettings | None = None
+    delay: float = Field(
+        default=2.0,
+        description=(
+            "How long after Claude starts working, or after the end of its voice, the music starts, in seconds."
+        ),
+    )
+    volume: float = Field(default=0.3, description="The music's loudness, below the voice's.")
+    fade_in: NonNegativeFloat = Field(default=1.0, description="Seconds the music takes to rise.")
+    fade_out: NonNegativeFloat = Field(
+        default=0.3,
+        description=(
+            "Seconds the music takes to fall; the fall plays before a reply's voice and delays it by as much."
+        ),
+    )
+    source: AudioSourceSettings | None = Field(
+        default=None,
+        description=(
+            "Where the music played while you wait for a reply comes from: a file, decoded at startup, or"
+            " folders, one of whose files is drawn and decoded at startup and plays for the whole run. "
+            "Without it, no music plays."
+        ),
+    )
 
 
 class PipeWireSettings(Section):
-    program: str = "pw-record"
-    sink: Annotated[str, Field(min_length=1)] = APP_NAME
-    description: str = APP_NAME
-    target: str | None = None
-    latency: str = "20ms"
+    program: str = Field(default="pw-record", description="The program run to capture the sound.")
+    sink: Annotated[str, Field(min_length=1)] = Field(
+        default=APP_NAME, description="The name of the output the bridge creates, which a program is pointed at."
+    )
+    description: str = Field(default=APP_NAME, description="The name the desktop shows for that output.")
+    target: str | None = Field(
+        default=None,
+        description=(
+            "An existing output, by its node name such as `alsa_output.usb-…`, whose sound is taken "
+            "instead of creating one; `pactl list short sinks` lists them."
+        ),
+    )
+    latency: str = Field(default="20ms", description="The latency the program asks of PipeWire.")
 
 
 class ToolSoundSection(Section):
-    held: PositiveFloat = 0.2
-    lowered: Annotated[float, Field(ge=0.0, lt=1.0)] = 0.3
-    drop: PositiveFloat = 0.15
-    fade: PositiveFloat = 10.0
-    quiet: NonNegativeFloat = 2.0
-    rise: PositiveFloat = 1.5
+    held: PositiveFloat = Field(
+        default=0.2,
+        description=(
+            "The most of that sound held ahead, in seconds; beyond, the oldest is dropped, so the sound "
+            "never drifts late."
+        ),
+    )
+    lowered: Annotated[float, Field(ge=0.0, lt=1.0)] = Field(
+        default=0.3, description="The level, from 0 to below 1, that sound drops to as soon as someone speaks."
+    )
+    drop: PositiveFloat = Field(default=0.15, description="The seconds the drop takes.")
+    fade: PositiveFloat = Field(
+        default=10.0, description="The seconds it then takes to fade from that level to nothing while someone speaks."
+    )
+    quiet: NonNegativeFloat = Field(default=2.0, description="The seconds of quiet before it comes back.")
+    rise: PositiveFloat = Field(default=1.5, description="The seconds it takes to rise from nothing to its full level.")
 
 
 class NoToolSoundSettings(ToolSoundSection):
-    adapter: Literal["none"] = "none"
+    adapter: Literal["none"] = Field(default="none", description="Leaves the sound of your programs out.")
 
 
 class PipeWireToolSoundSettings(ToolSoundSection):
-    adapter: Literal["pipewire"] = "pipewire"
-    pipewire: PipeWireSettings = PipeWireSettings()
+    adapter: Literal["pipewire"] = Field(
+        default="pipewire",
+        description="Runs `pw-record` as an output of the bridge's own, or takes the sound of an existing one.",
+    )
+    pipewire: PipeWireSettings = Field(
+        default=PipeWireSettings(), description="The PipeWire adapter's settings.", json_schema_extra=_without_default
+    )
 
 
 def _tool_sound_adapter(value: object) -> object:
@@ -328,9 +550,22 @@ REMOVED_CLIP_KEYS: dict[str, str] = {
 
 
 class ClipsSettings(Section):
-    volume: NonNegativeFloat = 1.0
-    source: FolderSourceSettings = FolderSourceSettings(
-        folder=FolderSettings(directories=(user_state_path(APP_NAME) / "clips",))
+    volume: NonNegativeFloat = Field(
+        default=1.0,
+        description=(
+            "Loudness of the clips, as the file has it by default; the speech's `gain` does not apply to them."
+        ),
+    )
+    source: FolderSourceSettings = Field(
+        default=FolderSourceSettings(folder=FolderSettings(directories=(user_state_path(APP_NAME) / "clips",))),
+        description=(
+            "Where Claude's `play` tool reads audio files; the folder is the only adapter, since the "
+            "tool's description tells Claude the directories a file must be in. A directory may itself be"
+            " a link to another one; a link inside them to a file outside every directory is refused."
+        ),
+        json_schema_extra={
+            "default": {"adapter": "folder", "folder": {"directories": ["~/.local/state/voice-bridge/clips"]}}
+        },
     )
 
     @model_validator(mode="before")
@@ -340,41 +575,142 @@ class ClipsSettings(Section):
 
 
 class ClaudeCodeSettings(Section):
-    model: ClaudeModel | None = None
-    subagent_model: ClaudeModel | None = None
-    unanswered_after: PositiveFloat = 10.0
-    claude_pid: int | None = None
-    activity_socket: Path = DEFAULT_ACTIVITY_SOCKET
-    instructions_file: Path = user_config_path(APP_NAME) / "instructions.md"
-    stop_flag: Path = DEFAULT_STOP_FLAG
+    model: ClaudeModel | None = Field(
+        default=None,
+        description=(
+            "The model of the Claude Code session that talks to you, an alias such as `sonnet` or a full "
+            "name, passed as the `model` key of the settings `voice-bridge-claude-settings` writes; "
+            "unset, Claude Code picks it from its own settings. `/model` still changes it during the "
+            "session (ADR-031)."
+        ),
+    )
+    subagent_model: ClaudeModel | None = Field(
+        default=None,
+        description=(
+            "The model of the background agents that get none another way, passed as "
+            "`CLAUDE_CODE_SUBAGENT_MODEL`; unset, they run on the session's model. A model Claude passes "
+            "when it starts an agent, or an agent's own `model` field, wins over it."
+        ),
+    )
+    unanswered_after: PositiveFloat = Field(
+        default=10.0,
+        description=(
+            "Seconds after words reach a Claude Code none of whose hooks has been heard yet, before the "
+            "bridge says that it does not answer and stops the hold music."
+        ),
+    )
+    claude_pid: int | None = Field(
+        default=None,
+        description=(
+            "The Claude Code process the bridge ends after a goodbye; `claude-voice.sh` sets it through "
+            "`VOICE_BRIDGE_ASSISTANT__CLAUDE_CODE__CLAUDE_PID`. Without it, `end_session` says goodbye "
+            "and leaves the session open."
+        ),
+    )
+    activity_socket: Path = Field(
+        default=DEFAULT_ACTIVITY_SOCKET,
+        description=(
+            "The Unix socket where `voice-bridge-activity-hook` tells the bridge whether Claude works and"
+            " which agents start, act or finish; a Unix socket path holds at most 107 bytes."
+        ),
+        json_schema_extra={"default": "$XDG_RUNTIME_DIR/voice-bridge/activity.sock"},
+    )
+    instructions_file: Path = Field(
+        default=user_config_path(APP_NAME) / "instructions.md",
+        description=("What Claude is told about the channel; when the file is missing, the language's defaults apply."),
+        json_schema_extra={"default": "~/.config/voice-bridge/instructions.md"},
+    )
+    stop_flag: Path = Field(
+        default=DEFAULT_STOP_FLAG,
+        description="The file whose presence makes `voice-bridge-tool-hook` refuse Claude's tools after a stop.",
+        json_schema_extra={"default": "$XDG_RUNTIME_DIR/voice-bridge/stop"},
+    )
 
 
 class AssistantSettings(Section):
-    adapter: Literal["claude_code"] = "claude_code"
-    claude_code: ClaudeCodeSettings = ClaudeCodeSettings()
+    adapter: Literal["claude_code"] = Field(
+        default="claude_code",
+        description=(
+            "The assistant the bridge talks to; Claude Code is the only adapter, and the rehearsal "
+            "answers with its own echo whatever this says."
+        ),
+    )
+    claude_code: ClaudeCodeSettings = Field(
+        default=ClaudeCodeSettings(),
+        description="The Claude Code adapter's settings.",
+        json_schema_extra=_without_default,
+    )
 
 
 class OnnxEncoderSettings(Section):
-    model: str = "Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q"
-    file: str = "model_optimized.onnx"
-    tokenizer: str = "tokenizer.json"
-    revision: str = "faf4aa4225822f3bc6376869cb1164e8e3feedd0"
+    model: str = Field(
+        default="Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q",
+        description="The Hugging Face repository of the encoder.",
+    )
+    file: str = Field(default="model_optimized.onnx", description="The ONNX model in that repository.")
+    tokenizer: str = Field(default="tokenizer.json", description="The tokenizer in that repository.")
+    revision: str = Field(
+        default="faf4aa4225822f3bc6376869cb1164e8e3feedd0",
+        description=(
+            "The commit, branch or tag of the repository to download. Another encoder changes the cosine "
+            "similarities, so the thresholds may need calibrating again (ADR-030)."
+        ),
+    )
 
 
 class UnderstandingSettings(Section):
-    adapter: Literal["onnx"] = "onnx"
-    threshold: float = 0.6
-    onnx: OnnxEncoderSettings = OnnxEncoderSettings()
+    adapter: Literal["onnx"] = Field(
+        default="onnx",
+        description=(
+            "The encoder that routes the acknowledgements: an ONNX model and its tokenizer downloaded "
+            "from Hugging Face, 220 MB on first start, the only adapter."
+        ),
+    )
+    threshold: float = Field(
+        default=0.6,
+        description=(
+            "The cosine similarity to its closest example a sentence needs to take a route; the presence "
+            "route asks 0.7, and the end and stop routes 0.75, set in each language's pack. 0.6 sits "
+            "above the 0.5 to 0.65 that MiniLM gives two unrelated sentences (ADR-030)."
+        ),
+    )
+    onnx: OnnxEncoderSettings = Field(
+        default=OnnxEncoderSettings(),
+        description="The ONNX encoder adapter's settings.",
+        json_schema_extra=_without_default,
+    )
 
 
 class OpenTelemetrySettings(Section):
-    directory: Path = user_state_path(APP_NAME) / "telemetry"
-    retention: Retention = 30
+    directory: Path = Field(
+        default=user_state_path(APP_NAME) / "telemetry",
+        description=(
+            "Where the traces, metrics and events are kept when no OTLP endpoint is set, in "
+            "`traces.jsonl`, `metrics.jsonl` and `logs.jsonl`, each rotated at midnight like the log."
+        ),
+        json_schema_extra={"default": "~/.local/state/voice-bridge/telemetry"},
+    )
+    retention: Retention = Field(
+        default=30,
+        description=(
+            'How many days of those files are kept, as `log_retention` does for the log; `"forever"` deletes none.'
+        ),
+    )
 
 
 class TelemetrySettings(Section):
-    adapter: Literal["opentelemetry"] = "opentelemetry"
-    opentelemetry: OpenTelemetrySettings = OpenTelemetrySettings()
+    adapter: Literal["opentelemetry"] = Field(
+        default="opentelemetry",
+        description=(
+            "What records the traces, metrics and events; OpenTelemetry is the only adapter, and the "
+            "standard `OTEL_*` variables choose whether it writes local files or exports over OTLP."
+        ),
+    )
+    opentelemetry: OpenTelemetrySettings = Field(
+        default=OpenTelemetrySettings(),
+        description="The OpenTelemetry adapter's settings.",
+        json_schema_extra=_without_default,
+    )
 
 
 type Alias = Annotated[str, Field(pattern=r"^\w[\w -]*$", max_length=64)]
@@ -385,15 +721,24 @@ DEFAULT_SHEET_SOURCES: tuple[SheetSource, ...] = ("mcp", "dbus", "cobra", "argco
 
 
 class McpServerSettings(Section):
-    command: str
-    args: tuple[str, ...] = ()
+    command: str = Field(description="The program of the tool's MCP server, run on stdio.")
+    args: tuple[str, ...] = Field(default=(), description="Its arguments.")
 
 
 class ToolSettings(Section):
-    alias: Alias
-    command: str | None = None
-    mcp: McpServerSettings | None = None
-    dbus: BusName | None = None
+    alias: Alias = Field(
+        description=(
+            "The name you say: letters, digits, underscores, spaces and hyphens, starting with no space "
+            "or hyphen, at most 64 characters, naming one tool whatever its case."
+        )
+    )
+    command: str | None = Field(default=None, description="The tool's program, found on the `PATH`.")
+    mcp: McpServerSettings | None = Field(
+        default=None, description="The tool's MCP server on stdio, as in an MCP client's configuration."
+    )
+    dbus: BusName | None = Field(
+        default=None, description="The tool's well-known name on the session bus, such as `org.mpris.MediaPlayer2.vlc`."
+    )
 
     @model_validator(mode="after")
     def _a_tool_is_reached_some_way(self) -> Self:
@@ -404,27 +749,60 @@ class ToolSettings(Section):
 
 
 class McpSheetSettings(Section):
-    timeout: PositiveFloat = 10.0
+    timeout: PositiveFloat = Field(default=10.0, description="Seconds the MCP server has to start and list its tools.")
 
 
 class DbusSheetSettings(Section):
-    timeout: PositiveFloat = 5.0
-    largest: PositiveInt = 64
+    timeout: PositiveFloat = Field(
+        default=5.0, description="Seconds the application on the bus has to describe itself."
+    )
+    largest: PositiveInt = Field(default=64, description="The most objects read from its tree.")
 
 
 class CompletionSheetSettings(Section):
-    timeout: PositiveFloat = 5.0
-    depth: Annotated[int, Field(ge=1, le=3)] = 2
-    largest: PositiveInt = 500
+    timeout: PositiveFloat = Field(default=5.0, description="Seconds each completion request may take.")
+    depth: Annotated[int, Field(ge=1, le=3)] = Field(
+        default=2, description="How many levels of subcommands are asked for."
+    )
+    largest: PositiveInt = Field(default=500, description="The most commands kept.")
 
 
 class CommandSheetsSettings(Section):
-    directory: Annotated[Path, AfterValidator(Path.expanduser)] = user_data_path(APP_NAME) / "sheets"
-    sources: tuple[SheetSource, ...] = DEFAULT_SHEET_SOURCES
-    mcp: McpSheetSettings = McpSheetSettings()
-    dbus: DbusSheetSettings = DbusSheetSettings()
-    cobra: CompletionSheetSettings = CompletionSheetSettings()
-    argcomplete: CompletionSheetSettings = CompletionSheetSettings()
+    directory: Annotated[Path, AfterValidator(Path.expanduser)] = Field(
+        default=user_data_path(APP_NAME) / "sheets",
+        description=(
+            "Where one sheet per accepted tool is written, `<alias>.json`, beside "
+            "`authorizations.state.json`, the choices of the terminal's authorization."
+        ),
+        json_schema_extra={"default": "~/.local/share/voice-bridge/sheets"},
+    )
+    sources: tuple[SheetSource, ...] = Field(
+        default=DEFAULT_SHEET_SOURCES,
+        description=(
+            "The sources tried for each tool, in this order, each at most once; the first that lists a "
+            "command makes the sheet, and the next ones are not tried."
+        ),
+    )
+    mcp: McpSheetSettings = Field(
+        default=McpSheetSettings(),
+        description="How a tool's MCP server is asked for its sheet.",
+        json_schema_extra=_without_default,
+    )
+    dbus: DbusSheetSettings = Field(
+        default=DbusSheetSettings(),
+        description="How a tool's D-Bus introspection is read.",
+        json_schema_extra=_without_default,
+    )
+    cobra: CompletionSheetSettings = Field(
+        default=CompletionSheetSettings(),
+        description="How a cobra program's completion is asked.",
+        json_schema_extra=_without_default,
+    )
+    argcomplete: CompletionSheetSettings = Field(
+        default=CompletionSheetSettings(),
+        description="How an argcomplete program's completion is asked.",
+        json_schema_extra=_without_default,
+    )
 
     @model_validator(mode="after")
     def _each_source_is_tried_once(self) -> Self:
@@ -439,27 +817,124 @@ class Settings(BaseSettings):
         env_prefix="VOICE_BRIDGE_", env_nested_delimiter="__", extra="forbid", frozen=True
     )
 
-    language: Language = DEFAULT_LANGUAGE
-    transport: TransportSettings
-    speech_synthesis: SpeechSynthesisSettings = SpeechSynthesisSettings()
-    post_processing: PostProcessingSettings = PostProcessingSettings()
-    speech_recognition: SpeechRecognitionSettings = SpeechRecognitionSettings()
-    voice_activity: VoiceActivitySettings = VoiceActivitySettings()
-    end_of_turn: EndOfTurnSettings = SilenceEndOfTurnSettings()
-    echo_filter: EchoFilterSettings = RapidfuzzEchoFilterSettings()
-    hold_music: HoldMusicSettings = HoldMusicSettings()
-    clips: ClipsSettings = ClipsSettings()
-    tool_sound: ToolSoundSettings = PipeWireToolSoundSettings()
-    understanding: UnderstandingSettings = UnderstandingSettings()
-    assistant: AssistantSettings = AssistantSettings()
-    log_file: Path = DEFAULT_LOG_FILE
-    log_retention: Retention = 30
-    logging: dict[str, JsonValue] | None = None
-    telemetry: TelemetrySettings = TelemetrySettings()
-    hang_after: PositiveFloat = 30.0
-    cache_directory: Path = user_cache_path(APP_NAME)
-    tools: tuple[ToolSettings, ...] = ()
-    command_sheets: CommandSheetsSettings = CommandSheetsSettings()
+    language: Language = Field(
+        default=DEFAULT_LANGUAGE,
+        description=(
+            "The language Whisper transcribes, the default voice, the greeting, the acknowledgements and "
+            "the default instructions."
+        ),
+    )
+    transport: TransportSettings = Field(description="What carries the voice between you and the bridge.")
+    speech_synthesis: SpeechSynthesisSettings = Field(
+        default=SpeechSynthesisSettings(), description="What voices the replies.", json_schema_extra=_without_default
+    )
+    post_processing: PostProcessingSettings = Field(
+        default=PostProcessingSettings(),
+        description="What shapes the voice before it is played.",
+        json_schema_extra=_without_default,
+    )
+    speech_recognition: SpeechRecognitionSettings = Field(
+        default=SpeechRecognitionSettings(),
+        description="What transcribes your sentences.",
+        json_schema_extra=_without_default,
+    )
+    voice_activity: VoiceActivitySettings = Field(
+        default=VoiceActivitySettings(),
+        description=(
+            "What tells voice from noise, and the thresholds and durations of voice detection, whatever the detector."
+        ),
+        json_schema_extra=_without_default,
+    )
+    end_of_turn: EndOfTurnSettings = Field(
+        default=SilenceEndOfTurnSettings(),
+        description="What ends a sentence: `silence`, the default, or `smart_turn`.",
+        json_schema_extra=_without_default,
+    )
+    echo_filter: EchoFilterSettings = Field(
+        default=RapidfuzzEchoFilterSettings(),
+        description=(
+            "What recognises the bridge's own sentences heard back by the speaker's microphone: "
+            "`rapidfuzz`, the default, or `none`."
+        ),
+        json_schema_extra=_without_default,
+    )
+    hold_music: HoldMusicSettings = Field(
+        default=HoldMusicSettings(),
+        description="The music played while you wait for a reply.",
+        json_schema_extra=_without_default,
+    )
+    clips: ClipsSettings = Field(
+        default=ClipsSettings(),
+        description="The audio files Claude's `play` tool plays.",
+        json_schema_extra=_without_default,
+    )
+    tool_sound: ToolSoundSettings = Field(
+        default=PipeWireToolSoundSettings(),
+        description=("What brings the sound of your own programs into the call: `pipewire`, the default, or `none`."),
+        json_schema_extra=_without_default,
+    )
+    understanding: UnderstandingSettings = Field(
+        default=UnderstandingSettings(),
+        description="What routes the acknowledgements and detects a stop by meaning.",
+        json_schema_extra=_without_default,
+    )
+    assistant: AssistantSettings = Field(
+        default=AssistantSettings(),
+        description="The assistant the bridge talks to.",
+        json_schema_extra=_without_default,
+    )
+    log_file: Path = Field(
+        default=DEFAULT_LOG_FILE,
+        description="The bridge's log, rotated at midnight into a compressed `voice-bridge.log.YYYY-MM-DD.gz`.",
+        json_schema_extra={"default": "~/.local/state/voice-bridge/log/voice-bridge.log"},
+    )
+    log_retention: Retention = Field(
+        default=30,
+        description=(
+            "How many days of the log are kept, the oldest compressed day being deleted at each rotation;"
+            ' `"forever"` deletes none.'
+        ),
+    )
+    logging: dict[str, JsonValue] | None = Field(
+        default=None,
+        description=(
+            "Where the bridge's log goes, its levels and its format, in the standard library's "
+            "`dictConfig` schema. Without it, the log goes to stderr and to `log_file`. The recorder and "
+            "the rehearsal keep their own files."
+        ),
+    )
+    telemetry: TelemetrySettings = Field(
+        default=TelemetrySettings(),
+        description="What records the traces, metrics and events.",
+        json_schema_extra=_without_default,
+    )
+    hang_after: PositiveFloat = Field(
+        default=30.0,
+        description=(
+            "Seconds the bridge's event loop may stay frozen before the stack of every thread is written "
+            "to the `.crash` file; logged as a warning if the bridge resumes."
+        ),
+    )
+    cache_directory: Path = Field(
+        default=user_cache_path(APP_NAME),
+        description=(
+            "Where the voiced acknowledgements and announcements are kept between starts; once they are "
+            "recorded, the clips this start did not ask for are removed; deleting it voices them again."
+        ),
+        json_schema_extra={"default": "~/.cache/voice-bridge"},
+    )
+    tools: tuple[ToolSettings, ...] = Field(
+        default=(),
+        description=(
+            "Your tools, each a `[[tools]]` table with its `alias` and at least one way to reach it: "
+            "`command`, `mcp` or `dbus`."
+        ),
+    )
+    command_sheets: CommandSheetsSettings = Field(
+        default=CommandSheetsSettings(),
+        description="Where and how the command sheets of your tools are drawn up.",
+        json_schema_extra=_without_default,
+    )
 
     @model_validator(mode="after")
     def _each_alias_names_one_tool(self) -> Self:
@@ -480,6 +955,21 @@ class Settings(BaseSettings):
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         return (env_settings, init_settings)
+
+
+def _untitled(value: JsonValue) -> JsonValue:
+    match value:
+        case dict():
+            return {key: _untitled(item) for key, item in value.items() if key != "title"}
+        case list():
+            return [_untitled(item) for item in value]
+        case _:
+            return value
+
+
+def settings_schema() -> dict[str, JsonValue]:
+    untitled = cast("dict[str, JsonValue]", _untitled(cast("JsonValue", Settings.model_json_schema())))
+    return {"title": f"{APP_NAME} settings", **untitled}
 
 
 def default_config_file() -> Path:

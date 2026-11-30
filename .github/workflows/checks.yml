@@ -111,6 +111,20 @@ jobs:
           key: models-${{ steps.models.outputs.revisions }}
       - run: uv run --frozen pytest
 
+  documentation:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *setup-uv
+      - *sync
+      - run: scripts/settings-doc.sh settings.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: settings
+          path: settings.md
+          if-no-files-found: error
+
   audit:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -121,7 +135,7 @@ jobs:
 
   checks:
     if: always()
-    needs: [files, workflows, lint, types, architecture, tests, audit]
+    needs: [files, workflows, lint, types, architecture, tests, documentation, audit]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

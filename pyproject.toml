@@ -76,6 +76,7 @@ dev = [
     "grimp>=3.18",
     "hypothesis>=6.170.14",
     "import-linter>=2.15",
+    "json-schema-for-humans>=1.5.1",
     "mutmut>=3.8.1",
     "pre-commit-hooks>=6.0.0",
     "prek>=0.5.9",

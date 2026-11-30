@@ -1,10 +1,11 @@
 import json
 from importlib.resources import files
 from pathlib import Path
+from typing import cast
 
 import pytest
-from platformdirs import user_data_path, user_state_path
-from pydantic import HttpUrl, ValidationError
+from platformdirs import user_data_path, user_runtime_path, user_state_path
+from pydantic import HttpUrl, JsonValue, ValidationError
 
 from voice_bridge.configuration.settings import (
     LANGUAGES,
@@ -26,6 +27,7 @@ from voice_bridge.configuration.settings import (
     PipeWireToolSoundSettings,
     PostProcessingSettings,
     RapidfuzzEchoFilterSettings,
+    Settings,
     SileroSettings,
     SmartTurnEndOfTurnSettings,
     SmartTurnSettings,
@@ -34,6 +36,7 @@ from voice_bridge.configuration.settings import (
     VoiceActivitySettings,
     default_config_file,
     load_settings,
+    settings_schema,
 )
 
 MINIMAL = """
@@ -928,3 +931,41 @@ def test_the_example_declares_tools_that_load() -> None:
 
 def test_the_directory_of_the_sheets_may_start_from_the_home() -> None:
     assert CommandSheetsSettings.model_validate({"directory": "~/sheets"}).directory == Path.home() / "sheets"
+
+
+def _properties(schema: dict[str, JsonValue]) -> list[tuple[str, dict[str, JsonValue]]]:
+    definitions = cast("dict[str, dict[str, JsonValue]]", schema.get("$defs", {}))
+    objects = [("Settings", schema), *definitions.items()]
+    return [
+        (f"{name}.{key}", cast("dict[str, JsonValue]", value))
+        for name, definition in objects
+        for key, value in cast("dict[str, JsonValue]", definition.get("properties", {})).items()
+    ]
+
+
+def test_every_setting_is_described_in_the_schema_its_documentation_is_generated_from() -> None:
+    undescribed = [name for name, value in _properties(Settings.model_json_schema()) if "description" not in value]
+    assert undescribed == []
+
+
+def _machine_paths_in(text: str) -> list[str]:
+    return [str(path) for path in (Path.home(), user_runtime_path()) if str(path) in text]
+
+
+def test_the_schema_gives_no_default_path_of_the_machine_it_is_generated_on() -> None:
+    assert _machine_paths_in(json.dumps(Settings.model_json_schema())) == []
+
+
+def _titles(value: JsonValue) -> list[str]:
+    match value:
+        case dict():
+            own = [str(value["title"])] if "title" in value else []
+            return own + [title for item in value.values() for title in _titles(item)]
+        case list():
+            return [title for item in value for title in _titles(item)]
+        case _:
+            return []
+
+
+def test_the_schema_titles_only_the_settings_so_that_each_description_shows() -> None:
+    assert _titles(settings_schema()) == ["voice-bridge settings"]
