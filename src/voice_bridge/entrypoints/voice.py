@@ -1147,6 +1147,7 @@ async def converse(
             _stalls_told(telemetry),
         )
         _ = tasks.start_soon(recording.keep)
+        _ = tasks.start_soon(input_processing.follow)
         _ = tasks.start_soon(_relay_tools, settings.tool_sound, transport.rate, player.channel(Layer.TOOLS))
         _ = tasks.start_soon(
             listen,

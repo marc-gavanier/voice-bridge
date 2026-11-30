@@ -89,3 +89,41 @@ Feature: The reference of what the bridge played, set against what it hears
       And the bridge played B for 0.1 s at 1.1 s
       And the speaker was heard for 0.1 s at 1.55 s
       Then the bridge remembers B alone
+
+  Rule: What was heard and played lately is kept to follow the delay of the echo
+
+    Scenario: The latest sound heard is kept as it came
+      Given the bridge keeps 1 s of what it heard and played
+      And the bridge played A for 0.1 s at 1 s
+      And the speaker was heard as B for 0.1 s at 1.5 s
+      When the bridge takes the latest 0.1 s heard and 0.6 s played
+      Then what was heard is B for 0.1 s
+
+    Scenario: What was played over and before the latest sound heard is kept
+      Given the bridge keeps 1 s of what it heard and played
+      And the bridge played A for 0.1 s at 1 s
+      And the speaker was heard as B for 0.1 s at 1.5 s
+      When the bridge takes the latest 0.1 s heard and 0.6 s played
+      Then what was played is A for 0.1 s, then silence for 0.5 s
+
+    Scenario: Nothing heard leaves nothing to follow
+      Given the bridge keeps 1 s of what it heard and played
+      And the bridge played A for 0.1 s at 1 s
+      When the bridge takes the latest 0.1 s heard and 0.6 s played
+      Then there is nothing to follow
+
+    Scenario: A sound played within the history and the jitter is remembered
+      Given the bridge keeps 1 s of what it heard and played
+      And the bridge played A for 0.1 s at 1 s
+      And the bridge played B for 0.1 s at 2 s
+      Then the bridge remembers A and B
+
+    Scenario: A sound heard longer ago than the history is forgotten
+      Given the bridge keeps 1 s of what it heard and played
+      And the speaker was heard as B for 0.1 s at 1 s
+      And the speaker was heard as C for 0.1 s at 2.5 s
+      Then the bridge keeps what it heard of C alone
+
+    Scenario: Without history nothing heard is kept
+      Given the speaker was heard as B for 0.1 s at 1 s
+      Then the bridge keeps what it heard of nothing

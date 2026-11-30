@@ -9,7 +9,7 @@ from voice_bridge.features.hearing.abilities.listen.domain.reference import (
 )
 
 RATE = 48000
-ALIGNMENT = Alignment(rate=RATE, delay=0.5, jitter=0.06)
+ALIGNMENT = Alignment(rate=RATE, delay=0.5, jitter=0.06, history=0.0)
 TEN_MS = 480
 PLAYED = b"\x01\x00" * TEN_MS
 HEARD = b"\x02\x00" * TEN_MS

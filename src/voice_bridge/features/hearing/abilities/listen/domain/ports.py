@@ -1,4 +1,7 @@
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from voice_bridge.features.hearing.abilities.listen.domain.echo_delay import Estimate
 
 
 class Judge(Protocol):
@@ -18,3 +21,7 @@ class Sound(Protocol):
 
 class InputStage(Protocol):
     def __call__(self, heard: bytes, reference: bytes, /) -> bytes: ...
+
+
+class DelayEstimator(Protocol):
+    def __call__(self, heard: bytes, played: bytes, /) -> Estimate | None: ...

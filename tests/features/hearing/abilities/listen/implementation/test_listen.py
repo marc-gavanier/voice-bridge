@@ -8,6 +8,7 @@ from pathlib import Path
 import anyio
 import pytest
 
+from voice_bridge.features.hearing.abilities.listen.domain.echo_delay import Estimate, Following, started
 from voice_bridge.features.hearing.abilities.listen.domain.heard import (
     Heard,
     Speaking,
@@ -20,6 +21,7 @@ from voice_bridge.features.hearing.abilities.listen.domain.ports import VoiceDet
 from voice_bridge.features.hearing.abilities.listen.domain.reference import Alignment
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing
 from voice_bridge.features.hearing.abilities.listen.implementation.listen import (
+    DelayFollower,
     Ears,
     ProcessedInput,
     Tuning,
@@ -246,7 +248,7 @@ def test_without_a_turn_judge_no_turn_is_checked() -> None:
 
 TEN_MS = b"\x05\x00" * 480
 TWENTY_MS = TEN_MS * 2
-ALIGNMENT = Alignment(rate=RATE, delay=0.5, jitter=0.06)
+ALIGNMENT = Alignment(rate=RATE, delay=0.5, jitter=0.06, history=0.0)
 
 
 def subtracting(heard: bytes, reference: bytes, /) -> bytes:
@@ -279,3 +281,88 @@ def test_a_retuned_delay_applies_to_the_next_sound_heard() -> None:
     processing.played(Received(pcm=TEN_MS, at=1.0))
     processing.retune(replace(ALIGNMENT, delay=0.3))
     assert processing(Received(pcm=TEN_MS, at=1.3)) == bytes(len(TEN_MS))
+
+
+FOLLOWING = Following(strength=0.1, agreement=0.03, longest=2.0)
+FOLLOWED_ALIGNMENT = replace(ALIGNMENT, history=3.0)
+
+
+@dataclass
+class Estimating:
+    delays: list[float | None]
+    asked: list[tuple[int, int]] = field(default_factory=list)
+
+    def __call__(self, heard: bytes, played: bytes, /) -> Estimate | None:
+        self.asked.append((len(heard), len(played)))
+        delay = self.delays.pop(0) if self.delays else None
+        return None if delay is None else Estimate(delay=delay, strength=0.5)
+
+
+def follower(delays: list[float | None]) -> DelayFollower:
+    processing = processed(FOLLOWED_ALIGNMENT)
+    processing.played(Received(pcm=TEN_MS, at=1.0))
+    _ = processing(Received(pcm=TEN_MS, at=1.5))
+    return DelayFollower(
+        processing=processing,
+        estimator=Estimating(list(delays)),
+        rules=FOLLOWING,
+        window=1.0,
+        lead=0.18,
+        state=started(0.68),
+    )
+
+
+async def estimated(delays: list[float | None]) -> DelayFollower:
+    following = follower(delays)
+    for _ in delays:
+        await following.estimate()
+    return following
+
+
+@pytest.mark.anyio
+async def test_two_agreeing_estimates_move_the_reference_by_the_stages_share() -> None:
+    assert (await estimated([0.9, 0.9])).processing.alignment.delay == pytest.approx(0.72)
+
+
+@pytest.mark.anyio
+async def test_a_single_estimate_leaves_the_reference_where_it_was() -> None:
+    assert (await estimated([0.9])).processing.alignment.delay == pytest.approx(0.5)
+
+
+@pytest.mark.anyio
+async def test_nothing_estimated_leaves_the_reference_where_it_was() -> None:
+    assert (await estimated([None, None])).processing.alignment.delay == pytest.approx(0.5)
+
+
+@pytest.mark.anyio
+async def test_the_estimator_gets_the_window_heard_and_the_longest_delay_before_it_played() -> None:
+    following = await estimated([None])
+    assert following.estimator == Estimating([], asked=[(96000, 288000)])
+
+
+@pytest.mark.anyio
+async def test_nothing_is_estimated_before_anything_is_heard() -> None:
+    following = DelayFollower(
+        processing=processed(FOLLOWED_ALIGNMENT),
+        estimator=Estimating([0.9]),
+        rules=FOLLOWING,
+        window=1.0,
+        lead=0.18,
+        state=started(0.68),
+    )
+    await following.estimate()
+    assert following.estimator == Estimating([0.9])
+
+
+@pytest.mark.anyio
+async def test_a_follower_estimates_again_and_again() -> None:
+    following = follower([0.9, 0.9, None])
+    with anyio.move_on_after(0.05):
+        await following.follow(0.01)
+    assert following.processing.alignment.delay == pytest.approx(0.72)
+
+
+def test_a_retuned_follower_keeps_the_echo_it_followed_with_the_new_share_of_the_stage() -> None:
+    following = follower([])
+    following.retune(rules=FOLLOWING, window=1.0, lead=0.08, alignment=replace(FOLLOWED_ALIGNMENT, delay=0.1))
+    assert following.processing.alignment.delay == pytest.approx(0.6)

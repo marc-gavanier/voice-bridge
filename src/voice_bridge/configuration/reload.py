@@ -162,9 +162,12 @@ def _hold_music(running: HoldMusicSettings, loaded: HoldMusicSettings) -> HoldMu
 
 
 def _input_processing(running: InputProcessingSettings, loaded: InputProcessingSettings) -> InputProcessingSettings:
+    follow = loaded.follow.model_copy(update={"adapter": running.follow.adapter})
     if running.adapter == loaded.adapter:
-        return loaded
-    return running.model_copy(update={"reference_delay": loaded.reference_delay, "jitter": loaded.jitter})
+        return loaded.model_copy(update={"follow": follow})
+    return running.model_copy(
+        update={"reference_delay": loaded.reference_delay, "jitter": loaded.jitter, "follow": follow}
+    )
 
 
 def _telemetry(running: TelemetrySettings, loaded: TelemetrySettings) -> TelemetrySettings:

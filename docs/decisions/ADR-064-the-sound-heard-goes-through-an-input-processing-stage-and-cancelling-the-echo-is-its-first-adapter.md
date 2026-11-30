@@ -1,7 +1,7 @@
 # ADR-064 — The sound heard goes through an input processing stage, and cancelling the echo is its first adapter
 
 **Date**: 2026-11-30
-**Status**: proposed, amends [ADR-038](ADR-038-the-transport-pulls-what-it-sends-from-one-player.md): the reference of what is sent has a second listener, the input processing, when the settings choose an adapter
+**Status**: proposed, amends [ADR-038](ADR-038-the-transport-pulls-what-it-sends-from-one-player.md): the reference of what is sent has a second listener, the input processing, when the settings choose an adapter; amended by [ADR-071](ADR-071-the-bridge-follows-the-delay-of-the-echo-with-gcc-phat-from-pyroomacoustics.md): the delay of the reference is followed as it changes
 
 ## Context
 

@@ -9,6 +9,7 @@ from voice_bridge.features.hearing.abilities.listen.domain.reference import (
     Timeline,
     heard,
     played,
+    recent,
 )
 
 RATE = 100
@@ -23,7 +24,7 @@ LENGTHS = st.integers(min_value=0, max_value=50)
 
 
 def alignment(delay: float, jitter: float) -> Alignment:
-    return Alignment(rate=RATE, delay=delay, jitter=jitter)
+    return Alignment(rate=RATE, delay=delay, jitter=jitter, history=0.0)
 
 
 def played_at(moments: list[float], rules: Alignment) -> Timeline:
@@ -59,6 +60,11 @@ def forgets_nothing_needed(moments: list[float], rules: Alignment) -> bool:
     return all(piece.end > horizon for piece in timeline.played)
 
 
+def recent_lengths(timeline: Timeline) -> tuple[int, int]:
+    taken = recent(timeline, 0.2, 0.4, RATE)
+    return (0, 0) if taken is None else (len(taken.heard), len(taken.played))
+
+
 @given(MOMENTS, LENGTHS, DELAYS, JITTERS)
 def test_the_reference_is_as_long_as_the_sound_heard(
     moments: list[float], length: int, delay: float, jitter: float
@@ -82,3 +88,12 @@ def test_what_is_remembered_ends_after_the_delay_and_the_jitter_before_the_lates
     moments: list[float], delay: float, jitter: float
 ) -> None:
     assert forgets_nothing_needed(moments, alignment(delay, jitter))
+
+
+@given(MOMENTS.filter(bool), LENGTHS.filter(bool), DELAYS, JITTERS)
+def test_what_is_taken_lately_is_as_long_as_asked(
+    moments: list[float], length: int, delay: float, jitter: float
+) -> None:
+    rules = Alignment(rate=RATE, delay=delay, jitter=jitter, history=1.0)
+    timeline = heard(played_at(moments, rules), b"\x00\x00" * length, 6.0, rules)[0]
+    assert recent_lengths(timeline) == (40, 80)

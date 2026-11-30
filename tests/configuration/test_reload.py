@@ -225,6 +225,21 @@ def test_the_alignment_of_the_reference_is_applied_when_the_input_processing_cha
     assert changed("", LIVEKIT + "reference_delay = 0.45").applied == ("input_processing.reference_delay",)
 
 
+def test_how_the_delay_of_the_echo_is_followed_is_applied() -> None:
+    reload = changed(LIVEKIT, LIVEKIT + "[input_processing.follow]\nevery = 0.5\nstrength = 0.2")
+    assert reload.applied == ("input_processing.follow.every", "input_processing.follow.strength")
+
+
+def test_how_the_delay_of_the_echo_is_followed_is_applied_when_the_input_processing_changes_adapter() -> None:
+    reload = changed("", LIVEKIT + "[input_processing.follow]\nwindow = 1.5")
+    assert reload.applied == ("input_processing.follow.window",)
+
+
+def test_a_new_adapter_following_the_delay_needs_a_restart() -> None:
+    reload = changed(LIVEKIT, LIVEKIT + '[input_processing.follow]\nadapter = "none"')
+    assert reload.restart == ("input_processing.follow.adapter",)
+
+
 def test_a_new_input_processing_adapter_needs_a_restart() -> None:
     assert changed("", LIVEKIT).restart == ("input_processing.adapter", "input_processing.livekit.stream_delay")
 

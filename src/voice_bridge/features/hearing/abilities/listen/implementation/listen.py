@@ -1,8 +1,15 @@
+import logging
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import anyio
 
+from voice_bridge.features.hearing.abilities.listen.domain.echo_delay import (
+    Followed,
+    Following,
+    followed,
+    reference_delay,
+)
 from voice_bridge.features.hearing.abilities.listen.domain.heard import Heard, Turn, heard_frame, paused
 from voice_bridge.features.hearing.abilities.listen.domain.reference import (
     NOTHING_PLAYED,
@@ -10,6 +17,7 @@ from voice_bridge.features.hearing.abilities.listen.domain.reference import (
     Timeline,
     heard,
     played,
+    recent,
 )
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing, is_voiced
 from voice_bridge.features.hearing.domain.utterance import NOTHING_HEARD, Frame, Listening, UtteranceRules
@@ -20,7 +28,14 @@ if TYPE_CHECKING:
 
     from anyio.streams.memory import MemoryObjectReceiveStream
 
-    from voice_bridge.features.hearing.abilities.listen.domain.ports import InputStage, Sound, VoiceDetector
+    from voice_bridge.features.hearing.abilities.listen.domain.ports import (
+        DelayEstimator,
+        InputStage,
+        Sound,
+        VoiceDetector,
+    )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -47,6 +62,44 @@ class ProcessedInput:
 
     def retune(self, alignment: Alignment) -> None:
         self.alignment = alignment
+
+
+@dataclass(slots=True, kw_only=True)
+class DelayFollower:
+    processing: ProcessedInput
+    estimator: DelayEstimator
+    rules: Following
+    window: float
+    lead: float
+    state: Followed
+
+    def _align(self) -> None:
+        self.processing.retune(replace(self.processing.alignment, delay=reference_delay(self.state.echo, self.lead)))
+
+    async def estimate(self) -> None:
+        taken = recent(
+            self.processing.timeline, self.window, self.window + self.rules.longest, self.processing.alignment.rate
+        )
+        if taken is None:
+            return
+        estimate = await anyio.to_thread.run_sync(self.estimator, taken.heard, taken.played)
+        echo = self.state.echo
+        self.state = followed(self.state, estimate, self.rules)
+        if self.state.echo != echo:
+            logger.info("the echo now comes %.0f ms after it was played", self.state.echo * 1000)
+        self._align()
+
+    async def follow(self, every: float) -> None:
+        while True:
+            await anyio.sleep(every)
+            await self.estimate()
+
+    def retune(self, *, rules: Following, window: float, lead: float, alignment: Alignment) -> None:
+        self.rules = rules
+        self.window = window
+        self.lead = lead
+        self.processing.retune(alignment)
+        self._align()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -992,13 +992,47 @@ type RecordingSettings = Annotated[
 ]
 
 
+class DelayFollowingSettings(Section):
+    adapter: Literal["pyroomacoustics", "none"] = Field(
+        default="pyroomacoustics",
+        description=(
+            "Follows the delay of the echo by correlating what is heard with what was played, with "
+            "pyroomacoustics' GCC-PHAT, which the `livekit` extra installs; `none` keeps `reference_delay`. "
+            "A change needs a restart."
+        ),
+    )
+    every: PositiveFloat = Field(default=0.25, description="The seconds between two estimates of the delay.")
+    window: PositiveFloat = Field(
+        default=1.0, description="The seconds of what was heard last that each estimate correlates."
+    )
+    longest: PositiveFloat = Field(
+        default=2.0, description="The longest delay of the echo searched, in seconds, from what was played."
+    )
+    strength: Annotated[float, Field(gt=0.0, le=1.0)] = Field(
+        default=0.15, description="The height of the correlation's peak from which an estimate is trusted."
+    )
+    agreement: NonNegativeFloat = Field(
+        default=0.05,
+        description=(
+            "The seconds within which two trusted estimates in a row agree, and the delay followed moves only "
+            "when they differ from it by more."
+        ),
+    )
+
+
 class InputProcessingSection(Section):
     reference_delay: NonNegativeFloat = Field(
         default=0.5,
         description=(
             "The seconds after it was played that what the bridge plays is handed, as the reference, to the "
-            "processing of what it hears; the rest of the echo's delay is left to the adapter."
+            "processing of what it hears; the rest of the echo's delay is left to the adapter. When the delay "
+            "is followed, the delay it starts from."
         ),
+    )
+    follow: DelayFollowingSettings = Field(
+        default=DelayFollowingSettings(),
+        description="How the delay of the echo is followed as it changes.",
+        json_schema_extra=_without_default,
     )
     jitter: NonNegativeFloat = Field(
         default=0.06,
