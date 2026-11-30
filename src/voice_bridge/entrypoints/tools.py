@@ -21,6 +21,7 @@ from voice_bridge.features.control.implementation.documents import HttpsFetch, L
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from pathlib import Path
 
     from voice_bridge.configuration.settings import CommandSheetsSettings, Settings, ToolSettings
     from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import Signature
@@ -29,6 +30,9 @@ if TYPE_CHECKING:
     from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Attempt, Sheet
 
 STATE_FILE: Final = "authorizations.state.json"
+SERVE_TOOL: Final = "voice-bridge-serve-tool"
+
+type Launch = tuple[str, tuple[str, ...]]
 
 
 def _tool(declared: ToolSettings) -> Tool:
@@ -119,3 +123,20 @@ def authorization(settings: CommandSheetsSettings, consent: Consent) -> Authoriz
         ledger=ledger(settings),
         programs=ProgramFiles(documents=documents),
     )
+
+
+def _served(tool: Tool, project: Path, config: Path) -> Launch:
+    if tool.mcp is not None:
+        return tool.mcp.command, tool.mcp.args
+    run = ("run", "--project", str(project), "--frozen", "--quiet")
+    return "uv", (*run, SERVE_TOOL, "--config", str(config), "--alias", tool.alias)
+
+
+def tool_servers(accepted: Sequence[Tool], *, project: Path, config: Path) -> dict[str, Launch]:
+    return {
+        tool.alias: _served(tool, project, config) for tool in accepted if tool.mcp is not None or tool.dbus is not None
+    }
+
+
+def sheet_file(settings: CommandSheetsSettings, alias: str) -> Path:
+    return settings.directory / f"{alias}.json"

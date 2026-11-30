@@ -1,0 +1,110 @@
+import io
+import json
+from pathlib import Path
+from typing import Final, cast
+
+import anyio
+import pytest
+from mcp import Client
+
+from voice_bridge.entrypoints.authorize import main as authorize
+from voice_bridge.entrypoints.serve_tool import main, server_for
+
+TRANSPORT: Final = """
+[transport.mumble]
+host = "voice.example.org"
+password = "secret"
+server_certificate = "/etc/voice-bridge/server.pem"
+speaker_certificate_hash = "6f0b58787b96ff978ba512c74a1c3ca4aabab441"
+"""
+PLAYER: Final = """<node name="/Player_Interface">
+  <interface name="org.mpris.MediaPlayer2.Player">
+    <method name="PlayPause"/>
+    <property name="Volume" type="d" access="readwrite"/>
+  </interface>
+</node>
+"""
+ENTRY: Final = "[Desktop Entry]\nType=Application\nName=VLC media player\nExec=vlc %U\n"
+HANDSHAKE: Final = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "claude", "version": "0"}},
+}
+
+
+def configured(home: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    spec = home / "org.mpris.MediaPlayer2.Player.xml"
+    _ = spec.write_text(PLAYER, encoding="utf-8")
+    applications = home / "data" / "applications"
+    applications.mkdir(parents=True)
+    _ = (applications / "vlc.desktop").write_text(ENTRY, encoding="utf-8")
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / "data"))
+    monkeypatch.setenv("XDG_DATA_DIRS", str(home / "none"))
+    tool = (
+        '[[tools]]\nalias = "VLC"\ndbus = "org.mpris.MediaPlayer2.vlc"\ndbus_path = "/org/mpris/MediaPlayer2"\n'
+        f'dbus_description = ["{spec}"]\ndesktop = "vlc"\n'
+    )
+    config = home / "config.toml"
+    _ = config.write_text(f'{TRANSPORT}\n{tool}\n[command_sheets]\ndirectory = "{home / "sheets"}"\n', encoding="utf-8")
+    return ["--config", str(config)]
+
+
+def chosen(arguments: list[str], answer: str) -> list[str]:
+    authorize(arguments, answers=io.StringIO(answer))
+    return [*arguments, "--alias", "VLC"]
+
+
+async def _listed(arguments: list[str]) -> list[str]:
+    async with Client(server_for(arguments)) as client:
+        return [tool.name for tool in (await client.list_tools()).tools]
+
+
+def served(arguments: list[str]) -> list[str]:
+    return anyio.run(_listed, arguments)
+
+
+def test_an_accepted_tool_serves_its_sheet(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert served(chosen(configured(tmp_path, monkeypatch), "y\n")) == [
+        "org.mpris.MediaPlayer2.Player.PlayPause",
+        "org.mpris.MediaPlayer2.Player.Volume.Get",
+        "org.mpris.MediaPlayer2.Player.Volume.Set",
+        "launch",
+    ]
+
+
+def test_a_refused_tool_serves_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert served(chosen(configured(tmp_path, monkeypatch), "n\n")) == []
+
+
+def test_a_tool_never_chosen_serves_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert served([*configured(tmp_path, monkeypatch), "--alias", "VLC"]) == []
+
+
+def without_sheet(arguments: list[str], home: Path) -> list[str]:
+    (home / "sheets" / "VLC.json").unlink()
+    return arguments
+
+
+def test_an_accepted_tool_whose_sheet_is_gone_serves_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert served(without_sheet(chosen(configured(tmp_path, monkeypatch), "y\n"), tmp_path)) == []
+
+
+def test_a_tool_that_is_not_declared_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(SystemExit, match=r"not declared in \[\[tools\]\]: ghost"):
+        _ = server_for([*configured(tmp_path, monkeypatch), "--alias", "ghost"])
+
+
+def named_over_stdio(arguments: list[str]) -> str:
+    written = io.StringIO()
+    main(
+        arguments,
+        stdin=anyio.wrap_file(io.StringIO(f"{json.dumps(HANDSHAKE)}\n")),
+        stdout=anyio.wrap_file(written),
+    )
+    answer = cast("dict[str, dict[str, dict[str, str]]]", json.loads(written.getvalue().splitlines()[0]))
+    return answer["result"]["serverInfo"]["name"]
+
+
+def test_the_service_answers_on_stdio_named_after_the_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert named_over_stdio(chosen(configured(tmp_path, monkeypatch), "y\n")) == "VLC"

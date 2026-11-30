@@ -47,6 +47,12 @@ class ToolsOptions(Options):
         self.aliases: list[str] = []
 
 
+class ServeToolOptions(Options):
+    def __init__(self) -> None:
+        super().__init__()
+        self.alias: str = ""
+
+
 def _parser(description: str) -> ArgumentParser:
     parser = ArgumentParser(description=description)
     _ = parser.add_argument("--log-file", type=Path, help="the bridge's log file, where a failure is written")
@@ -111,3 +117,12 @@ def sheets_options(arguments: list[str] | None) -> ToolsOptions:
         "draw up the sheet of this declared tool only",
         arguments,
     )
+
+
+def serve_tool_options(arguments: list[str] | None) -> ServeToolOptions:
+    parser = ArgumentParser(
+        description="Serve over MCP on stdio the commands of an accepted tool that the bridge runs itself."
+    )
+    _ = parser.add_argument("--config", type=Path, help="the TOML settings file")
+    _ = parser.add_argument("--alias", required=True, help="the declared tool whose accepted commands are served")
+    return parser.parse_args(arguments, namespace=ServeToolOptions())
