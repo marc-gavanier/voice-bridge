@@ -2,6 +2,7 @@ import logging
 import math
 import secrets
 import time
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Final, assert_never
@@ -24,7 +25,7 @@ from voice_bridge.configuration.settings import (
 )
 from voice_bridge.configuration.telemetry import run_attributes
 from voice_bridge.entrypoints.recording import chosen_recording
-from voice_bridge.entrypoints.telemetry import chosen_telemetry
+from voice_bridge.entrypoints.telemetry import ChosenTelemetry, chosen_telemetry
 from voice_bridge.features.control.abilities.take_orders.implementation.session_bus import take_orders
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import AgentMessageChunk
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import NewsWording
@@ -111,7 +112,7 @@ from voice_bridge.features.understanding.domain.meaning import Route
 from voice_bridge.libraries.audio.pcm import SAMPLE_BYTES
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterable, Callable
+    from collections.abc import AsyncGenerator, AsyncIterable, Callable
 
     from anyio.abc import ObjectReceiveStream, ObjectSendStream
     from anyio.streams.memory import MemoryObjectSendStream
@@ -527,6 +528,14 @@ def _stalls_told(telemetry: Telemetry) -> Callable[[float], None]:
     return stalled
 
 
+@asynccontextmanager
+async def _closed_at_the_end(chosen: ChosenTelemetry) -> AsyncGenerator[None]:
+    try:
+        yield
+    finally:
+        chosen.close()
+
+
 @dataclass(slots=True, kw_only=True)
 class _Running:
     settings: Settings
@@ -604,12 +613,13 @@ async def converse(
     hold_music = _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
     understanding = await anyio.to_thread.run_sync(_understanding, settings, language)
     openai = settings.speech_synthesis.openai
-    telemetry = chosen_telemetry(
+    chosen = chosen_telemetry(
         anyio.current_time,
         settings.telemetry.opentelemetry.directory,
         kept_days(settings.telemetry.opentelemetry.retention),
         run_attributes(settings, voice=openai.voice or language.voice, pace=PACE_METHOD),
     )
+    telemetry = chosen.telemetry
 
     running = _Running(settings=settings)
 
@@ -639,6 +649,7 @@ async def converse(
         tunings_out,
         rebuilds_in,
         rebuilds_out,
+        _closed_at_the_end(chosen),
         openai_speech(
             _speech_setup(settings, language, transport.rate), FfmpegEffects(speed=settings.post_processing.speed)
         ) as engine,

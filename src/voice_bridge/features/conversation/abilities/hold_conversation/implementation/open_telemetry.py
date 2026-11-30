@@ -53,12 +53,14 @@ def writing_to(
     traces: IO[str], measures: IO[str], logs: IO[str], attributes: Mapping[str, AttributeValue]
 ) -> tuple[TracerProvider, MeterProvider, LoggerProvider]:
     resource = Resource.create(dict(attributes))
-    tracers = TracerProvider(resource=resource)
+    tracers = TracerProvider(resource=resource, shutdown_on_exit=False)
     tracers.add_span_processor(BatchSpanProcessor(FileSpanExporter(stream=traces)))
     meters = MeterProvider(
-        resource=resource, metric_readers=[PeriodicExportingMetricReader(FileMetricExporter(stream=measures))]
+        resource=resource,
+        metric_readers=[PeriodicExportingMetricReader(FileMetricExporter(stream=measures))],
+        shutdown_on_exit=False,
     )
-    loggers = LoggerProvider(resource=resource)
+    loggers = LoggerProvider(resource=resource, shutdown_on_exit=False)
     loggers.add_log_record_processor(BatchLogRecordProcessor(FileLogExporter(stream=logs)))
     return tracers, meters, loggers
 

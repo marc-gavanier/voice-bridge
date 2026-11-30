@@ -12,6 +12,7 @@ from voice_bridge.entrypoints.telemetry import chosen_telemetry, report_errors
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.open_telemetry import (
     OpenTelemetry,
 )
+from voice_bridge.features.conversation.domain.turn_trace import Acknowledged
 
 if TYPE_CHECKING:
     from sentry_sdk._types import Event
@@ -28,7 +29,7 @@ def without_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_without_an_endpoint_the_telemetry_is_written_to_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     without_endpoint(monkeypatch)
-    assert isinstance(chosen_telemetry(lambda: 0.0, tmp_path / "telemetry", 30, {}), OpenTelemetry)
+    assert isinstance(chosen_telemetry(lambda: 0.0, tmp_path / "telemetry", 30, {}).telemetry, OpenTelemetry)
 
 
 def test_without_an_endpoint_the_traces_metrics_and_events_have_their_own_files(
@@ -51,7 +52,28 @@ def test_with_an_endpoint_no_file_is_written(monkeypatch: pytest.MonkeyPatch, tm
 
 def test_with_an_endpoint_the_telemetry_is_exported(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4317")
-    assert isinstance(chosen_telemetry(lambda: 0.0, tmp_path / "telemetry", 30, {}), OpenTelemetry)
+    assert isinstance(chosen_telemetry(lambda: 0.0, tmp_path / "telemetry", 30, {}).telemetry, OpenTelemetry)
+
+
+def events_written_once_closed(directory: Path) -> str:
+    chosen = chosen_telemetry(lambda: 0.0, directory, 30, {})
+    chosen.telemetry(Acknowledged(sentence="Voyons.", words="Tu en es où ?", at=0.0))
+    chosen.close()
+    return (directory / "logs.jsonl").read_text(encoding="utf-8")
+
+
+def test_closing_the_telemetry_written_to_files_writes_what_it_holds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    without_endpoint(monkeypatch)
+    assert "Voyons." in events_written_once_closed(tmp_path / "telemetry")
+
+
+def test_closing_the_exported_telemetry_leaves_its_providers_running(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4317")
+    assert chosen_telemetry(lambda: 0.0, tmp_path / "telemetry", 30, {}).close() is None
 
 
 class CapturedTransport(Transport):
