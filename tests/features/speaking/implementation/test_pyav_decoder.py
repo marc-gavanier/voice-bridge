@@ -50,10 +50,9 @@ def test_a_file_is_decoded_frame_by_frame(tmp_path: Path) -> None:
     assert len(frames) > 1
 
 
-def test_a_missing_file_fails_only_when_its_first_frame_is_asked(tmp_path: Path) -> None:
+def test_a_missing_file_is_unreadable_only_when_its_first_frame_is_asked(tmp_path: Path) -> None:
     frames = decode_audio(str(tmp_path / "missing.wav"), RATE)
-    with pytest.raises(FileNotFoundError):
-        _ = next(frames)
+    assert isinstance(next(frames), AudioUnreadable)
 
 
 def test_a_damaged_frame_is_skipped_and_the_rest_of_the_file_is_decoded() -> None:
@@ -71,3 +70,7 @@ def test_a_file_that_is_not_audio_ends_its_frames_as_unreadable(tmp_path: Path) 
 
 def test_an_unreadable_file_says_what_ffmpeg_found(tmp_path: Path) -> None:
     assert "Invalid data found when processing input" in reason_of(last_frame(not_audio(tmp_path / "notes.mp3")))
+
+
+def test_a_stream_that_cannot_be_reached_ends_its_frames_as_unreadable() -> None:
+    assert isinstance(list(decode_audio("http://127.0.0.1:9/radio.mp3", RATE))[-1], AudioUnreadable)

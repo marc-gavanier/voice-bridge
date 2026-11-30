@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 import av
 from av.audio.resampler import AudioResampler
-from av.error import InvalidDataError
+from av.error import FFmpegError, InvalidDataError
 
 from voice_bridge.features.speaking.domain.audio import AudioUnreadable
 
@@ -38,5 +38,5 @@ def _decoded(location: str, rate: int) -> Iterator[bytes]:
 def decode_audio(location: str, rate: int) -> Iterator[bytes | AudioUnreadable]:
     try:
         yield from _decoded(location, rate)
-    except ValueError as error:
+    except (FFmpegError, ValueError) as error:
         yield AudioUnreadable(reason=str(error))
