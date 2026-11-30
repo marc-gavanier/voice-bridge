@@ -9,6 +9,8 @@ ROOT: Final = "voice_bridge"
 FEATURES: Final = f"{ROOT}.features"
 LIBRARIES: Final = f"{ROOT}.libraries"
 LANGUAGE_EXTENSIONS: Final = frozenset[str]()
+SHELL_PACKAGES: Final = frozenset({"anyio"})
+PURE_AUDIO: Final = (f"{LIBRARIES}.audio.pcm", f"{LIBRARIES}.audio.wav")
 
 
 @pytest.fixture(scope="module")
@@ -39,6 +41,15 @@ def _kind(module: str) -> str | None:
     return None
 
 
+def _is_shell(module: str) -> bool:
+    parts = module.split(".")
+    return _kind(module) == "ability implementation" and len(parts) == 7 and parts[6] == parts[4]
+
+
+def _shells(graph: grimp.ImportGraph) -> list[str]:
+    return sorted(module for module in graph.modules if _is_shell(module))
+
+
 def _modules_of(graph: grimp.ImportGraph, kind: str) -> list[str]:
     return sorted(module for module in graph.modules if _kind(module) == kind)
 
@@ -67,19 +78,37 @@ def _ability_implementation_may_import(importer: str, imported: str) -> bool:
     )
 
 
-def _forbidden_imports(graph: grimp.ImportGraph, kind: str, may_import: Callable[[str, str], bool]) -> str:
+def _shell_may_import(importer: str, imported: str) -> bool:
+    return (
+        _ability_domain_may_import(importer, imported)
+        or imported.split(".", maxsplit=1)[0] in SHELL_PACKAGES
+        or any(_within(imported, library) for library in PURE_AUDIO)
+    )
+
+
+def _forbidden_imports_of(
+    graph: grimp.ImportGraph, importers: list[str], may_import: Callable[[str, str], bool]
+) -> str:
     return "\n".join(
         f"{importer} -> {imported}"
-        for importer in _modules_of(graph, kind)
+        for importer in importers
         for imported in sorted(graph.find_modules_directly_imported_by(importer))
         if not may_import(importer, imported)
     )
+
+
+def _forbidden_imports(graph: grimp.ImportGraph, kind: str, may_import: Callable[[str, str], bool]) -> str:
+    return _forbidden_imports_of(graph, _modules_of(graph, kind), may_import)
 
 
 def test_the_rules_find_feature_domains_ability_domains_and_ability_implementations(graph: grimp.ImportGraph) -> None:
     assert _modules_of(graph, "feature domain")
     assert _modules_of(graph, "ability domain")
     assert _modules_of(graph, "ability implementation")
+
+
+def test_the_rules_find_the_shell_of_an_ability_in_the_module_named_after_it(graph: grimp.ImportGraph) -> None:
+    assert f"{FEATURES}.hearing.abilities.listen.implementation.listen" in _shells(graph)
 
 
 def test_a_feature_domain_imports_only_the_standard_library_and_language_extensions(graph: grimp.ImportGraph) -> None:
@@ -113,3 +142,8 @@ def test_the_mumble_connection_is_opened_only_where_the_settings_choose_the_tran
     assert graph.find_modules_that_directly_import(
         f"{FEATURES}.transport.abilities.carry.implementation.mumble_connection"
     ) == {f"{ROOT}.entrypoints.transport"}
+
+
+def test_a_shell_imports_only_its_domains_the_pure_audio_libraries_and_anyio(graph: grimp.ImportGraph) -> None:
+    forbidden = _forbidden_imports_of(graph, _shells(graph), _shell_may_import)
+    assert not forbidden, forbidden
