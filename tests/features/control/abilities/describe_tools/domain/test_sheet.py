@@ -1,8 +1,8 @@
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+    NO_HINTS,
     NO_INPUT,
     Attempt,
     Command,
-    Hints,
     failed,
     listed,
     sheet_of,
@@ -11,7 +11,9 @@ from voice_bridge.features.control.domain.action import Argv
 
 
 def command(name: str) -> Command:
-    return Command(name=name, title=name, action=Argv(argv=("tool", name)))
+    return Command(
+        name=name, title=name, action=Argv(argv=("tool", name)), description="", input_schema=NO_INPUT, hints=NO_HINTS
+    )
 
 
 START = command("start")
@@ -19,7 +21,7 @@ STOP = command("stop")
 
 
 def test_a_failure_keeps_its_reason_and_lists_nothing() -> None:
-    assert failed("cobra", "not recognized") == Attempt(source="cobra", outcome="not recognized")
+    assert failed("cobra", "not recognized") == Attempt(source="cobra", outcome="not recognized", commands=())
 
 
 def test_one_command_is_counted_in_the_singular() -> None:
@@ -59,8 +61,12 @@ def test_a_name_with_a_space_is_left_out() -> None:
 
 
 def test_the_first_of_two_commands_with_one_name_is_kept() -> None:
-    first = Command(name="play", title="first", action=Argv(argv=("a",)))
-    second = Command(name="play", title="second", action=Argv(argv=("b",)))
+    first = Command(
+        name="play", title="first", action=Argv(argv=("a",)), description="", input_schema=NO_INPUT, hints=NO_HINTS
+    )
+    second = Command(
+        name="play", title="second", action=Argv(argv=("b",)), description="", input_schema=NO_INPUT, hints=NO_HINTS
+    )
     assert listed("dbus", (first, second, STOP)).commands == (first, STOP)
 
 
@@ -84,7 +90,11 @@ def test_the_sheet_lists_the_sources_tried_up_to_its_own() -> None:
 
 
 def test_a_command_takes_no_input_and_no_hint_by_default() -> None:
-    assert (START.input_schema, START.hints, START.description) == (NO_INPUT, Hints(), "")
+    assert (START.input_schema, START.hints, START.description) == (
+        NO_INPUT,
+        NO_HINTS,
+        "",
+    )
 
 
 def test_no_input_is_an_object_without_properties() -> None:

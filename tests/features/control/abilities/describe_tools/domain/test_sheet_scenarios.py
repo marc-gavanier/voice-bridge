@@ -2,6 +2,8 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+    NO_HINTS,
+    NO_INPUT,
     Attempt,
     Command,
     Sheet,
@@ -19,7 +21,9 @@ def _names(text: str) -> tuple[str, ...]:
 
 
 def _command(name: str) -> Command:
-    return Command(name=name, title=name, action=Argv(argv=("tool", name)))
+    return Command(
+        name=name, title=name, action=Argv(argv=("tool", name)), description="", input_schema=NO_INPUT, hints=NO_HINTS
+    )
 
 
 @pytest.fixture

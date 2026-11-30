@@ -15,9 +15,9 @@ from voice_bridge.features.control.abilities.describe_tools.implementation.comma
 pytestmark = pytest.mark.anyio
 
 TREE: Mapping[tuple[str, ...], tuple[Candidate, ...]] = {
-    (): (Candidate(word="pr", description="Pull requests"), Candidate(word="api")),
-    ("pr",): (Candidate(word="create", description="Create one"), Candidate(word="list")),
-    ("pr", "create"): (Candidate(word="deeper"),),
+    (): (Candidate(word="pr", description="Pull requests"), Candidate(word="api", description="")),
+    ("pr",): (Candidate(word="create", description="Create one"), Candidate(word="list", description="")),
+    ("pr", "create"): (Candidate(word="deeper", description=""),),
 }
 
 
@@ -73,7 +73,7 @@ async def test_a_tool_that_does_not_answer_at_the_top_has_no_commands() -> None:
 
 
 async def test_a_command_that_does_not_answer_has_no_subcommands() -> None:
-    tree = {(): (Candidate(word="pr"),), ("pr",): None}
+    tree = {(): (Candidate(word="pr", description=""),), ("pr",): None}
     assert await walk(Completer(tree), depth=2, largest=100) == (entry("pr"),)
 
 

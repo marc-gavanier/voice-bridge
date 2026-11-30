@@ -42,7 +42,7 @@ class Settled:
 
 
 def _tool(alias: str) -> Tool:
-    return Tool(alias=alias, command=alias)
+    return Tool(alias=alias, command=alias, mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
 
 
 def _signatures(names: str) -> tuple[Signature, ...]:
@@ -79,7 +79,11 @@ def _accepted(start: Start, alias: str) -> None:
 
 @given(parsers.parse('"{alias}" was accepted as another program'))
 def _accepted_otherwise(start: Start, alias: str) -> None:
-    start.choices[alias] = acceptance(Tool(alias=alias, command="other"), PROGRAM, ())
+    start.choices[alias] = acceptance(
+        Tool(alias=alias, command="other", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None),
+        PROGRAM,
+        (),
+    )
 
 
 @given(parsers.parse('the program of "{alias}" changed'))

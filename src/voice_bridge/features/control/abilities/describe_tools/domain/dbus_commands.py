@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 
 from voice_bridge.features.control.abilities.describe_tools.domain.dbus_signature import MalformedSignature, schema_of
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, Json
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command, Hints, Json
 from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
 
 if TYPE_CHECKING:
@@ -20,7 +20,7 @@ class Argument:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Method:
     name: str
-    arguments: tuple[Argument, ...] = ()
+    arguments: tuple[Argument, ...]
     returns: tuple[str, ...]
     description: str
 
@@ -36,8 +36,8 @@ class Property:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Interface:
     name: str
-    methods: tuple[Method, ...] = ()
-    properties: tuple[Property, ...] = ()
+    methods: tuple[Method, ...]
+    properties: tuple[Property, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -89,6 +89,7 @@ def _method(place: _Place, method: Method) -> Command | None:
             signature="".join(argument.signature for argument in method.arguments),
             returns="".join(method.returns),
         ),
+        hints=NO_HINTS,
     )
 
 
@@ -112,8 +113,9 @@ def _property(place: _Place, prop: Property) -> Iterator[Command]:
             name=f"{place.interface}.{prop.name}.Get",
             title=prop.name,
             description=prop.description,
-            hints=Hints(read_only=True),
+            hints=Hints(read_only=True, destructive=None, idempotent=None, open_world=None),
             action=action("get"),
+            input_schema=NO_INPUT,
         )
     if "write" in prop.access:
         yield Command(
@@ -122,6 +124,7 @@ def _property(place: _Place, prop: Property) -> Iterator[Command]:
             description=prop.description,
             input_schema=_input({"value": schema}),
             action=action("set"),
+            hints=NO_HINTS,
         )
 
 

@@ -4,7 +4,7 @@ from functools import reduce
 from itertools import takewhile
 from typing import TYPE_CHECKING, Final
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_INPUT, Command, Json
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command, Json
 from voice_bridge.features.control.domain.action import DesktopLaunch, Targets
 
 if TYPE_CHECKING:
@@ -157,4 +157,5 @@ def launch_command(entry: DesktopEntry, path: str) -> Command:
         description=entry.comment,
         input_schema=_input(targets),
         action=DesktopLaunch(entry=path, targets=targets),
+        hints=NO_HINTS,
     )

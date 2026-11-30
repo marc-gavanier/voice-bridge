@@ -4,7 +4,15 @@ from typing import cast
 
 import mcp_types
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, Sheet, failed, listed
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+    NO_HINTS,
+    NO_INPUT,
+    Command,
+    Hints,
+    Sheet,
+    failed,
+    listed,
+)
 from voice_bridge.features.control.abilities.describe_tools.implementation.sheet_directory import (
     SheetDirectory,
     sheet_document,
@@ -22,11 +30,14 @@ PAUSE = Command(
         signature="",
         returns="",
     ),
+    description="",
+    input_schema=NO_INPUT,
+    hints=NO_HINTS,
 )
 VOLUME = Command(
     name="org.mpris.MediaPlayer2.Player.Volume.Get",
     title="Volume",
-    hints=Hints(read_only=True),
+    hints=Hints(read_only=True, destructive=None, idempotent=None, open_world=None),
     action=DbusProperty(
         destination="org.mpris.MediaPlayer2.vlc",
         path="/org/mpris/MediaPlayer2",
@@ -35,18 +46,32 @@ VOLUME = Command(
         signature="d",
         operation="get",
     ),
+    description="",
+    input_schema=NO_INPUT,
 )
-CREATE = Command(name="pr.create", title="pr create", description="Create one", action=Argv(argv=("/usr/bin/gh", "pr")))
+CREATE = Command(
+    name="pr.create",
+    title="pr create",
+    description="Create one",
+    action=Argv(argv=("/usr/bin/gh", "pr")),
+    input_schema=NO_INPUT,
+    hints=NO_HINTS,
+)
 LAP = Command(
     name="lap",
     title="lap",
     hints=Hints(read_only=False, destructive=False, idempotent=True, open_world=False),
     action=McpTool(name="lap"),
+    description="",
+    input_schema=NO_INPUT,
 )
 LAUNCH = Command(
     name="launch",
     title="Launch VLC media player",
     action=DesktopLaunch(entry="/usr/share/applications/vlc.desktop", targets="uris"),
+    description="",
+    input_schema=NO_INPUT,
+    hints=NO_HINTS,
 )
 SHEET = Sheet(
     alias="VLC",

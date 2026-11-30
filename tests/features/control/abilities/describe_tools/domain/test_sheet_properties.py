@@ -3,6 +3,8 @@ from hypothesis import strategies as st
 
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
     MCP_TOOL_NAME,
+    NO_HINTS,
+    NO_INPUT,
     Attempt,
     Command,
     failed,
@@ -13,7 +15,9 @@ from voice_bridge.features.control.domain.action import Argv
 
 
 def command(name: str) -> Command:
-    return Command(name=name, title=name, action=Argv(argv=("t", name)))
+    return Command(
+        name=name, title=name, action=Argv(argv=("t", name)), description="", input_schema=NO_INPUT, hints=NO_HINTS
+    )
 
 
 NAMES = st.sampled_from(["start", "stop", "pr.create", "pr create", "", "a:b", "x" * 129])

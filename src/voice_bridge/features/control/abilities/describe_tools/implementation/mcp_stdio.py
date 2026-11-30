@@ -9,7 +9,14 @@ from mcp import Client
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.shared.exceptions import MCPError
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Attempt, Command, Hints, failed, listed
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+    NO_HINTS,
+    Attempt,
+    Command,
+    Hints,
+    failed,
+    listed,
+)
 from voice_bridge.features.control.domain.action import McpTool
 
 if TYPE_CHECKING:
@@ -25,7 +32,7 @@ LARGEST_PAGES: Final = 100
 
 def _hints(annotations: mcp_types.ToolAnnotations | None) -> Hints:
     if annotations is None:
-        return Hints()
+        return NO_HINTS
     return Hints(
         read_only=annotations.read_only_hint,
         destructive=annotations.destructive_hint,

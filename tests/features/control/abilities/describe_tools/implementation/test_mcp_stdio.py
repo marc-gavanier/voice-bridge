@@ -8,7 +8,7 @@ import anyio
 import mcp_types
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, failed
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, Command, Hints, failed
 from voice_bridge.features.control.abilities.describe_tools.implementation.mcp_stdio import (
     Lister,
     McpStdio,
@@ -49,14 +49,27 @@ EMPTY_OBJECT: Final = {"type": "object"}
 def server(directory: Path, body: str) -> Tool:
     path = directory / "server.py"
     _ = path.write_text(body, encoding="utf-8")
-    return Tool(alias="chrono", mcp=McpServer(command=sys.executable, args=(str(path),)))
+    return Tool(
+        alias="chrono",
+        mcp=McpServer(command=sys.executable, args=(str(path),)),
+        command=None,
+        dbus=None,
+        dbus_path=None,
+        dbus_description=(),
+        desktop=None,
+    )
 
 
 async def test_an_mcp_server_lists_its_tools_as_commands(tmp_path: Path) -> None:
     attempt = await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(server(tmp_path, STOPWATCH))
     assert tuple((command.name, command.title, command.hints, command.action) for command in attempt.commands) == (
-        ("start", "Start the stopwatch", Hints(destructive=False, idempotent=True), McpTool(name="start")),
-        ("lap", "lap", Hints(), McpTool(name="lap")),
+        (
+            "start",
+            "Start the stopwatch",
+            Hints(destructive=False, idempotent=True, read_only=None, open_world=None),
+            McpTool(name="start"),
+        ),
+        ("lap", "lap", NO_HINTS, McpTool(name="lap")),
     )
 
 
@@ -87,15 +100,23 @@ async def test_what_a_server_writes_on_its_error_output_goes_to_the_given_log(tm
 
 
 async def test_a_missing_server_fails(tmp_path: Path) -> None:
-    tool = Tool(alias="chrono", mcp=McpServer(command=str(tmp_path / "missing")))
+    tool = Tool(
+        alias="chrono",
+        mcp=McpServer(command=str(tmp_path / "missing"), args=()),
+        command=None,
+        dbus=None,
+        dbus_path=None,
+        dbus_description=(),
+        desktop=None,
+    )
     attempt = await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(tool)
     assert attempt.outcome.startswith("server failed: ")
 
 
 async def test_a_tool_without_an_mcp_server_is_not_asked() -> None:
-    assert await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(Tool(alias="gh", command="gh")) == failed(
-        "mcp", "no MCP server declared"
-    )
+    assert await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(
+        Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+    ) == failed("mcp", "no MCP server declared")
 
 
 def test_a_tool_takes_its_title_from_its_annotations_when_it_has_no_title_of_its_own() -> None:
@@ -107,7 +128,12 @@ def test_a_tool_takes_its_title_from_its_annotations_when_it_has_no_title_of_its
 
 def test_a_tool_without_hints_has_none() -> None:
     assert command_of(mcp_types.Tool(name="stop", input_schema=EMPTY_OBJECT)) == Command(
-        name="stop", title="stop", input_schema=EMPTY_OBJECT, action=McpTool(name="stop")
+        name="stop",
+        title="stop",
+        input_schema=EMPTY_OBJECT,
+        action=McpTool(name="stop"),
+        description="",
+        hints=NO_HINTS,
     )
 
 

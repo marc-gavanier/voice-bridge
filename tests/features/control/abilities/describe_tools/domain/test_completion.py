@@ -14,7 +14,7 @@ from voice_bridge.features.control.abilities.describe_tools.domain.completion im
     python_interpreter,
     speaks_cobra,
 )
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command
 from voice_bridge.features.control.domain.action import Argv
 
 GH_ROOT = (
@@ -63,12 +63,12 @@ def test_cobra_lists_its_subcommands_with_their_descriptions() -> None:
 
 
 def test_a_subcommand_may_come_without_a_description() -> None:
-    assert cobra_candidates("start\n:4\n") == (Candidate(word="start"),)
+    assert cobra_candidates("start\n:4\n") == (Candidate(word="start", description=""),)
 
 
 def test_cobra_flags_and_active_help_are_not_commands() -> None:
     assert cobra_candidates("--repo\tSelect a repository\n_activeHelp_ Give a title\n\nstart\n:0\n") == (
-        Candidate(word="start"),
+        Candidate(word="start", description=""),
     )
 
 
@@ -89,7 +89,7 @@ def test_an_error_directive_lists_nothing() -> None:
 
 
 def test_a_directive_without_the_error_bit_lists_the_commands() -> None:
-    assert cobra_candidates("start\n:6\n") == (Candidate(word="start"),)
+    assert cobra_candidates("start\n:6\n") == (Candidate(word="start", description=""),)
 
 
 @pytest.mark.parametrize(
@@ -176,7 +176,7 @@ def test_argcomplete_is_asked_for_the_end_of_the_line_into_a_file() -> None:
 def test_argcomplete_lists_subcommands_but_not_options() -> None:
     assert argcomplete_candidates("install\tInstall a package\n--verbose\tSay more\nlist\t\n") == (
         Candidate(word="install", description="Install a package"),
-        Candidate(word="list"),
+        Candidate(word="list", description=""),
     )
 
 
@@ -190,4 +190,6 @@ def test_a_command_line_command_runs_its_words_after_the_executable() -> None:
         title="pr create",
         description="Create a pull request",
         action=Argv(argv=("/usr/bin/gh", "pr", "create")),
+        input_schema=NO_INPUT,
+        hints=NO_HINTS,
     )

@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command
 from voice_bridge.features.control.domain.action import Argv
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ CONSOLE_SCRIPT: Final = re.compile(r"^from ([A-Za-z_][\w.]*) import ([A-Za-z_]\w
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Candidate:
     word: str
-    description: str = ""
+    description: str
 
 
 def _candidate(line: str) -> Candidate:
@@ -100,4 +100,6 @@ def cli_command(executable: str, words: Sequence[str], description: str) -> Comm
         title=" ".join(words),
         description=description,
         action=Argv(argv=(executable, *words)),
+        input_schema=NO_INPUT,
+        hints=NO_HINTS,
     )

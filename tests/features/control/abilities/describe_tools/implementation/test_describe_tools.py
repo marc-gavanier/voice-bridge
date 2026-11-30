@@ -3,15 +3,29 @@ from dataclasses import dataclass, field
 import pytest
 
 from voice_bridge.features.control.abilities.describe_tools.domain.ports import CommandSource
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Attempt, Command, failed, listed
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+    NO_HINTS,
+    NO_INPUT,
+    Attempt,
+    Command,
+    failed,
+    listed,
+)
 from voice_bridge.features.control.abilities.describe_tools.implementation.describe_tools import attempts_for, tried
 from voice_bridge.features.control.domain.action import Argv
 from voice_bridge.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
 
-GH = Tool(alias="gh", command="gh")
-PR = Command(name="pr", title="pr", action=Argv(argv=("/usr/bin/gh", "pr")))
+GH = Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+PR = Command(
+    name="pr",
+    title="pr",
+    action=Argv(argv=("/usr/bin/gh", "pr")),
+    description="",
+    input_schema=NO_INPUT,
+    hints=NO_HINTS,
+)
 
 
 @dataclass(slots=True)

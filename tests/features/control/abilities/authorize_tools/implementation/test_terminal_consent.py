@@ -6,11 +6,31 @@ from voice_bridge.features.control.abilities.authorize_tools.implementation.term
 from voice_bridge.features.control.domain.tool import McpServer, Tool
 
 CHRONO = Tool(
-    alias="chrono", command="chrono", mcp=McpServer(command="chrono", args=("mcp",)), dbus="org.example.Chrono"
+    alias="chrono",
+    command="chrono",
+    mcp=McpServer(command="chrono", args=("mcp",)),
+    dbus="org.example.Chrono",
+    dbus_path=None,
+    dbus_description=(),
+    desktop=None,
 )
 FIRST = Question(tool=CHRONO, commands=())
-ON_THE_BUS = Question(tool=Tool(alias="vlc", dbus="org.mpris.MediaPlayer2.vlc"), commands=())
-AGAIN = Question(tool=Tool(alias="chrono", command="chrono"), commands=(signature("lap", {}), signature("stop", {})))
+ON_THE_BUS = Question(
+    tool=Tool(
+        alias="vlc",
+        dbus="org.mpris.MediaPlayer2.vlc",
+        command=None,
+        mcp=None,
+        dbus_path=None,
+        dbus_description=(),
+        desktop=None,
+    ),
+    commands=(),
+)
+AGAIN = Question(
+    tool=Tool(alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None),
+    commands=(signature("lap", {}), signature("stop", {})),
+)
 
 
 def answered(text: str) -> tuple[TerminalConsent, io.StringIO]:
@@ -82,6 +102,8 @@ DESCRIBED = Question(
         dbus_path="/org/mpris/MediaPlayer2",
         dbus_description=("https://example.org/org.mpris.MediaPlayer2.xml", "/home/me/player.xml"),
         desktop="vlc",
+        command=None,
+        mcp=None,
     ),
     commands=(),
 )

@@ -5,7 +5,14 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Attempt, Command, failed, listed
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+    NO_HINTS,
+    NO_INPUT,
+    Attempt,
+    Command,
+    failed,
+    listed,
+)
 from voice_bridge.features.control.abilities.describe_tools.implementation.dbus_description import DbusDescription
 from voice_bridge.features.control.domain.action import DbusMethod, DesktopLaunch
 from voice_bridge.features.control.domain.documents import DesktopFile, Unreadable
@@ -54,6 +61,9 @@ LIVE: Final = listed(
             name="Live.Play",
             title="Play",
             action=DbusMethod(destination=VLC, path=PATH, interface="Live", member="Play", signature="", returns=""),
+            description="",
+            input_schema=NO_INPUT,
+            hints=NO_HINTS,
         ),
     ),
 )
@@ -83,7 +93,7 @@ SPECS: Final = {ROOT_SPEC: ROOT, PLAYER_SPEC: PLAYER}
 
 
 def described(*links: str, desktop: str | None = None) -> Tool:
-    return Tool(alias="VLC", dbus=VLC, dbus_path=PATH, dbus_description=links, desktop=desktop)
+    return Tool(alias="VLC", dbus=VLC, dbus_path=PATH, dbus_description=links, desktop=desktop, command=None, mcp=None)
 
 
 def source(shelf: Shelf, live: Attempt = LIVE) -> DbusDescription:
@@ -146,11 +156,18 @@ async def test_a_file_that_is_no_d_bus_description_gives_no_sheet(content: bytes
 
 
 async def test_a_tool_without_a_description_is_introspected_live() -> None:
-    assert await source(Shelf()).commands(Tool(alias="VLC", dbus=VLC)) == LIVE
+    assert (
+        await source(Shelf()).commands(
+            Tool(alias="VLC", dbus=VLC, command=None, mcp=None, dbus_path=None, dbus_description=(), desktop=None)
+        )
+        == LIVE
+    )
 
 
 async def test_a_tool_without_a_d_bus_name_is_not_asked() -> None:
-    assert await source(Shelf()).commands(Tool(alias="gh", command="gh")) == failed("dbus", "no D-Bus name declared")
+    assert await source(Shelf()).commands(
+        Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+    ) == failed("dbus", "no D-Bus name declared")
 
 
 async def test_the_desktop_entry_adds_the_launch_of_the_application() -> None:
@@ -164,13 +181,15 @@ async def test_the_launch_counts_among_the_commands() -> None:
 
 
 async def test_a_live_application_gets_its_launch_too() -> None:
-    attempt = await source(Shelf(entries=entry())).commands(Tool(alias="VLC", dbus=VLC, desktop="vlc"))
+    attempt = await source(Shelf(entries=entry())).commands(
+        Tool(alias="VLC", dbus=VLC, desktop="vlc", command=None, mcp=None, dbus_path=None, dbus_description=())
+    )
     assert names(attempt) == ("Live.Play", "launch")
 
 
 async def test_an_application_with_no_command_gets_no_launch() -> None:
     attempt = await source(Shelf(entries=entry()), failed("dbus", "not running")).commands(
-        Tool(alias="VLC", dbus=VLC, desktop="vlc")
+        Tool(alias="VLC", dbus=VLC, desktop="vlc", command=None, mcp=None, dbus_path=None, dbus_description=())
     )
     assert attempt == failed("dbus", "not running")
 

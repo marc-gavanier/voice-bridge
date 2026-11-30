@@ -16,7 +16,7 @@ from voice_bridge.features.control.abilities.describe_tools.domain.desktop_entry
     targets_of,
     unescaped,
 )
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command
 from voice_bridge.features.control.domain.action import DesktopLaunch
 
 VLC: Final = """[Desktop Entry]
@@ -191,6 +191,8 @@ def test_an_application_without_files_is_launched_with_nothing() -> None:
         title="Launch VLC media player",
         description="Read your streams",
         action=DesktopLaunch(entry=ENTRY_PATH, targets=None),
+        input_schema=NO_INPUT,
+        hints=NO_HINTS,
     )
 
 

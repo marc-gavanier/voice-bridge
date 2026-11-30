@@ -6,14 +6,14 @@ from typing import Final
 
 import mcp_types
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, Sheet
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, Command, Hints, Sheet
 from voice_bridge.features.control.domain.action import document_of
 
 META: Final = "voice-bridge"
 
 
 def _annotations(hints: Hints) -> mcp_types.ToolAnnotations | None:
-    if hints == Hints():
+    if hints == NO_HINTS:
         return None
     return mcp_types.ToolAnnotations(
         read_only_hint=hints.read_only,

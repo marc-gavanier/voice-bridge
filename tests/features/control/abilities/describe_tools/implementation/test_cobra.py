@@ -48,7 +48,7 @@ def cobra(answers: Mapping[tuple[str, ...], str | None]) -> tuple[Cobra, Recorde
     return Cobra(timeout=3.0, depth=2, largest=100, run=recorded), recorded
 
 
-GH = Tool(alias="gh", command="gh")
+GH = Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
 
 
 async def test_a_cobra_tool_lists_its_commands_and_subcommands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -101,9 +101,17 @@ async def test_a_tool_not_built_with_cobra_is_never_run(tmp_path: Path, monkeypa
 
 async def test_a_tool_without_a_command_is_not_described_by_cobra() -> None:
     source, _ = cobra({})
-    assert await source.commands(Tool(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc")) == failed(
-        "cobra", "no command declared"
-    )
+    assert await source.commands(
+        Tool(
+            alias="VLC",
+            dbus="org.mpris.MediaPlayer2.vlc",
+            command=None,
+            mcp=None,
+            dbus_path=None,
+            dbus_description=(),
+            desktop=None,
+        )
+    ) == failed("cobra", "no command declared")
 
 
 async def test_a_command_missing_from_the_path_is_not_found(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

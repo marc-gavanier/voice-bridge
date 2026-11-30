@@ -24,8 +24,10 @@ from voice_bridge.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
 
-CHRONO = Tool(alias="chrono", command="chrono")
-OTHER_CHRONO = Tool(alias="chrono", command="stopwatch")
+CHRONO = Tool(alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+OTHER_CHRONO = Tool(
+    alias="chrono", command="stopwatch", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None
+)
 START = signature("start", {})
 LAP = signature("lap", {})
 PROGRAM = "sha256:1"

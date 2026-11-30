@@ -1,6 +1,6 @@
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
@@ -14,10 +14,13 @@ NO_INPUT: Final[Mapping[str, Json]] = {"type": "object", "properties": {}, "addi
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Hints:
-    read_only: bool | None = None
-    destructive: bool | None = None
-    idempotent: bool | None = None
-    open_world: bool | None = None
+    read_only: bool | None
+    destructive: bool | None
+    idempotent: bool | None
+    open_world: bool | None
+
+
+NO_HINTS: Final = Hints(read_only=None, destructive=None, idempotent=None, open_world=None)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -25,16 +28,16 @@ class Command:
     name: str
     title: str
     action: Action
-    description: str = ""
-    input_schema: Mapping[str, Json] = field(default_factory=lambda: NO_INPUT)
-    hints: Hints = Hints()
+    description: str
+    input_schema: Mapping[str, Json]
+    hints: Hints
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Attempt:
     source: str
     outcome: str
-    commands: tuple[Command, ...] = ()
+    commands: tuple[Command, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -64,7 +67,7 @@ def _counted(commands: tuple[Command, ...]) -> str:
 
 
 def failed(source: str, reason: str) -> Attempt:
-    return Attempt(source=source, outcome=reason)
+    return Attempt(source=source, outcome=reason, commands=())
 
 
 def listed(source: str, commands: Iterable[Command]) -> Attempt:

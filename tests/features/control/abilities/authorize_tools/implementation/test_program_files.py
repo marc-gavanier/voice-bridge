@@ -33,7 +33,15 @@ def files(shelf: Shelf | None = None) -> ProgramFiles:
 
 
 def described(*links: str, desktop: str | None = None) -> Tool:
-    return Tool(alias="vlc", dbus="org.mpris.MediaPlayer2.vlc", dbus_path="/", dbus_description=links, desktop=desktop)
+    return Tool(
+        alias="vlc",
+        dbus="org.mpris.MediaPlayer2.vlc",
+        dbus_path="/",
+        dbus_description=links,
+        desktop=desktop,
+        command=None,
+        mcp=None,
+    )
 
 
 def program(directory: Path, name: str, content: bytes) -> Path:
@@ -54,36 +62,86 @@ def on_path(monkeypatch: pytest.MonkeyPatch, directory: Path) -> None:
 async def test_a_command_is_known_by_the_digest_of_its_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _ = program(tmp_path, "chrono", b"one")
     on_path(monkeypatch, tmp_path)
-    assert await files().fingerprint(Tool(alias="chrono", command="chrono")) == f"command={digest(b'one')}"
+    assert (
+        await files().fingerprint(
+            Tool(
+                alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None
+            )
+        )
+        == f"command={digest(b'one')}"
+    )
 
 
 async def test_a_link_is_followed_to_the_file_it_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     target = program(tmp_path, "chrono-1.2", b"one")
     (tmp_path / "chrono").symlink_to(target)
     on_path(monkeypatch, tmp_path)
-    assert await files().fingerprint(Tool(alias="chrono", command="chrono")) == f"command={digest(b'one')}"
+    assert (
+        await files().fingerprint(
+            Tool(
+                alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None
+            )
+        )
+        == f"command={digest(b'one')}"
+    )
 
 
 async def test_an_mcp_server_is_known_by_the_digest_of_its_program(tmp_path: Path) -> None:
     server = program(tmp_path, "serve", b"two")
-    tool = Tool(alias="chrono", mcp=McpServer(command=str(server), args=("mcp",)))
+    tool = Tool(
+        alias="chrono",
+        mcp=McpServer(command=str(server), args=("mcp",)),
+        command=None,
+        dbus=None,
+        dbus_path=None,
+        dbus_description=(),
+        desktop=None,
+    )
     assert await files().fingerprint(tool) == f"mcp={digest(b'two')}"
 
 
 async def test_a_tool_with_both_is_known_by_both(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _ = program(tmp_path, "chrono", b"one")
     on_path(monkeypatch, tmp_path)
-    tool = Tool(alias="chrono", command="chrono", mcp=McpServer(command="chrono"))
+    tool = Tool(
+        alias="chrono",
+        command="chrono",
+        mcp=McpServer(command="chrono", args=()),
+        dbus=None,
+        dbus_path=None,
+        dbus_description=(),
+        desktop=None,
+    )
     assert await files().fingerprint(tool) == f"command={digest(b'one')};mcp={digest(b'one')}"
 
 
 async def test_a_program_not_found_has_no_fingerprint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     on_path(monkeypatch, tmp_path)
-    assert await files().fingerprint(Tool(alias="chrono", command="chrono")) is None
+    assert (
+        await files().fingerprint(
+            Tool(
+                alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None
+            )
+        )
+        is None
+    )
 
 
 async def test_an_application_on_the_bus_has_no_fingerprint() -> None:
-    assert await files().fingerprint(Tool(alias="vlc", dbus="org.mpris.MediaPlayer2.vlc")) is None
+    assert (
+        await files().fingerprint(
+            Tool(
+                alias="vlc",
+                dbus="org.mpris.MediaPlayer2.vlc",
+                command=None,
+                mcp=None,
+                dbus_path=None,
+                dbus_description=(),
+                desktop=None,
+            )
+        )
+        is None
+    )
 
 
 async def test_a_described_tool_is_known_by_the_digests_of_its_descriptions() -> None:

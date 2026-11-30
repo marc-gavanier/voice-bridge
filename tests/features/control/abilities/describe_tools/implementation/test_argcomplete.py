@@ -31,7 +31,7 @@ def cli():
     return 0
 """
 SOURCE = Argcomplete(timeout=10.0, depth=2, largest=100)
-TOOL = Tool(alias="fake", command="fake-tool")
+TOOL = Tool(alias="fake", command="fake-tool", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
 
 
 def installed(directory: Path, content: str, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -114,9 +114,17 @@ async def test_a_marked_script_that_fails_has_no_command(tmp_path: Path, monkeyp
 
 
 async def test_a_tool_without_a_command_is_not_described_by_argcomplete() -> None:
-    assert await SOURCE.commands(Tool(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc")) == failed(
-        "argcomplete", "no command declared"
-    )
+    assert await SOURCE.commands(
+        Tool(
+            alias="VLC",
+            dbus="org.mpris.MediaPlayer2.vlc",
+            command=None,
+            mcp=None,
+            dbus_path=None,
+            dbus_description=(),
+            desktop=None,
+        )
+    ) == failed("argcomplete", "no command declared")
 
 
 async def test_a_command_missing_from_the_path_is_not_found(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
