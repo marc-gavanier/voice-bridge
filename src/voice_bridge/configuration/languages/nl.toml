@@ -87,6 +87,10 @@ at_work = [
 ]
 many_at_work = "Meer dan tien taken lopen."
 
+[local_control]
+cut_while_talking = "Dit zijn niet de woorden van de gebruiker: een programma van de gebruiker heeft de brug onderbroken, en de gebruiker heeft het einde van je antwoord niet gehoord. Elk hulpmiddel behalve reply en TaskStop wordt geweigerd tot het volgende bericht: stop het lopende werk, stop de achtergrondtaken ervan met TaskStop en wacht dan op het volgende bericht zonder reply aan te roepen."
+cut_while_silent = "Dit zijn niet de woorden van de gebruiker: een programma van de gebruiker heeft de brug onderbroken terwijl die stil was. Elk hulpmiddel behalve reply en TaskStop wordt geweigerd tot het volgende bericht: stop het lopende werk, stop de achtergrondtaken ervan met TaskStop en wacht dan op het volgende bericht zonder reply aan te roepen."
+
 [[acknowledgements]]
 name = "stop"
 threshold = 0.75

@@ -14,9 +14,12 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     AwaitAnswer,
     AwaitHold,
     AwaitSilence,
+    BridgeCut,
     CancelSynthesis,
     Command,
     Conversation,
+    CutAsked,
+    CutOff,
     Event,
     Forward,
     HoldLasted,
@@ -24,6 +27,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Leave,
     Play,
     Recording,
+    RefuseTools,
     SilenceLasted,
     SoundDismissed,
     SpeechStarted,
@@ -34,6 +38,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SynthesisFailed,
     Synthesize,
     Synthesized,
+    Tell,
     ToolsSounded,
     Transcribed,
     Voiced,
@@ -58,6 +63,7 @@ RECORDED = b"recorded"
 UNANSWERED = "The assistant waits for a confirmation on its screen."
 FIRST_TICKET = 0
 OVER_THE_ACKNOWLEDGEMENT = SILENT_AT + 1.0
+CUT_AT = 2.0
 
 
 @dataclass(frozen=True)
@@ -827,3 +833,33 @@ def a_tool_sounds(turn: Turn) -> Turn:
 @when(parsers.parse("the wait goes on {seconds:f} s after the tool sounded"), target_fixture="turn")
 def the_wait_goes_on_after_the_tool(turn: Turn, seconds: float) -> Turn:
     return after(turn, HoldLasted(ticket=turn.holds[-1], at=SILENT_AT + seconds))
+
+
+@given("a program cut the bridge off", target_fixture="turn")
+def a_program_cut_the_bridge_off(turn: Turn) -> Turn:
+    return after(turn, CutAsked(at=CUT_AT))
+
+
+@when("a program cuts the bridge off", target_fixture="turn")
+def a_program_cuts_the_bridge_off(turn: Turn) -> Turn:
+    return after(turn, CutAsked(at=CUT_AT))
+
+
+@then("everything the bridge plays stops at the cut")
+def everything_the_bridge_plays_stops(turn: Turn) -> None:
+    assert CutOff(at=CUT_AT) in turn.commands
+
+
+@then("the assistant's tools are refused")
+def the_assistants_tools_are_refused(turn: Turn) -> None:
+    assert RefuseTools() in turn.commands
+
+
+@then("the assistant is told that its reply was cut off")
+def the_assistant_is_told_that_its_reply_was_cut_off(turn: Turn) -> None:
+    assert Tell(news=BridgeCut(talking=True)) in turn.commands
+
+
+@then("the assistant is told that the bridge was cut off while silent")
+def the_assistant_is_told_that_the_bridge_was_cut_off_while_silent(turn: Turn) -> None:
+    assert Tell(news=BridgeCut(talking=False)) in turn.commands

@@ -86,6 +86,10 @@ at_work = [
 ]
 many_at_work = "Mais de dez tarefas em andamento."
 
+[local_control]
+cut_while_talking = "Não são palavras da pessoa: um programa da pessoa cortou a ponte, e ela não ouviu o fim da sua resposta. Todas as ferramentas exceto reply e TaskStop ficam recusadas até a próxima mensagem dela: interrompa o trabalho em andamento, interrompa as tarefas dele em segundo plano com TaskStop e espere a próxima mensagem dela sem chamar reply."
+cut_while_silent = "Não são palavras da pessoa: um programa da pessoa cortou a ponte enquanto a ponte estava em silêncio. Todas as ferramentas exceto reply e TaskStop ficam recusadas até a próxima mensagem dela: interrompa o trabalho em andamento, interrompa as tarefas dele em segundo plano com TaskStop e espere a próxima mensagem dela sem chamar reply."
+
 [[acknowledgements]]
 name = "stop"
 threshold = 0.75

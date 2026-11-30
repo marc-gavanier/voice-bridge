@@ -88,6 +88,10 @@ at_work = [
 ]
 many_at_work = "Más de diez tareas en curso."
 
+[local_control]
+cut_while_talking = "No son palabras de la persona: un programa de la persona cortó el puente, y no oyó el final de tu respuesta. Todas las herramientas salvo reply y TaskStop quedan rechazadas hasta su próximo mensaje: detén el trabajo en curso, detén sus tareas en segundo plano con TaskStop y espera su próximo mensaje sin llamar a reply."
+cut_while_silent = "No son palabras de la persona: un programa de la persona cortó el puente mientras estaba en silencio. Todas las herramientas salvo reply y TaskStop quedan rechazadas hasta su próximo mensaje: detén el trabajo en curso, detén sus tareas en segundo plano con TaskStop y espera su próximo mensaje sin llamar a reply."
+
 [[acknowledgements]]
 name = "stop"
 threshold = 0.75

@@ -193,6 +193,75 @@ Feature: Turn taking
       When the speaker stays silent
       Then the assistant hears "Stop."
 
+  Rule: A program of the user cuts everything the bridge plays and stops the assistant's work
+    A program of the same user, such as a timer, may cut the bridge off through local control: the
+    assistant's voice, what it still had to say, the synthesis under way, the clips and the hold music
+    stop at once, and nothing of it comes back. The assistant's tools are refused until the speaker's next
+    words, as after a spoken stop, and the assistant is told, in a fixed sentence, what was cut.
+
+    Scenario: A cut stops what the bridge plays
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      When a program cuts the bridge off
+      Then everything the bridge plays stops at the cut
+
+    Scenario: A cut drops the rest of the reply
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      When a program cuts the bridge off
+      Then the assistant has nothing left to say
+
+    Scenario: A cut abandons the synthesis under way
+      Given the assistant is silent
+      And the assistant replied "I found three of them."
+      When a program cuts the bridge off
+      Then the synthesis under way is abandoned
+
+    Scenario: A cut stops the hold music
+      Given the hold music plays
+      When a program cuts the bridge off
+      Then the hold music stops
+
+    Scenario: The hold music awaited does not come after a cut
+      Given the assistant is working on "Where are we?"
+      And a program cut the bridge off
+      When the wait goes on
+      Then the hold music does not start
+
+    Scenario: A noise after a cut does not resume a reply the speaker had cut
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      And the speaker cut the assistant off
+      And a program cut the bridge off
+      When the speaker only makes a noise
+      Then the assistant says nothing yet
+
+    Scenario: Words after a cut reach the assistant plainly
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      And the speaker cut the assistant off
+      And a program cut the bridge off
+      And the speaker said "Wait."
+      When the speaker stays silent
+      Then the assistant hears "Wait."
+
+    Scenario: A cut during the goodbye keeps the session going
+      Given the assistant is silent
+      And the assistant is saying goodbye with "See you tomorrow."
+      When a program cuts the bridge off
+      Then the session goes on
+
+    Scenario: A cut refuses the assistant's tools until the speaker's next words
+      Given the assistant is silent
+      When a program cuts the bridge off
+      Then the assistant's tools are refused
+
+    Scenario: The assistant is told that a cut stopped its reply
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      When a program cuts the bridge off
+      Then the assistant is told that its reply was cut off
+
+    Scenario: The assistant is told that a cut came while it was silent
+      Given the assistant is silent
+      When a program cuts the bridge off
+      Then the assistant is told that the bridge was cut off while silent
+
   Rule: A short word of approval said over the bridge does not cut it, any other word does
     A word shorter than the voice needed to cut the assistant off is known only once transcribed.
     While the bridge talks or plays its hold music, a word of approval from the list of the language,

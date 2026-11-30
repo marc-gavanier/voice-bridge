@@ -23,6 +23,7 @@ from voice_bridge.configuration.telemetry import run_attributes
 from voice_bridge.entrypoints.recording import chosen_recording
 from voice_bridge.entrypoints.telemetry import chosen_telemetry
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import AgentMessageChunk
+from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import NewsWording
 from voice_bridge.features.conversation.abilities.hold_conversation.implementation.hold_conversation import (
     Mouth,
     hold_conversation,
@@ -389,6 +390,11 @@ def _wording(language: LanguagePack) -> Wording:
     )
 
 
+def _news(language: LanguagePack) -> NewsWording:
+    wording = language.local_control
+    return NewsWording(cut_while_talking=wording.cut_while_talking, cut_while_silent=wording.cut_while_silent)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _FollowingStops:
     assistant: Assistant
@@ -498,6 +504,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             last=greeting,
         )
         announcements = Announcements(wording=_wording(language))
+        stop_flag = StopFile(settings.assistant.claude_code.stop_flag)
         mouth = Mouth(
             voice=partial(voice_streamed, engine),
             recordings=ClipStream(
@@ -509,7 +516,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             assistant=_FollowingStops(
                 assistant=side.assistant,
                 understanding=understanding,
-                flag=StopFile(settings.assistant.claude_code.stop_flag),
+                flag=stop_flag,
             ),
             rate=transport.rate,
             clock=anyio.current_time,
@@ -524,6 +531,8 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
             unanswered_after=settings.assistant.claude_code.unanswered_after,
             telemetry=telemetry,
             said_aloud=echo_filter.said,
+            refuse_tools=stop_flag.hoist,
+            news=_news(language),
         )
 
         def cached(directory: str) -> CachedVoice:

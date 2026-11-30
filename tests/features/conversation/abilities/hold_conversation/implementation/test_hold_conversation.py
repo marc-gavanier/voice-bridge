@@ -9,6 +9,7 @@ from anyio.abc import ObjectReceiveStream
 from anyio.streams.memory import MemoryObjectSendStream
 
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import Prompt
+from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import NewsWording
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import (
     Acknowledgement,
     Voice,
@@ -22,6 +23,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     AgentsChanged,
     Asked,
     AssistantBusy,
+    CutAsked,
     Event,
     Recording,
     SilenceLasted,
@@ -76,6 +78,17 @@ class Diary:
 
     def __call__(self, sentence: str, at: float, /) -> None:
         self.said.send_nowait((sentence, at))
+
+
+@dataclass(frozen=True)
+class Refusals:
+    refused: MemoryObjectSendStream[str]
+
+    def __call__(self) -> None:
+        self.refused.send_nowait("refused")
+
+
+NEWS = NewsWording(cut_while_talking="Cut while talking.", cut_while_silent="Cut while silent.")
 
 
 @dataclass(frozen=True)
@@ -197,6 +210,7 @@ class Talk:
     reports: list[Report]
     said: ObjectReceiveStream[tuple[str, float]]
     told: ObjectReceiveStream[str]
+    refused: ObjectReceiveStream[str]
 
 
 @asynccontextmanager
@@ -214,6 +228,7 @@ async def talking(
     left_in, left_out = anyio.create_memory_object_stream[float](100)
     said_in, said_out = anyio.create_memory_object_stream[tuple[str, float]](100)
     told_in, told_out = anyio.create_memory_object_stream[str](100)
+    refused_in, refused_out = anyio.create_memory_object_stream[str](100)
     reports: list[Report] = []
     assistant = FakeAssistant(prompts=forwarded_in, told=told_in, closed=left_in, started=anyio.current_time())
     hold_music = FakeMusic(played=played_in)
@@ -236,6 +251,8 @@ async def talking(
         unanswered_after=0.0,
         telemetry=reports.append,
         said_aloud=Diary(said_in),
+        refuse_tools=Refusals(refused_in),
+        news=NEWS,
     )
     emit = say.clone()
     async with (
@@ -252,6 +269,8 @@ async def talking(
         said_out,
         told_in,
         told_out,
+        refused_in,
+        refused_out,
         anyio.create_task_group() as tasks,
     ):
         _ = tasks.start_soon(hold_conversation, mouth, events, emit)
@@ -263,6 +282,7 @@ async def talking(
             reports=reports,
             said=said_out,
             told=told_out,
+            refused=refused_out,
         )
         tasks.cancel_scope.cancel()
 
@@ -683,3 +703,34 @@ async def test_the_whole_voice_of_a_sentence_is_logged(caplog: pytest.LogCapture
         _ = await talk.played.receive()
         await wait_all_tasks_blocked()
     assert "voice in 0.00 s for 0.1 s of speech: 'Bonjour.'" in caplog.text
+
+
+async def test_a_cut_stops_what_the_bridge_plays() -> None:
+    async with talking() as talk:
+        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        _ = await talk.played.receive()
+        await talk.say.send(CutAsked(at=0.0))
+        stopped = await talk.played.receive()
+    assert stopped == b""
+
+
+async def test_a_cut_refuses_the_assistant_s_tools() -> None:
+    async with talking() as talk:
+        await talk.say.send(CutAsked(at=0.0))
+        refused = await talk.refused.receive()
+    assert refused == "refused"
+
+
+async def test_a_cut_tells_the_assistant_what_was_cut_in_the_words_of_the_language() -> None:
+    async with talking() as talk:
+        await talk.say.send(CutAsked(at=0.0))
+        told = await talk.told.receive()
+    assert told == "Cut while silent."
+
+
+async def test_a_cut_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    async with talking() as talk:
+        await talk.say.send(CutAsked(at=0.0))
+        _ = await talk.told.receive()
+    assert "cut off by a local program: tools refused until the next message" in caplog.text

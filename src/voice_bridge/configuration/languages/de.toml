@@ -85,6 +85,10 @@ at_work = [
 ]
 many_at_work = "Mehr als zehn Aufgaben laufen."
 
+[local_control]
+cut_while_talking = "Nicht die Worte des Nutzers: Ein Programm des Nutzers hat die Brücke unterbrochen, und der Nutzer hat das Ende deiner Antwort nicht gehört. Bis zu seiner nächsten Nachricht ist jedes Werkzeug außer reply und TaskStop gesperrt: Brich die laufende Arbeit ab, beende ihre Hintergrundaufgaben mit TaskStop und warte dann ohne reply auf seine nächste Nachricht."
+cut_while_silent = "Nicht die Worte des Nutzers: Ein Programm des Nutzers hat die Brücke unterbrochen, während sie still war. Bis zu seiner nächsten Nachricht ist jedes Werkzeug außer reply und TaskStop gesperrt: Brich die laufende Arbeit ab, beende ihre Hintergrundaufgaben mit TaskStop und warte dann ohne reply auf seine nächste Nachricht."
+
 [[acknowledgements]]
 name = "stop"
 threshold = 0.75

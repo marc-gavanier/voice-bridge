@@ -54,6 +54,18 @@ def test_english_warns_that_the_voice_is_lost_in_english() -> None:
     assert language_pack("en").voice_lost.startswith("I have lost my voice")
 
 
+def test_english_tells_the_assistant_a_cut_is_not_the_user_s_words_in_english() -> None:
+    assert language_pack("en").local_control.cut_while_talking.startswith("Not the user's words")
+
+
+def test_english_tells_the_assistant_the_user_missed_the_end_of_its_reply_after_a_cut() -> None:
+    assert "did not hear the end of your reply" in language_pack("en").local_control.cut_while_talking
+
+
+def test_english_tells_the_assistant_a_cut_came_while_the_bridge_was_silent() -> None:
+    assert "while it was silent" in language_pack("en").local_control.cut_while_silent
+
+
 def test_english_describes_the_end_of_session_tool_in_english() -> None:
     assert language_pack("en").end_tool_description.startswith("Say goodbye")
 
@@ -226,6 +238,10 @@ neutral_question_acknowledgements = ["Let me see."]
 [announcements]
 at_work = ["Two at work."]
 many_at_work = "Many at work."
+
+[local_control]
+cut_while_talking = "Cut while talking."
+cut_while_silent = "Cut while silent."
 
 [[acknowledgements]]
 name = "yes"

@@ -51,5 +51,9 @@ class HoldMusic(Protocol):
     def fade(self) -> None: ...
 
 
+class ToolsRefusal(Protocol):
+    def __call__(self) -> None: ...
+
+
 class Telemetry(Protocol):
     def __call__(self, report: Report, /) -> None: ...

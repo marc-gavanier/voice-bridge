@@ -29,6 +29,11 @@ class AgentAnnouncements(_Strict):
     many_at_work: str
 
 
+class LocalControlWording(_Strict):
+    cut_while_talking: str
+    cut_while_silent: str
+
+
 class LanguagePack(_Strict):
     code: str
     voice: str
@@ -36,6 +41,7 @@ class LanguagePack(_Strict):
     neutral_acknowledgements: tuple[str, ...]
     neutral_question_acknowledgements: tuple[str, ...]
     announcements: AgentAnnouncements
+    local_control: LocalControlWording
     stop_refusal: str
     delegation_refusal: str
     unanswered: str

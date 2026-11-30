@@ -93,6 +93,10 @@ at_work = [
 ]
 many_at_work = "More than ten tasks running."
 
+[local_control]
+cut_while_talking = "Not the user's words: a program of the user cut the bridge off, and the user did not hear the end of your reply. Every tool but reply and TaskStop is refused until the user's next message: stop the work in progress, stop its background tasks with TaskStop, then wait for the user's next message without calling reply."
+cut_while_silent = "Not the user's words: a program of the user cut the bridge off while it was silent. Every tool but reply and TaskStop is refused until the user's next message: stop the work in progress, stop its background tasks with TaskStop, then wait for the user's next message without calling reply."
+
 [[acknowledgements]]
 name = "stop"
 threshold = 0.75

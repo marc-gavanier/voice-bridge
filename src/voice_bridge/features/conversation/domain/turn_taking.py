@@ -113,6 +113,11 @@ class ToolsSounded:
     at: float
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CutAsked:
+    at: float
+
+
 type Event = (
     Asked
     | Voiced
@@ -131,6 +136,7 @@ type Event = (
     | AgentsChanged
     | Interjected
     | ToolsSounded
+    | CutAsked
 )
 
 
@@ -218,6 +224,29 @@ class WarnVoiceLost:
     pass
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CutOff:
+    at: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RefuseTools:
+    pass
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BridgeCut:
+    talking: bool
+
+
+type News = BridgeCut
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Tell:
+    news: News
+
+
 type Command = (
     Synthesize
     | CancelSynthesis
@@ -234,6 +263,9 @@ type Command = (
     | Leave
     | Announce
     | WarnVoiceLost
+    | CutOff
+    | RefuseTools
+    | Tell
 )
 
 
@@ -706,6 +738,22 @@ def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSo
             assert_never(event)
 
 
+def _cut_off(state: Conversation, at: float) -> Step:
+    silenced = replace(
+        state,
+        waiting=(),
+        synthesizing=None,
+        playing=(),
+        paused=None,
+        interrupted=False,
+        awaiting_hold=None,
+        interjected_until=at,
+        ending=False,
+    )
+    told = Tell(news=BridgeCut(talking=is_talking(state, at)))
+    return _stop_holding(silenced, (*_cancelled(state), CutOff(at=at), RefuseTools(), told))
+
+
 def step(state: Conversation, event: Event) -> Step:
     match event:
         case Asked() | Voiced() | Synthesized() | SynthesisFailed():
@@ -718,5 +766,7 @@ def step(state: Conversation, event: Event) -> Step:
             return _on_activity(state, event)
         case AgentsChanged() | Interjected() | ToolsSounded():
             return _on_bridge(state, event)
+        case CutAsked(at=at):
+            return _cut_off(state, at)
         case _:
             assert_never(event)

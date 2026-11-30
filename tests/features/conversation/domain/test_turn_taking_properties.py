@@ -19,11 +19,13 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     CancelSynthesis,
     Command,
     Conversation,
+    CutAsked,
     Event,
     Forward,
     HoldLasted,
     Interjected,
     Play,
+    RefuseTools,
     SilenceLasted,
     SoundDismissed,
     SpeechEnded,
@@ -33,12 +35,14 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SynthesisFailed,
     Synthesize,
     Synthesized,
+    Tell,
     ToolsSounded,
     Transcribed,
     Voiced,
     VoiceDetected,
     new_conversation,
     step,
+    unspoken,
 )
 
 TICKETS = st.integers(min_value=0, max_value=2)
@@ -69,6 +73,7 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(AgentsChanged, at_work=st.integers(min_value=0, max_value=8)),
     st.builds(Interjected, duration=st.floats(min_value=0.0, max_value=5.0), at=MOMENTS),
     st.builds(ToolsSounded, at=MOMENTS),
+    st.builds(CutAsked, at=MOMENTS),
 )
 START = new_conversation(
     unanswered=("Claude Code does not answer.",), settle=0.0, hold_music_delay=0.0, unanswered_after=0.0
@@ -249,3 +254,20 @@ def hold_music_starts_over_the_speaker(states: list[Conversation], events: list[
 @given(st.lists(EVENTS, max_size=50))
 def test_the_hold_music_never_starts_while_the_speaker_is_heard(events: list[Event]) -> None:
     assert hold_music_starts_over_the_speaker(states_of(events), events) == []
+
+
+def state_after(events: list[Event]) -> Conversation:
+    return reduce(lambda state, event: step(state, event)[0], events, START)
+
+
+@given(st.lists(EVENTS, max_size=50), MOMENTS)
+def test_a_cut_leaves_nothing_to_say_nor_to_resume(events: list[Event], at: float) -> None:
+    cut, _ = step(state_after(events), CutAsked(at=at))
+    assert (unspoken(cut), cut.playing, cut.paused, cut.holding) == ((), (), None, False)
+
+
+@given(st.lists(EVENTS, max_size=50), MOMENTS)
+def test_a_cut_always_refuses_the_tools_and_tells_the_assistant(events: list[Event], at: float) -> None:
+    _, commands = step(state_after(events), CutAsked(at=at))
+    told = [command for command in commands if isinstance(command, Tell)]
+    assert (RefuseTools() in commands, len(told)) == (True, 1)

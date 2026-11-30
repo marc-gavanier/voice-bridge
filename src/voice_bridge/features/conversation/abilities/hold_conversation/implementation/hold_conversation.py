@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, assert_never
 import anyio
 
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import Prompt
+from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import told
 from voice_bridge.features.conversation.domain.turn_taking import (
     Acknowledge,
     Announce,
@@ -14,6 +15,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     AwaitSilence,
     CancelSynthesis,
     Command,
+    CutOff,
     Event,
     Forward,
     HoldLasted,
@@ -21,6 +23,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Leave,
     Play,
     Recording,
+    RefuseTools,
     Said,
     SilenceLasted,
     Spoken,
@@ -30,6 +33,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SynthesisFailed,
     Synthesize,
     Synthesized,
+    Tell,
     Voiced,
     WarnVoiceLost,
     new_conversation,
@@ -50,6 +54,7 @@ if TYPE_CHECKING:
 
     from anyio.abc import ObjectSendStream, TaskGroup, TaskStatus
 
+    from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import NewsWording
     from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import (
         Acknowledgement,
         Announcement,
@@ -60,6 +65,7 @@ if TYPE_CHECKING:
         SaidAloud,
         Speaker,
         Telemetry,
+        ToolsRefusal,
         Voice,
         VoiceLostWarning,
     )
@@ -87,6 +93,8 @@ class Mouth:
     unanswered_after: float
     telemetry: Telemetry
     said_aloud: SaidAloud
+    refuse_tools: ToolsRefusal
+    news: NewsWording
 
 
 @dataclass(slots=True)
@@ -285,6 +293,32 @@ def _voice(
             assert_never(command)
 
 
+def _cut_off(mouth: Mouth) -> None:
+    mouth.speaker.stop()
+    logger.info("cut off by a local program: everything the bridge played stopped")
+
+
+def _refuse_tools(mouth: Mouth) -> None:
+    mouth.refuse_tools()
+    logger.info("cut off by a local program: tools refused until the next message")
+
+
+async def _tell(mouth: Mouth, command: Tell) -> None:
+    await mouth.assistant.tell(told(command.news, mouth.news))
+
+
+async def _local(mouth: Mouth, command: CutOff | RefuseTools | Tell) -> None:
+    match command:
+        case CutOff():
+            _cut_off(mouth)
+        case RefuseTools():
+            _refuse_tools(mouth)
+        case Tell():
+            await _tell(mouth, command)
+        case _:
+            assert_never(command)
+
+
 async def _execute(
     mouth: Mouth, emit: ObjectSendStream[Event], tasks: TaskGroup, shell: _Shell, command: Command
 ) -> Interjected | None:
@@ -305,6 +339,8 @@ async def _execute(
             _stop_music(mouth, shell)
         case Forward():
             await _forward(mouth, shell, command)
+        case CutOff() | RefuseTools() | Tell():
+            await _local(mouth, command)
         case _:
             assert_never(command)
     return None
