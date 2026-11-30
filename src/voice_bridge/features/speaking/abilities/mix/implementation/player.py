@@ -15,14 +15,15 @@ from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
     queue,
     retuned,
     stop,
+    turn_paused,
 )
-from voice_bridge.features.speaking.abilities.mix.domain.played import Played
+from voice_bridge.features.speaking.abilities.mix.domain.played import Pause, Played
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules
-    from voice_bridge.features.speaking.abilities.mix.domain.ports import Reference
+    from voice_bridge.features.speaking.abilities.mix.domain.ports import Pauses, Reference
 
 logger = logging.getLogger(__name__)
 
@@ -31,11 +32,17 @@ def _unheard(_played: Played, /) -> None:
     return None
 
 
+def _untold(_pause: Pause, /) -> None:
+    return None
+
+
 @dataclass(slots=True, kw_only=True)
 class Player:
     clock: Callable[[], float]
     reference: Reference = field(default=_unheard)
+    pauses: Pauses = field(default=_untold)
     mix: Mix = field(default_factory=lambda: empty_mix(ducking=None, held=None))
+    paused: bool = False
 
     def play(self, layer: Layer, pcm: bytes) -> None:
         if BUSES[layer].flow is Flow.IN_TURN and not ahead(self.mix):
@@ -58,7 +65,15 @@ class Player:
         pcm, self.mix = pull(self.mix, size)
         if pcm:
             self.reference(Played(pcm=pcm, at=self.clock()))
+        self._tell_pause()
         return pcm
+
+    def _tell_pause(self) -> None:
+        paused = turn_paused(self.mix)
+        if paused != self.paused:
+            self.paused = paused
+            logger.info("playback %s", "paused" if paused else "resumed")
+            self.pauses(Pause(paused=paused, at=self.clock()))
 
     def channel(self, layer: Layer) -> Channel:
         return Channel(player=self, layer=layer)

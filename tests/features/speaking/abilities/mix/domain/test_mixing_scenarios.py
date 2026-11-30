@@ -12,6 +12,8 @@ from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
     hear,
     pull,
     queue,
+    stop,
+    turn_paused,
 )
 
 scenarios("mixing.feature")
@@ -105,6 +107,21 @@ def speaker_talks(mix: Mix, seconds: float) -> Mix:
 @when(parsers.parse("nobody speaks for {seconds:g} s"), target_fixture="mix")
 def nobody_speaks(mix: Mix, seconds: float) -> Mix:
     return quiet(mix, seconds)
+
+
+@when("the voice and the clip are stopped", target_fixture="mix")
+def voice_and_clip_stopped(mix: Mix) -> Mix:
+    return stop(mix, Layer.VOICE)
+
+
+@then("what plays in turn is paused")
+def in_turn_paused(mix: Mix) -> None:
+    assert turn_paused(mix)
+
+
+@then("what plays in turn is not paused")
+def in_turn_not_paused(mix: Mix) -> None:
+    assert not turn_paused(mix)
 
 
 @then(parsers.parse("the hold music plays at {level:g}"))

@@ -60,6 +60,8 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Event,
     NotificationAsked,
     Ordering,
+    PlaybackPaused,
+    PlaybackResumed,
     Rebuilt,
     Reconfigured,
     SoundDismissed,
@@ -164,6 +166,8 @@ if TYPE_CHECKING:
     from voice_bridge.features.conversation.abilities.hold_conversation.implementation.work_board import WorkBoard
     from voice_bridge.features.conversation.domain.turn_trace import Report
     from voice_bridge.features.hearing.abilities.transcribe.domain.ports import OwnWords
+    from voice_bridge.features.speaking.abilities.mix.domain.played import Pause
+    from voice_bridge.features.speaking.abilities.mix.domain.ports import Pauses
     from voice_bridge.features.speaking.domain.ports import AudioSource
     from voice_bridge.features.transport.abilities.carry.domain.ports import Transport
     from voice_bridge.features.understanding.abilities.understand.domain.ports import Flag
@@ -988,6 +992,13 @@ def _base_mouth(settings: Settings, side: AssistantSide, kit: _Kit) -> Mouth:
     )
 
 
+def _told_pauses(events: MemoryObjectSendStream[Event]) -> Pauses:
+    def tell(pause: Pause, /) -> None:
+        events.send_nowait(PlaybackPaused(at=pause.at) if pause.paused else PlaybackResumed(at=pause.at))
+
+    return tell
+
+
 async def converse(
     settings: Settings,
     language: LanguagePack,
@@ -1008,6 +1019,7 @@ async def converse(
     player = Player(
         clock=anyio.current_time,
         reference=input_processing.played(recording.played),
+        pauses=_told_pauses(events_in),
         mix=_mix(settings, transport.rate),
     )
     hold_music = _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))

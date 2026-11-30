@@ -814,8 +814,7 @@ Feature: Turn taking
 
   Rule: A recording the assistant plays takes its turn like a sentence of its reply
     The assistant can have the bridge play an audio file to the speaker. It is heard after what it
-    still has to say, plays as a clip asked, above the sound of the user's tools and the hold music,
-    and speaking over it cuts it like the assistant's voice.
+    still has to say, and plays as a clip asked, above the sound of the user's tools and the hold music.
 
     Scenario: A recording played while the assistant is silent is made ready at once
       Given the assistant is silent
@@ -846,16 +845,99 @@ Feature: Turn taking
       When the recording "sample.wav" is ready
       Then the hold music is not stopped again
 
-    Scenario: Speaking over a recording stops it
-      Given the assistant is playing the recording "sample.wav"
+  Rule: A clip asked pauses while the speaker talks over it, and only a stop stops it
+    The mix pauses a clip asked as soon as the speaker talks and plays it on from where it was once
+    they are quiet, so their voice, their words or a noise over it neither cut it nor play it again
+    from its beginning, and their words reach the assistant plainly. A stop still stops it. The mix
+    tells when what plays in turn pauses and resumes, so the planned end of the clip, and of what
+    follows it, moves by as long as the pause: a stop said after the end first planned, while the
+    clip is paused or after it resumed, still stops it, and the hold music waits for the end moved.
+
+    Scenario: Speaking over a clip asked does not stop it
+      Given the assistant is playing the recording "sample.wav" for 10 s
+      When the speaker starts talking
+      Then the assistant's voice is not stopped
+
+    Scenario: Words said over a clip asked do not stop it
+      Given the assistant is playing the recording "sample.wav" for 10 s
+      And the speaker started talking
+      When the speaker says "Louder."
+      Then the assistant's voice is not stopped
+
+    Scenario: Words said over a clip asked reach the assistant plainly
+      Given the assistant is playing the recording "sample.wav" for 10 s
+      And the speaker started talking
+      And the speaker said "Louder."
+      When the speaker stays silent
+      Then the assistant hears "Louder."
+
+    Scenario: A noise over a clip asked does not play it again
+      Given the assistant is playing the recording "sample.wav" for 10 s
+      And the speaker started talking
+      When the speaker only makes a noise
+      Then the assistant does not say the recording "sample.wav" again
+
+    Scenario: A stop said over a clip asked stops it
+      Given the assistant is playing the recording "sample.wav" for 10 s
+      When the speaker asks to stop with "Stop."
+      Then the assistant's voice stops when the stop is understood
+
+    Scenario: Speaking over the assistant's voice before a clip still cuts both
+      Given the assistant is replying "Listen." then the recording "sample.wav"
       When the speaker starts talking
       Then the assistant's voice stops
 
-    Scenario: A noise plays the cut recording again
+    Scenario: A stop said while a clip is paused stops it after its first planned end
       Given the assistant is playing the recording "sample.wav"
-      And the speaker cut the assistant off
-      When the speaker only makes a noise
-      Then the assistant starts saying the recording "sample.wav"
+      And the clip paused under the speaker at 1 s
+      When the speaker asks to stop with "Stop."
+      Then the assistant's voice stops when the stop is understood
+
+    Scenario: A stop said after a paused clip resumed stops it before its moved end
+      Given the assistant is playing the recording "sample.wav"
+      And the clip paused under the speaker at 1 s
+      And the clip resumed at 4 s
+      When the speaker asks to stop with "Stop."
+      Then the assistant's voice stops when the stop is understood
+
+    Scenario: A stop said after the moved end of a clip stops nothing
+      Given the assistant is playing the recording "sample.wav"
+      And the clip paused under the speaker at 1 s
+      And the clip resumed at 1.5 s
+      When the speaker asks to stop with "Stop."
+      Then the assistant's voice is not stopped
+
+    Scenario: The end of a clip still arriving moves with its pause
+      Given the assistant is silent
+      And the assistant played the recording "sample.wav"
+      And the first piece of the recording "sample.wav" was ready
+      And the clip paused under the speaker at 1 s
+      And the clip resumed at 4 s
+      And the rest of the recording "sample.wav" arrived
+      When the speaker asks to stop with "Stop."
+      Then the assistant's voice stops when the stop is understood
+
+    Scenario: A reply voiced while a clip is paused leaves the clip to the speaker's voice
+      Given the assistant is playing the recording "sample.wav"
+      And the clip paused under the speaker at 1 s
+      And the assistant replied "Nice."
+      And the assistant's voice for "Nice." was ready
+      When the speaker starts talking at 6 s
+      Then the assistant's voice is not stopped
+
+    Scenario: A clip that resumes without having paused moves nothing
+      Given the assistant is playing the recording "sample.wav"
+      And the clip resumed at 4 s
+      When the speaker asks to stop with "Stop."
+      Then the assistant's voice is not stopped
+
+    Scenario: The hold music waits for the moved end of a clip
+      Given the assistant is working on "Play me something."
+      And the assistant played the recording "sample.wav"
+      And the recording "sample.wav" was ready
+      And the clip paused under the speaker at 5 s
+      When the clip resumes at 7 s
+      Then the hold music waits for the end of that voice
 
   Rule: The bridge announces the agents at work once nobody speaks
     The bridge says how many agents are at work each time their count changes to two or more,

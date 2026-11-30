@@ -41,6 +41,7 @@ BUSES: Final[Mapping[Layer, Bus]] = {
     Layer.MUSIC: Bus(priority=1, flow=Flow.AT_ONCE),
 }
 TOP: Final = max(bus.priority for bus in BUSES.values())
+PAUSED: Final = 0.0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -72,10 +73,16 @@ def _flows(layer: Layer, flow: Flow) -> bool:
     return BUSES[layer].flow is flow
 
 
+def _rules_of(layer: Layer, rules: DuckingRules) -> DuckingRules:
+    if _flows(layer, Flow.IN_TURN):
+        return replace(rules, lowered=PAUSED)
+    return rules
+
+
 def _levels(rules: DuckingRules | None) -> Mapping[Layer, Ducking]:
     if rules is None:
         return {}
-    return {layer: unducked(rules) for layer, bus in BUSES.items() if bus.priority < TOP}
+    return {layer: unducked(_rules_of(layer, rules)) for layer, bus in BUSES.items() if bus.priority < TOP}
 
 
 def empty_mix(*, ducking: DuckingRules | None, held: int | None) -> Mix:
@@ -205,4 +212,15 @@ def pull(mix: Mix, size: int) -> tuple[bytes, Mix]:
 
 
 def retuned(mix: Mix, *, ducking: DuckingRules, held: int) -> Mix:
-    return replace(mix, levels={layer: replace(each, rules=ducking) for layer, each in mix.levels.items()}, held=held)
+    return replace(
+        mix,
+        levels={layer: replace(each, rules=_rules_of(layer, ducking)) for layer, each in mix.levels.items()},
+        held=held,
+    )
+
+
+def turn_paused(mix: Mix) -> bool:
+    return any(
+        _flows(layer, Flow.IN_TURN) and sound.left and not _level(mix.levels, layer)
+        for layer, sound in mix.layers.items()
+    )

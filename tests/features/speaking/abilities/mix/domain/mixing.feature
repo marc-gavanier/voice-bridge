@@ -2,8 +2,9 @@ Feature: Mixing by priority
   Each layer of the mix declares its priority: the voice first, the speaker's and the bridge's, then a clip
   asked, then the sound of the tools, then the hold music. One rule moves every layer below the voice: it
   goes down while a layer of a higher priority sounds or the speaker talks, fades to nothing as that lasts,
-  and comes back once they are quiet. At nothing, a sound that can resume pauses and plays on from where it
-  was; a live sound goes on unheard.
+  and comes back once they are quiet. A sound in turn, such as a clip asked, drops straight to nothing
+  instead, so that it pauses at once. At nothing, a sound that can resume pauses and plays on from where it
+  was; a live sound goes on unheard. The mix tells whether what plays in turn is paused.
   Here every layer below the voice drops to 0.3 in 0.2 s, then fades to nothing in 10 s, and comes back after
   2 s of quiet, rising by its whole level in 1 s.
 
@@ -33,15 +34,22 @@ Feature: Mixing by priority
       When 0.2 s pass
       Then the hold music plays at 0.3
 
-    Scenario: A clip goes down under the speaker's voice
-      Given a clip plays
-      When the speaker talks for 0.2 s
-      Then the clip plays at 0.3
-
     Scenario: The hold music goes down under the speaker's voice
       Given the hold music plays
       When the speaker talks for 0.2 s
       Then the hold music plays at 0.3
+
+  Rule: A sound in turn drops straight to nothing
+
+    Scenario: A clip drops to nothing under the speaker's voice
+      Given a clip plays
+      When the speaker talks for 0.2 s
+      Then the clip plays at 0
+
+    Scenario: A clip is halfway down a tenth of a second after the speaker starts
+      Given a clip plays
+      When the speaker talks for 0.1 s
+      Then the clip plays at 0.5
 
   Rule: A layer never goes down under a layer of a lower priority
 
@@ -74,17 +82,17 @@ Feature: Mixing by priority
 
   Rule: A sound that can resume pauses at nothing and plays on from where it was
 
-    Scenario: A clip faded to nothing under the speaker's voice stops moving
+    Scenario: A clip paused under the speaker's voice stops moving
       Given a clip plays
-      And the speaker talked for 12 s
+      And the speaker talked for 1 s
       When the speaker talks for 3 s
-      Then the clip has played 10.2 s
+      Then the clip has played 0.2 s
 
     Scenario: A clip paused plays on from where it stopped once the speaker is quiet
       Given a clip plays
-      And the speaker talked for 12 s
+      And the speaker talked for 1 s
       When nobody speaks for 2.5 s
-      Then the clip has played 10.7 s
+      Then the clip has played 0.7 s
 
     Scenario: The hold music faded to nothing under the tools stops moving
       Given the hold music plays
@@ -98,6 +106,36 @@ Feature: Mixing by priority
       And the speaker talked for 12 s
       When nobody speaks for 2 s
       Then the bridge has said nothing yet
+
+  Rule: The mix tells whether what plays in turn is paused
+
+    Scenario: What plays in turn is not paused while a clip plays
+      Given a clip plays
+      When 0.2 s pass
+      Then what plays in turn is not paused
+
+    Scenario: What plays in turn is paused while a clip is paused under the speaker
+      Given a clip plays
+      When the speaker talks for 1 s
+      Then what plays in turn is paused
+
+    Scenario: What plays in turn is no longer paused once the clip rises again
+      Given a clip plays
+      And the speaker talked for 1 s
+      When nobody speaks for 2.5 s
+      Then what plays in turn is not paused
+
+    Scenario: Nothing is paused once the clip paused is stopped
+      Given a clip plays
+      And the speaker talked for 1 s
+      When the voice and the clip are stopped
+      Then what plays in turn is not paused
+
+    Scenario: The hold music paused at nothing does not pause what plays in turn
+      Given the hold music plays
+      And the tools sound
+      When 12 s pass
+      Then what plays in turn is not paused
 
   Rule: A live sound goes on unheard at nothing
 

@@ -76,6 +76,16 @@ class SpeechEnded:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class PlaybackPaused:
+    at: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlaybackResumed:
+    at: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SilenceLasted:
     ticket: int
     at: float
@@ -169,6 +179,8 @@ type Event = (
     | SoundDismissed
     | SpeechStarted
     | SpeechEnded
+    | PlaybackPaused
+    | PlaybackResumed
     | SilenceLasted
     | HoldLasted
     | AnswerLasted
@@ -426,6 +438,7 @@ class Conversation:
     next_notification: int
     rebuilt: bool
     ordering: bool
+    held_since: float | None
 
 
 def new_conversation(
@@ -464,6 +477,7 @@ def new_conversation(
         next_notification=0,
         rebuilt=False,
         ordering=False,
+        held_since=None,
     )
 
 
@@ -475,8 +489,12 @@ def unspoken(state: Conversation) -> tuple[Said, ...]:
     return (*current, *state.waiting)
 
 
+def _played_until(state: Conversation, at: float) -> float:
+    return at if state.held_since is None else min(at, state.held_since)
+
+
 def is_talking(state: Conversation, at: float) -> bool:
-    return bool(unspoken(state)) or any(scheduled.plays_at(at) for scheduled in state.playing)
+    return bool(unspoken(state)) or any(scheduled.plays_at(_played_until(state, at)) for scheduled in state.playing)
 
 
 def _heard_until(state: Conversation, at: float) -> float:
@@ -485,10 +503,25 @@ def _heard_until(state: Conversation, at: float) -> float:
 
 def _sounds(state: Conversation, at: float) -> bool:
     streaming = state.synthesizing is not None and state.synthesizing.ends_at is not None
-    return streaming or any(scheduled.plays_at(at) for scheduled in state.playing)
+    return streaming or any(scheduled.plays_at(_played_until(state, at)) for scheduled in state.playing)
+
+
+def _scheduled(state: Conversation) -> tuple[Scheduled, ...]:
+    synthesis = state.synthesizing
+    if synthesis is None or synthesis.ends_at is None:
+        return state.playing
+    return (*state.playing, Scheduled(sentence=synthesis.sentence, ends_at=synthesis.ends_at))
+
+
+def _clip_sounds(state: Conversation, at: float) -> bool:
+    until = _played_until(state, at)
+    sounding = next((scheduled.sentence for scheduled in _scheduled(state) if scheduled.plays_at(until)), None)
+    return isinstance(sounding, Recording)
 
 
 def _cuts_reply(state: Conversation, at: float) -> bool:
+    if _clip_sounds(state, at):
+        return False
     return state.reply_heard and is_talking(state, at) and (_sounds(state, at) or not state.hearing)
 
 
@@ -591,7 +624,7 @@ def _start_playing(state: Conversation, synthesis: Synthesis, event: Voiced) -> 
     if state.hearing:
         return replace(state, synthesizing=None, waiting=(synthesis.sentence, *state.waiting)), _cancelled(state)
     last_end = _heard_until(state, event.at)
-    still_playing = tuple(each for each in state.playing if each.plays_at(event.at))
+    still_playing = tuple(each for each in state.playing if each.plays_at(_played_until(state, event.at)))
     started = replace(synthesis, ends_at=last_end + event.duration)
     playing = replace(state, synthesizing=started, playing=still_playing, reply_heard=True)
     spoken = (Spoken(sentence=synthesis.sentence, at=last_end),) if isinstance(synthesis.sentence, str) else ()
@@ -719,7 +752,7 @@ def _cut(state: Conversation, event: Transcribed) -> Step:
             state, waiting=(), synthesizing=None, playing=(), interrupted=True, interjected_until=event.at
         )
         return silenced, (*_cancelled(state), StopPlaying(heard_at=event.at))
-    if event.approving or _ordered(event) or state.interjected_until <= event.at:
+    if event.approving or _ordered(event) or _clip_sounds(state, event.at) or state.interjected_until <= event.at:
         return state, ()
     return replace(state, interjected_until=event.at), (StopPlaying(heard_at=event.at),)
 
@@ -834,6 +867,43 @@ def _on_speaker(
             assert_never(event)
 
 
+def _moved(end: float, since: float, by: float) -> float:
+    return end + by if end > since else end
+
+
+def _synthesis_moved(synthesis: Synthesis | None, since: float, by: float) -> Synthesis | None:
+    if synthesis is None or synthesis.ends_at is None:
+        return synthesis
+    return replace(synthesis, ends_at=_moved(synthesis.ends_at, since, by))
+
+
+def _resume_playback(state: Conversation, at: float) -> Step:
+    since = state.held_since
+    if since is None:
+        return state, ()
+    by = at - since
+    resumed = replace(
+        state,
+        playing=tuple(replace(each, ends_at=_moved(each.ends_at, since, by)) for each in state.playing),
+        synthesizing=_synthesis_moved(state.synthesizing, since, by),
+        interjected_until=_moved(state.interjected_until, since, by),
+        held_since=None,
+    )
+    if state.awaiting_hold is None:
+        return resumed, ()
+    return _await_hold(resumed, (), after=_heard_until(resumed, at) - at)
+
+
+def _on_playback(state: Conversation, event: PlaybackPaused | PlaybackResumed) -> Step:
+    match event:
+        case PlaybackPaused(at=at):
+            return replace(state, held_since=at if state.held_since is None else state.held_since), ()
+        case PlaybackResumed(at=at):
+            return _resume_playback(state, at)
+        case _:
+            assert_never(event)
+
+
 def _on_wait(state: Conversation, event: SilenceLasted | HoldLasted | AnswerLasted | OrderFailed) -> Step:
     match event:
         case SilenceLasted(ticket=ticket, at=at):
@@ -883,7 +953,10 @@ def _reconfigure(state: Conversation, event: Reconfigured) -> Step:
     ), ()
 
 
-def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | Reconfigured | Rebuilt) -> Step:
+def _on_bridge(
+    state: Conversation,
+    event: AgentsChanged | Interjected | Reconfigured | Rebuilt | PlaybackPaused | PlaybackResumed,
+) -> Step:
     match event:
         case AgentsChanged():
             return _on_agents(state, event)
@@ -893,6 +966,8 @@ def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | Reconfi
             return _reconfigure(state, event)
         case Rebuilt():
             return replace(state, rebuilt=True), ()
+        case PlaybackPaused() | PlaybackResumed():
+            return _on_playback(state, event)
         case _:
             assert_never(event)
 
@@ -970,7 +1045,7 @@ def _step(state: Conversation, event: Event) -> Step:
             return _on_wait(state, event)
         case AssistantBusy() | AssistantIdle():
             return _on_activity(state, event)
-        case AgentsChanged() | Interjected() | Reconfigured() | Rebuilt():
+        case AgentsChanged() | Interjected() | Reconfigured() | Rebuilt() | PlaybackPaused() | PlaybackResumed():
             return _on_bridge(state, event)
         case CutAsked() | NotificationAsked() | NotificationVoiced() | NotificationUnvoiced() | NotificationExpired():
             return _on_program(state, event)

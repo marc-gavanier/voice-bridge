@@ -35,11 +35,14 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     OrderFailed,
     Ordering,
     Play,
+    PlaybackPaused,
+    PlaybackResumed,
     Rebuilt,
     Reconfigured,
     Recording,
     RefuseTools,
     RunOrder,
+    Said,
     SayNotification,
     SilenceLasted,
     SoundDismissed,
@@ -382,7 +385,7 @@ def claudes_voice_is_ready(turn: Turn, sentence: str) -> Turn:
     return whole_voice(turn, ticket=synthesizing_ticket(turn), pcm=b"voice", duration=1.0, at=SILENT_AT)
 
 
-def first_piece(turn: Turn, sentence: str) -> Turn:
+def first_piece(turn: Turn, sentence: Said) -> Turn:
     assert turn.state.synthesizing is not None
     assert turn.state.synthesizing.sentence == sentence
     return after(turn, Voiced(ticket=synthesizing_ticket(turn), pcm=b"voice", duration=3.0, at=0.0))
@@ -399,7 +402,7 @@ def the_first_piece_was_ready(turn: Turn, sentence: str) -> Turn:
 
 
 @when(parsers.parse('the rest of the assistant\'s voice for "{sentence}" arrives'), target_fixture="turn")
-def the_rest_of_the_voice_arrives(turn: Turn, sentence: str) -> Turn:
+def the_rest_of_the_voice_arrives(turn: Turn, sentence: Said) -> Turn:
     assert turn.state.synthesizing is not None
     assert turn.state.synthesizing.sentence == sentence
     return whole_voice(turn, ticket=synthesizing_ticket(turn), pcm=b"voice", duration=1.0, at=SPEAKING_AT)
@@ -537,6 +540,11 @@ def claude_replies(turn: Turn, sentence: str) -> Turn:
 @when("the speaker keeps talking", target_fixture="turn")
 def the_speaker_keeps_talking(turn: Turn) -> Turn:
     return after(turn, VoiceDetected(at=SPEAKING_AT + 0.02))
+
+
+@when(parsers.parse("the speaker starts talking at {at:g} s"), target_fixture="turn")
+def the_speaker_starts_talking_at(turn: Turn, at: float) -> Turn:
+    return after(turn, VoiceDetected(at=at))
 
 
 @when("the speaker starts talking", target_fixture="turn")
@@ -817,6 +825,54 @@ def claude_is_playing_the_recording(name: str) -> Turn:
     return whole_voice(asked, ticket=synthesizing_ticket(asked), pcm=RECORDED, duration=3.0, at=0.0)
 
 
+@given(parsers.parse('the assistant is playing the recording "{name}" for {seconds:g} s'), target_fixture="turn")
+def claude_is_playing_the_recording_for(name: str, seconds: float) -> Turn:
+    asked = after(
+        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Asked(sentences=(recording(name),), ending=False),
+    )
+    return whole_voice(asked, ticket=synthesizing_ticket(asked), pcm=RECORDED, duration=seconds, at=0.0)
+
+
+@given(parsers.parse('the assistant is replying "{sentence}" then the recording "{name}"'), target_fixture="turn")
+def claude_is_replying_then_the_recording(sentence: str, name: str) -> Turn:
+    asked = after(
+        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Asked(sentences=(sentence, recording(name)), ending=False),
+    )
+    return whole_voice(asked, ticket=synthesizing_ticket(asked), pcm=b"", duration=3.0, at=0.0)
+
+
+@given(parsers.parse("the clip paused under the speaker at {at:g} s"), target_fixture="turn")
+def the_clip_paused(turn: Turn, at: float) -> Turn:
+    return after(turn, PlaybackPaused(at=at))
+
+
+@given(parsers.parse("the clip resumed at {at:g} s"), target_fixture="turn")
+def the_clip_resumed(turn: Turn, at: float) -> Turn:
+    return the_clip_resumes(turn, at)
+
+
+@when(parsers.parse("the clip resumes at {at:g} s"), target_fixture="turn")
+def the_clip_resumes(turn: Turn, at: float) -> Turn:
+    return after(turn, PlaybackResumed(at=at))
+
+
+@given(parsers.parse('the first piece of the recording "{name}" was ready'), target_fixture="turn")
+def the_first_piece_of_the_recording_was_ready(turn: Turn, name: str) -> Turn:
+    return first_piece(turn, recording(name))
+
+
+@given(parsers.parse('the rest of the recording "{name}" arrived'), target_fixture="turn")
+def the_rest_of_the_recording_arrived(turn: Turn, name: str) -> Turn:
+    return the_rest_of_the_voice_arrives(turn, recording(name))
+
+
+@given(parsers.parse('the recording "{name}" was ready'), target_fixture="turn")
+def the_recording_was_ready(turn: Turn, name: str) -> Turn:
+    return the_recording_is_ready(turn, name)
+
+
 @when(parsers.parse('the recording "{name}" is ready'), target_fixture="turn")
 def the_recording_is_ready(turn: Turn, name: str) -> Turn:
     assert turn.state.synthesizing is not None
@@ -827,6 +883,11 @@ def the_recording_is_ready(turn: Turn, name: str) -> Turn:
 @then("the recording plays as a clip asked")
 def the_recording_plays_as_a_clip(turn: Turn) -> None:
     assert Play(pcm=b"voice", clip=True) in turn.commands
+
+
+@then(parsers.parse('the assistant does not say the recording "{name}" again'))
+def claude_does_not_say_the_recording_again(turn: Turn, name: str) -> None:
+    assert not any(isinstance(command, Synthesize) and command.sentence == recording(name) for command in turn.commands)
 
 
 @then(parsers.parse('the assistant starts saying the recording "{name}"'))

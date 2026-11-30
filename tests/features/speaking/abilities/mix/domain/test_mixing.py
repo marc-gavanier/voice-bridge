@@ -268,6 +268,10 @@ def test_a_retuned_mix_keeps_its_sounds() -> None:
     assert retuned(mix, ducking=GENTLER, held=8).layers == mix.layers
 
 
+def test_a_clip_retuned_still_drops_to_nothing() -> None:
+    assert retuned(heard_mix(), ducking=GENTLER, held=8).levels[Layer.CLIP].rules.lowered == 0.0
+
+
 def test_a_mix_without_ducking_stays_without_when_retuned() -> None:
     assert retuned(mix_of((Layer.VOICE, samples(1))), ducking=GENTLER, held=8).levels == {}
 
