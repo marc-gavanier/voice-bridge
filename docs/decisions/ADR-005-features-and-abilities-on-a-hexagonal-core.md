@@ -1,7 +1,7 @@
 # ADR-005 — Features and abilities on a hexagonal core
 
 **Date**: 2026-11-10, revised 2026-11-12
-**Status**: accepted
+**Status**: accepted, partly superseded by [ADR-052](ADR-052-only-the-adapters-that-declare-a-tool-import-it.md) for its sixth rule on imports
 
 ## Context
 

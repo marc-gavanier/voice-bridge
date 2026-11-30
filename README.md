@@ -666,6 +666,8 @@ Turn taking is a pure state machine, `step(state, event) -> (state, commands)`, 
 
 [import-linter](https://import-linter.readthedocs.io) contracts in [`pyproject.toml`](pyproject.toml) check rules 1, 2, 3 and 7, and keep libraries below features; the allow lists of rules 4, 5 and 6 are checked by [`tests/architecture`](tests/architecture) on the import graph built by [grimp](https://grimp.readthedocs.io). No `__init__.py` re-exports an ability: entry points import each ability's module directly.
 
+Inside an ability's `implementation`, the module named after the ability is its shell, and the others are its adapters. Rule 6 is narrowed by [ADR-052](docs/decisions/ADR-052-only-the-adapters-that-declare-a-tool-import-it.md): a shell imports only its domains, the pure audio computations `pcm` and `wav`, and anyio; each outside engine, such as faster-whisper, ONNX Runtime or PyAV, is imported only by the adapters that declare it in its contract; numpy and soxr only by `libraries/audio` and adapters; the Claude Code library only by its adapter. A model's identifiers come from the settings, and each test file is named after the source file it exercises. An exception is one line next to the rule it relaxes, and fails once it is no longer needed.
+
 The diagram of the dependencies between these parts is drawn from the imports, never committed, so it cannot fall out of date:
 
 ```bash
