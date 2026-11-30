@@ -20,7 +20,7 @@ speaker_certificate_hash = "6f0b58787b96ff978ba512c74a1c3ca4aabab441"
 """
 SETTLE: Final = "[end_of_turn]\nsettle = 2.0\n"
 LONGER_SETTLE: Final = "[end_of_turn]\nsettle = 3.0\n"
-VOICE: Final = '[speech_synthesis.openai]\nvoice = "fr_female"\n'
+WHISPER: Final = '[speech_recognition.faster_whisper]\nmodel = "small"\n'
 NO_ENVIRONMENT: dict[str, str] = {}
 
 
@@ -71,7 +71,7 @@ async def test_a_hangup_hands_the_reloaded_settings_over(tmp_path: Path) -> None
 
 @pytest.mark.anyio
 async def test_a_reload_that_applies_nothing_hands_nothing_over(tmp_path: Path) -> None:
-    assert await retunings(tmp_path / "config.toml", VOICE) == 0
+    assert await retunings(tmp_path / "config.toml", WHISPER) == 0
 
 
 @pytest.mark.anyio
@@ -106,8 +106,8 @@ async def test_the_settings_applied_are_logged(tmp_path: Path, logs: pytest.LogC
 
 @pytest.mark.anyio
 async def test_the_settings_that_need_a_restart_are_logged(tmp_path: Path, logs: pytest.LogCaptureFixture) -> None:
-    await logged_after(tmp_path / "config.toml", VOICE, environ=NO_ENVIRONMENT)
-    assert "settings reloaded: a restart is needed for speech_synthesis.openai.voice" in logs.text
+    await logged_after(tmp_path / "config.toml", WHISPER, environ=NO_ENVIRONMENT)
+    assert "settings reloaded: a restart is needed for speech_recognition.faster_whisper.model" in logs.text
 
 
 @pytest.mark.anyio

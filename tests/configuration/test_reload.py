@@ -35,6 +35,29 @@ NO_TOOL_SOUND: Final = """
 adapter = "none"
 """
 
+ANOTHER_VOICE: Final = """
+[speech_synthesis]
+gain = 1.5
+[speech_synthesis.openai]
+model = "other"
+voice = "fr_female"
+first_audio_timeout = 9.0
+health = "/healthz"
+[post_processing]
+speed = 1.2
+"""
+
+ANOTHER_HOLD_MUSIC: Final = """
+[hold_music]
+volume = 0.5
+fade_in = 2.0
+fade_out = 2.0
+[hold_music.source]
+adapter = "file"
+[hold_music.source.file]
+path = "/music.mp3"
+"""
+
 NO_ENVIRONMENT: dict[str, str] = {}
 
 
@@ -62,14 +85,14 @@ def test_the_settings_applied_are_named() -> None:
     assert changed("", "[end_of_turn]\nsettle = 2.0").applied == ("end_of_turn.settle",)
 
 
-def test_a_changed_voice_is_not_applied() -> None:
-    reload = changed("", '[speech_synthesis.openai]\nvoice = "fr_female"')
-    assert reload.settings.speech_synthesis.openai.voice is None
+def test_a_changed_whisper_model_is_not_applied() -> None:
+    reload = changed("", '[speech_recognition.faster_whisper]\nmodel = "small"')
+    assert reload.settings.speech_recognition.faster_whisper.model == "large-v3-turbo"
 
 
-def test_a_changed_voice_is_named_as_needing_a_restart() -> None:
-    reload = changed("", '[speech_synthesis.openai]\nvoice = "fr_female"')
-    assert reload.restart == ("speech_synthesis.openai.voice",)
+def test_a_changed_whisper_model_is_named_as_needing_a_restart() -> None:
+    reload = changed("", '[speech_recognition.faster_whisper]\nmodel = "small"')
+    assert reload.restart == ("speech_recognition.faster_whisper.model",)
 
 
 def test_a_setting_applied_needs_no_restart() -> None:
@@ -144,8 +167,8 @@ def test_the_echo_filter_rules_are_applied() -> None:
     assert reload.applied == ("echo_filter.fewest_words", "echo_filter.likeness", "echo_filter.window")
 
 
-def test_the_echo_filter_rules_wait_for_a_restart_when_it_changes_adapter() -> None:
-    assert changed(NO_ECHO_FILTER, "[echo_filter]\nlikeness = 0.8").restart == (
+def test_a_new_echo_filter_adapter_is_applied_with_its_rules() -> None:
+    assert changed(NO_ECHO_FILTER, "[echo_filter]\nlikeness = 0.8").applied == (
         "echo_filter.adapter",
         "echo_filter.fewest_words",
         "echo_filter.likeness",
@@ -182,8 +205,79 @@ def test_the_threshold_of_the_understanding_is_applied() -> None:
     assert changed("", "[understanding]\nthreshold = 0.65").applied == ("understanding.threshold",)
 
 
-def test_the_cache_directory_needs_a_restart() -> None:
-    assert changed("", 'cache_directory = "/tmp/cache"').restart == ("cache_directory",)
+def test_the_cache_directory_is_applied() -> None:
+    assert changed("", 'cache_directory = "/tmp/cache"').applied == ("cache_directory",)
+
+
+def test_the_voice_is_applied() -> None:
+    reload = changed("", ANOTHER_VOICE)
+    assert reload.applied == (
+        "post_processing.speed",
+        "speech_synthesis.gain",
+        "speech_synthesis.openai.first_audio_timeout",
+        "speech_synthesis.openai.health",
+        "speech_synthesis.openai.model",
+        "speech_synthesis.openai.voice",
+    )
+
+
+def test_a_first_audio_timeout_beyond_the_running_timeout_needs_a_restart() -> None:
+    reload = changed(
+        "[speech_synthesis.openai]\ntimeout = 30.0",
+        "[speech_synthesis.openai]\ntimeout = 60.0\nfirst_audio_timeout = 50.0",
+    )
+    assert reload.restart == ("speech_synthesis.openai.first_audio_timeout", "speech_synthesis.openai.timeout")
+
+
+def test_the_address_of_the_speech_server_needs_a_restart() -> None:
+    reload = changed("", '[speech_synthesis.openai]\nurl = "http://other:8000"\ntimeout = 60.0\nconnect_timeout = 9.0')
+    assert reload.restart == (
+        "speech_synthesis.openai.connect_timeout",
+        "speech_synthesis.openai.timeout",
+        "speech_synthesis.openai.url",
+    )
+
+
+def test_the_hold_music_is_applied() -> None:
+    reload = changed("", ANOTHER_HOLD_MUSIC)
+    assert reload.applied == (
+        "hold_music.fade_in",
+        "hold_music.fade_out",
+        "hold_music.source",
+        "hold_music.source.adapter",
+        "hold_music.source.file.path",
+        "hold_music.volume",
+    )
+
+
+def test_the_volume_of_the_clips_is_applied() -> None:
+    assert changed("", "[clips]\nvolume = 0.5").applied == ("clips.volume",)
+
+
+def test_the_folders_of_the_clips_need_a_restart() -> None:
+    assert changed("", '[clips.source.folder]\ndirectories = ["/tmp"]').restart == ("clips.source.folder.directories",)
+
+
+def test_the_logging_is_applied() -> None:
+    reload = changed("", 'log_retention = 3\n[logging.root]\nlevel = "DEBUG"')
+    assert reload.applied == ("log_retention", "logging", "logging.root.level")
+
+
+def test_the_log_file_needs_a_restart() -> None:
+    assert changed("", 'log_file = "/tmp/other.log"').restart == ("log_file",)
+
+
+def test_the_telemetry_files_are_applied() -> None:
+    reload = changed("", '[telemetry.opentelemetry]\ndirectory = "/tmp/telemetry"\nretention = 3')
+    assert reload.applied == ("telemetry.opentelemetry.directory", "telemetry.opentelemetry.retention")
+
+
+def test_the_wait_before_a_hang_is_reported_is_applied() -> None:
+    assert changed("", "hang_after = 45.0").applied == ("hang_after",)
+
+
+def test_the_language_needs_a_restart() -> None:
+    assert changed("", 'language = "fr"').restart == ("language",)
 
 
 def moved_server() -> dict[str, object]:

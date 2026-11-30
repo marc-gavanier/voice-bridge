@@ -6,12 +6,14 @@ from pydantic import ValidationError
 
 from voice_bridge.configuration.settings import (
     AssistantSettings,
-    EchoFilterSettings,
     EndOfTurnSettings,
-    RapidfuzzEchoFilterSettings,
+    HoldMusicSettings,
+    OpenAISpeechSettings,
     Settings,
     SilenceEndOfTurnSettings,
     SmartTurnEndOfTurnSettings,
+    SpeechSynthesisSettings,
+    TelemetrySettings,
     ToolSoundSettings,
     VoiceActivitySettings,
 )
@@ -123,16 +125,6 @@ def _end_of_turn(running: EndOfTurnSettings, loaded: EndOfTurnSettings) -> EndOf
             return running.model_copy(update={"settle": loaded.settle})
 
 
-def _echo_filter(running: EchoFilterSettings, loaded: EchoFilterSettings) -> EchoFilterSettings:
-    match running, loaded:
-        case RapidfuzzEchoFilterSettings(), RapidfuzzEchoFilterSettings():
-            return running.model_copy(
-                update={"window": loaded.window, "fewest_words": loaded.fewest_words, "likeness": loaded.likeness}
-            )
-        case _:
-            return running
-
-
 def _tool_sound(running: ToolSoundSettings, loaded: ToolSoundSettings) -> ToolSoundSettings:
     return running.model_copy(
         update={
@@ -146,6 +138,40 @@ def _tool_sound(running: ToolSoundSettings, loaded: ToolSoundSettings) -> ToolSo
     )
 
 
+def _first_audio_timeout(running: OpenAISpeechSettings, loaded: OpenAISpeechSettings) -> float:
+    if loaded.first_audio_timeout > running.timeout:
+        return running.first_audio_timeout
+    return loaded.first_audio_timeout
+
+
+def _speech_synthesis(running: SpeechSynthesisSettings, loaded: SpeechSynthesisSettings) -> SpeechSynthesisSettings:
+    openai = running.openai.model_copy(
+        update={
+            "model": loaded.openai.model,
+            "voice": loaded.openai.voice,
+            "first_audio_timeout": _first_audio_timeout(running.openai, loaded.openai),
+            "health": loaded.openai.health,
+        }
+    )
+    return running.model_copy(update={"gain": loaded.gain, "openai": openai})
+
+
+def _hold_music(running: HoldMusicSettings, loaded: HoldMusicSettings) -> HoldMusicSettings:
+    return running.model_copy(
+        update={
+            "delay": loaded.delay,
+            "volume": loaded.volume,
+            "fade_in": loaded.fade_in,
+            "fade_out": loaded.fade_out,
+            "source": loaded.source,
+        }
+    )
+
+
+def _telemetry(running: TelemetrySettings, loaded: TelemetrySettings) -> TelemetrySettings:
+    return running.model_copy(update={"opentelemetry": loaded.opentelemetry})
+
+
 def _assistant(running: AssistantSettings, loaded: AssistantSettings) -> AssistantSettings:
     claude_code = running.claude_code.model_copy(update={"unanswered_after": loaded.claude_code.unanswered_after})
     return running.model_copy(update={"claude_code": claude_code})
@@ -156,11 +182,19 @@ def tuned(running: Settings, loaded: Settings) -> Settings:
         update={
             "voice_activity": _voice_activity(running.voice_activity, loaded.voice_activity),
             "end_of_turn": _end_of_turn(running.end_of_turn, loaded.end_of_turn),
-            "echo_filter": _echo_filter(running.echo_filter, loaded.echo_filter),
-            "hold_music": running.hold_music.model_copy(update={"delay": loaded.hold_music.delay}),
+            "echo_filter": loaded.echo_filter,
+            "hold_music": _hold_music(running.hold_music, loaded.hold_music),
             "tool_sound": _tool_sound(running.tool_sound, loaded.tool_sound),
             "understanding": running.understanding.model_copy(update={"threshold": loaded.understanding.threshold}),
             "assistant": _assistant(running.assistant, loaded.assistant),
+            "speech_synthesis": _speech_synthesis(running.speech_synthesis, loaded.speech_synthesis),
+            "post_processing": loaded.post_processing,
+            "clips": running.clips.model_copy(update={"volume": loaded.clips.volume}),
+            "logging": loaded.logging,
+            "log_retention": loaded.log_retention,
+            "telemetry": _telemetry(running.telemetry, loaded.telemetry),
+            "hang_after": loaded.hang_after,
+            "cache_directory": loaded.cache_directory,
         }
     )
 
