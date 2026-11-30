@@ -910,6 +910,10 @@ def test_the_ducking_is_set_beside_the_adapter(tmp_path: Path) -> None:
     assert tool_sound_of(tmp_path, 'adapter = "none"\nlowered = 0.5\n').lowered == 0.5
 
 
+def test_the_tools_sound_fades_to_nothing_in_five_seconds_by_default() -> None:
+    assert NoToolSoundSettings().fade == 5.0
+
+
 def test_a_lowered_level_above_full_stops_the_start() -> None:
     with pytest.raises(ValidationError):
         _ = NoToolSoundSettings(lowered=1.5)

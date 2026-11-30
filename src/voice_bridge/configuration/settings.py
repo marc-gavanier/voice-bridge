@@ -575,7 +575,7 @@ class ToolSoundSection(Section):
     )
     drop: PositiveFloat = Field(default=0.15, description="The seconds the drop takes.")
     fade: PositiveFloat = Field(
-        default=10.0, description="The seconds it then takes to fade from that level to nothing while someone speaks."
+        default=5.0, description="The seconds it then takes to fade from that level to nothing while someone speaks."
     )
     quiet: NonNegativeFloat = Field(default=2.0, description="The seconds of quiet before it comes back.")
     rise: PositiveFloat = Field(default=1.5, description="The seconds it takes to rise from nothing to its full level.")
