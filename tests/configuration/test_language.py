@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from voice_bridge.configuration.language import (
     AcknowledgementRoute,
+    PhrasingWording,
     language_pack,
     load_instructions,
     parse_language_pack,
@@ -422,3 +423,12 @@ def test_a_language_file_without_announcements_is_refused() -> None:
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_every_language_is_coded_as_its_iso_639_1_code(language: Language) -> None:
     assert language_pack(language).code == language
+
+
+def test_a_language_without_phrasing_leaves_the_acknowledgements_to_the_router() -> None:
+    assert language_pack("en").phrasing is None
+
+
+def test_a_forbidden_pattern_that_is_no_regular_expression_is_refused() -> None:
+    with pytest.raises(ValidationError, match="not a regular expression"):
+        _ = PhrasingWording(prompt="Acknowledge.", warm_up="Hello.", forbidden=("(unclosed",))

@@ -179,7 +179,7 @@ def _cancel_synthesis(shell: _Shell, order: CancelSynthesis) -> None:
 async def _forward(mouth: Mouth, shell: _Shell, command: Forward) -> None:
     if command.pieces > 1:
         logger.info("joined %d pieces said with pauses", command.pieces)
-    shell.acknowledgement = mouth.acknowledgement(command.text) if command.acknowledging else None
+    shell.acknowledgement = await mouth.acknowledgement(command.text) if command.acknowledging else None
     sentence = shell.acknowledgement[0] if shell.acknowledgement else None
     mouth.telemetry(forwarded(shell.trace, mouth.clock(), command, mouth.understood(command.text), sentence))
     await mouth.assistant.prompt(

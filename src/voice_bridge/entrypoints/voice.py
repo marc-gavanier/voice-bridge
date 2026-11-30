@@ -26,6 +26,12 @@ from voice_bridge.configuration.settings import (
     SubsonicSourceSettings,
 )
 from voice_bridge.configuration.telemetry import exports_telemetry, run_attributes
+from voice_bridge.entrypoints.acknowledgement import (
+    Acknowledging,
+    PhrasingWiring,
+    SwitchedAcknowledgement,
+    switch_acknowledgement,
+)
 from voice_bridge.entrypoints.input_processing import Processed, Unprocessed, chosen_input
 from voice_bridge.entrypoints.recording import chosen_recording
 from voice_bridge.entrypoints.telemetry import ChosenTelemetry, chosen_telemetry
@@ -100,6 +106,7 @@ from voice_bridge.features.speaking.abilities.acknowledge.implementation.acknowl
     Clips,
     record_acknowledgements,
 )
+from voice_bridge.features.speaking.abilities.acknowledge.implementation.claude_code import environment_of
 from voice_bridge.features.speaking.abilities.acknowledge.implementation.clip_cache import CachedVoice
 from voice_bridge.features.speaking.abilities.announce.domain.wording import Wording
 from voice_bridge.features.speaking.abilities.announce.implementation.announce import (
@@ -615,6 +622,7 @@ class _Parts:
     target: OpenAICompatibleSpeech
     cache_directory: Path
     revoicing: anyio.CancelScope
+    acknowledging: Acknowledging
 
 
 def _mouth_of(base: Mouth, parts: _Parts) -> Mouth:
@@ -622,7 +630,7 @@ def _mouth_of(base: Mouth, parts: _Parts) -> Mouth:
         base,
         voice=partial(voice_streamed, parts.engine),
         recordings=parts.recordings,
-        acknowledgement=parts.clips,
+        acknowledgement=SwitchedAcknowledgement(acknowledging=parts.acknowledging, clips=parts.clips),
         announcement=parts.announcements,
         voice_lost=parts.announcements.voice_lost,
         hold_music=parts.hold_music,
@@ -803,12 +811,44 @@ async def _rebuild_voice(tunable: _Tunable, running: Settings, settings: Setting
             return settings, False
 
 
+def _route_of(understanding: Understanding) -> Callable[[str], str | None]:
+    def route_of(words: str) -> str | None:
+        route = understanding(words).route
+        return None if route is None else understanding.routes[route].name
+
+    return route_of
+
+
+def _phrasing_wiring(tunable: _Tunable) -> PhrasingWiring:
+    parts = tunable.kit.parts
+
+    async def voice(sentence: str) -> bytes | None:
+        return await voice_of(parts.engine, sentence)
+
+    return PhrasingWiring(
+        voice=voice,
+        route_of=_route_of(tunable.kit.understanding),
+        telemetry=tunable.kit.telemetry,
+        wording=tunable.kit.language.phrasing,
+        environment=environment_of(os.environ),
+    )
+
+
+async def _rebuild_acknowledgement(tunable: _Tunable, running: Settings, settings: Settings) -> None:
+    if running.acknowledgement == settings.acknowledgement:
+        return
+    await switch_acknowledgement(
+        tunable.kit.parts.acknowledging, settings.acknowledgement, _phrasing_wiring(tunable), tunable.tasks
+    )
+
+
 async def _rebuild(tunable: _Tunable, running: Settings, settings: Settings) -> Settings:
     _rebuild_echo_filter(tunable, running, settings)
     _rebuild_hold_music(tunable, running, settings)
     _rebuild_recordings(tunable, running, settings)
     taken, swapped = await _rebuild_voice(tunable, running, settings)
     await _rebuild_telemetry(tunable, running, taken)
+    await _rebuild_acknowledgement(tunable, running, taken)
     if swapped or hold_music_changed(running, taken) or running.clips != taken.clips:
         await _send_rebuilt(tunable)
     return taken
@@ -872,6 +912,7 @@ class _Hearing:
     understanding: Understanding
     language: LanguagePack
     orders: DirectOrders
+    acknowledging: Acknowledging
 
     async def heard(self, each: Heard) -> None:
         await _route(each, self.events, self.utterances, self.running.settings.end_of_turn.silence, self.player)
@@ -882,6 +923,8 @@ class _Hearing:
         stops = meaning is not None and meaning.stops
         answered = meaning is not None and meaning.answers
         approving = not noise and approves(text, self.language.approvals)
+        if not noise and ordered is None:
+            self.acknowledging.anticipate(text)
         await self.events.send(
             Transcribed(
                 ordered=ordered,
@@ -974,7 +1017,7 @@ def _base_mouth(settings: Settings, side: AssistantSide, kit: _Kit) -> Mouth:
         ),
         rate=kit.rate,
         clock=anyio.current_time,
-        acknowledgement=parts.clips,
+        acknowledgement=SwitchedAcknowledgement(acknowledging=parts.acknowledging, clips=parts.clips),
         understood=_interpreting(understanding),
         announcement=parts.announcements,
         voice_lost=parts.announcements.voice_lost,
@@ -1029,6 +1072,7 @@ async def converse(
     orders = _direct_orders(settings, language, tools, watch)
     telemetry = _SwitchedTelemetry(current=_telemetry_of(settings, language))
     running = _Running(settings=settings)
+    acknowledging = Acknowledging()
     hearing = _Hearing(
         events=events_in,
         utterances=utterances_in,
@@ -1037,6 +1081,7 @@ async def converse(
         understanding=understanding,
         language=language,
         orders=orders,
+        acknowledging=acknowledging,
     )
 
     async with (
@@ -1071,6 +1116,7 @@ async def converse(
             target=engine,
             cache_directory=settings.cache_directory,
             revoicing=anyio.CancelScope(),
+            acknowledging=acknowledging,
         )
         kit = _Kit(
             language=language,
@@ -1116,4 +1162,5 @@ async def converse(
         _ = tasks.start_soon(_take_orders, settings.local_control, events_in)
         _ = tasks.start_soon(partial(watch_tools, watch, address=None))
         _ = tasks.start_soon(_greet, tunable, greeting)
+        await switch_acknowledgement(acknowledging, settings.acknowledgement, _phrasing_wiring(tunable), tasks)
         task_status.started(partial(_retune, tunable))

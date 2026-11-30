@@ -6,6 +6,7 @@ from voice_bridge.configuration.language import language_pack
 from voice_bridge.configuration.settings import Language
 from voice_bridge.features.hearing.domain.approval import approves
 from voice_bridge.features.hearing.domain.noise import Hallucinations, is_noise
+from voice_bridge.features.speaking.abilities.acknowledge.domain.phrase import PhraseRefused, PhraseRules, checked
 
 type RouteOf = Callable[[Language, str], str]
 
@@ -223,3 +224,55 @@ def test_french_words_of_approval_approve(words: str) -> None:
 @pytest.mark.parametrize("words", ["Non.", "Attends.", "Ou alors…", "Stop.", "Oui, mais non.", "Vas-y."])
 def test_french_words_that_say_more_do_not_approve(words: str) -> None:
     assert not approves(words, language_pack("fr").approvals)
+
+
+def french_phrase(phrase: str) -> str | PhraseRefused:
+    phrasing = language_pack("fr").phrasing
+    assert phrasing is not None
+    return checked(phrase, PhraseRules(most_words=6, forbidden=phrasing.forbidden), last=None)
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Oui, je t'entends bien.",
+        "Super, je t'écoute.",
+        "Parfait, je te suis.",
+        "Je t\N{RIGHT SINGLE QUOTATION MARK}écoute, continue.",
+        "J'ai bien compris.",
+        "C'est noté.",
+        "Bien reçu.",
+        "D'accord, vas-y.",
+        "Pas de souci, je reste là.",
+    ],
+)
+def test_french_says_a_written_acknowledgement_that_promises_nothing(phrase: str) -> None:
+    assert french_phrase(phrase) == phrase
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Bien reçu, je transmets.",
+        "Je m'en occupe.",
+        "Bien reçu, je regarde ça.",
+        "D'accord, j'arrête.",
+        "C'est noté, on part sur le 44 !",
+        "Je n'ai pas dit ça, désolé.",
+        "Pardon, je ralentis.",
+        "Bien compris, je garde celle-ci.",
+        "Compris, je vérifie tout de suite.",
+        "À bientôt !",
+        "Je suis ton assistant.",
+        "OK, compris.",
+        "Stop, compris.",
+    ],
+)
+def test_french_refuses_a_written_acknowledgement_that_promises_stops_or_speaks_of_itself(phrase: str) -> None:
+    assert isinstance(french_phrase(phrase), PhraseRefused)
+
+
+def test_french_tells_the_model_to_promise_nothing() -> None:
+    phrasing = language_pack("fr").phrasing
+    assert phrasing is not None
+    assert "ne promets aucune action" in phrasing.prompt

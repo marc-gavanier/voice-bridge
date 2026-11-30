@@ -786,6 +786,89 @@ class UnderstandingSettings(Section):
     )
 
 
+type Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
+
+class ClaudeCodePhrasingSettings(Section):
+    model: ClaudeModel = Field(
+        default="haiku",
+        description="The model that writes the acknowledgements, an alias such as `haiku` or a full name.",
+    )
+    effort: Effort = Field(default="low", description="The effort of that model, with its thinking turned off.")
+    executable: str = Field(
+        default="claude",
+        description=(
+            "The Claude Code program, found on the `PATH` and run as it is, logged in to a Claude subscription: "
+            "a session that an API key would pay for is refused, and no key or token is ever given to it."
+        ),
+    )
+    turns: PositiveInt = Field(
+        default=5,
+        description=(
+            "How many acknowledgements a Claude Code session writes before a spare one, already warmed by a "
+            "first turn, takes over, so that what it wrote before weighs little on what it writes next."
+        ),
+    )
+    timeout: PositiveFloat = Field(
+        default=15.0,
+        description="Seconds a session has to answer, its first turn included, before it is ended and replaced.",
+    )
+    retry: PositiveFloat = Field(
+        default=30.0, description="Seconds before a session that could not start or warm up is tried again."
+    )
+
+
+class RouterAcknowledgementSettings(Section):
+    adapter: Literal["router"] = Field(
+        default="router",
+        description="The sentences of the language, chosen by the routes of their meaning (ADR-010, ADR-025).",
+    )
+
+
+class ClaudeCodeAcknowledgementSettings(Section):
+    adapter: Literal["claude_code"] = Field(
+        default="claude_code",
+        description=(
+            "A short sentence written by a Claude model through Claude Code, asked as soon as your first "
+            "words are transcribed; the router's sentence is said instead when it comes late, fails or breaks "
+            "a rule of the acknowledgements (ADR-070)."
+        ),
+    )
+    wait: NonNegativeFloat = Field(
+        default=0.6,
+        description=(
+            "Seconds your words wait, once they are ready to reach Claude, for the written sentence to be "
+            "voiced, before the router's sentence is said instead; your words reach Claude that much later "
+            "at most."
+        ),
+    )
+    most_words: PositiveInt = Field(default=6, description="The most words a written sentence may hold.")
+    routed: tuple[str, ...] = Field(
+        default=("stop", "end"),
+        description="The routes whose words always get the router's sentence, never a written one.",
+    )
+    claude_code: ClaudeCodePhrasingSettings = Field(
+        default=ClaudeCodePhrasingSettings(),
+        description="The Claude Code adapter's settings.",
+        json_schema_extra=_without_default,
+    )
+
+
+def _acknowledgement_adapter(value: object) -> object:
+    match value:
+        case {"adapter": object() as adapter}:
+            return adapter
+        case _:
+            return getattr(value, "adapter", "router")
+
+
+type AcknowledgementSettings = Annotated[
+    Annotated[RouterAcknowledgementSettings, Tag("router")]
+    | Annotated[ClaudeCodeAcknowledgementSettings, Tag("claude_code")],
+    Discriminator(_acknowledgement_adapter),
+]
+
+
 class OpenTelemetrySettings(Section):
     directory: Path = Field(
         default=user_state_path(APP_NAME) / "telemetry",
@@ -1225,6 +1308,14 @@ class Settings(BaseSettings):
     understanding: UnderstandingSettings = Field(
         default=UnderstandingSettings(),
         description="What routes the acknowledgements and detects a stop by meaning.",
+        json_schema_extra=_without_default,
+    )
+    acknowledgement: AcknowledgementSettings = Field(
+        default=RouterAcknowledgementSettings(),
+        description=(
+            "What says the short acknowledgement after your words: `router`, the default, or `claude_code`, "
+            "which has a Claude model write it and falls back on the router."
+        ),
         json_schema_extra=_without_default,
     )
     assistant: AssistantSettings = Field(

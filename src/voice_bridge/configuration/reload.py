@@ -182,6 +182,7 @@ def tuned(running: Settings, loaded: Settings) -> Settings:
             "voice_activity": _voice_activity(running.voice_activity, loaded.voice_activity),
             "end_of_turn": _end_of_turn(running.end_of_turn, loaded.end_of_turn),
             "echo_filter": loaded.echo_filter,
+            "acknowledgement": loaded.acknowledgement,
             "input_processing": _input_processing(running.input_processing, loaded.input_processing),
             "hold_music": _hold_music(running.hold_music, loaded.hold_music),
             "tool_sound": _tool_sound(running.tool_sound, loaded.tool_sound),

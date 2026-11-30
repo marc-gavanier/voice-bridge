@@ -28,6 +28,7 @@ from voice_bridge.features.conversation.abilities.hold_conversation.implementati
 )
 from voice_bridge.features.conversation.domain.turn_trace import (
     Acknowledged,
+    AcknowledgementChosen,
     AudioStalled,
     Counted,
     FinishedTurn,
@@ -79,6 +80,26 @@ UNROUTED_QUESTION = Forwarded(
     at=2.0,
 )
 ACKNOWLEDGED = Acknowledged(sentence="Voyons.", words="Où en est-on ?", at=2.5)
+PHRASED = AcknowledgementChosen(
+    words="Où en est-on ?",
+    sentence="Je t'écoute.",
+    source="phrased",
+    reason=None,
+    phrasing=0.6,
+    voicing=0.3,
+    waited=0.2,
+    at=2.4,
+)
+LATE = AcknowledgementChosen(
+    words="Où en est-on ?",
+    sentence=None,
+    source="routed",
+    reason="late",
+    phrasing=None,
+    voicing=None,
+    waited=0.5,
+    at=2.4,
+)
 
 
 @dataclass(frozen=True)
@@ -108,17 +129,19 @@ def exported() -> Exported:
     return Exported(telemetry=telemetry, spans=spans, metrics=metrics, logs=logs)
 
 
-def logged(exported: Exported, *reports: Forwarded | Acknowledged) -> list[ReadableLogRecord]:
+def logged(exported: Exported, *reports: Forwarded | Acknowledged | AcknowledgementChosen) -> list[ReadableLogRecord]:
     _ = [exported.telemetry(report) for report in reports]
     return list(exported.logs.get_finished_logs())
 
 
-def event_of(exported: Exported, report: Forwarded | Acknowledged) -> tuple[str | None, int | None]:
+def event_of(
+    exported: Exported, report: Forwarded | Acknowledged | AcknowledgementChosen
+) -> tuple[str | None, int | None]:
     record = logged(exported, report)[0].log_record
     return record.event_name, record.timestamp
 
 
-def attributes_of(exported: Exported, report: Forwarded | Acknowledged) -> dict[str, object]:
+def attributes_of(exported: Exported, report: Forwarded | Acknowledged | AcknowledgementChosen) -> dict[str, object]:
     return dict(logged(exported, report)[0].log_record.attributes or {})
 
 
@@ -261,6 +284,30 @@ def test_an_acknowledgement_played_tells_its_sentence_and_the_words_it_answers(e
     assert attributes_of(exported, ACKNOWLEDGED) == {
         "voice_bridge.acknowledgement.sentence": "Voyons.",
         "voice_bridge.utterance.text": "Où en est-on ?",
+    }
+
+
+def test_an_acknowledgement_chosen_is_one_event_at_the_time_it_was_chosen(exported: Exported) -> None:
+    assert event_of(exported, PHRASED) == ("voice_bridge.acknowledgement.chosen", round(2.4 * NANOSECONDS))
+
+
+def test_an_acknowledgement_chosen_tells_its_source_and_how_long_each_step_took(exported: Exported) -> None:
+    assert attributes_of(exported, PHRASED) == {
+        "voice_bridge.utterance.text": "Où en est-on ?",
+        "voice_bridge.acknowledgement.source": "phrased",
+        "voice_bridge.acknowledgement.wait.duration": 0.2,
+        "voice_bridge.acknowledgement.sentence": "Je t'écoute.",
+        "voice_bridge.acknowledgement.phrasing.duration": 0.6,
+        "voice_bridge.acknowledgement.voicing.duration": 0.3,
+    }
+
+
+def test_an_acknowledgement_left_to_the_router_tells_why_and_leaves_out_what_never_happened(exported: Exported) -> None:
+    assert attributes_of(exported, LATE) == {
+        "voice_bridge.utterance.text": "Où en est-on ?",
+        "voice_bridge.acknowledgement.source": "routed",
+        "voice_bridge.acknowledgement.wait.duration": 0.5,
+        "voice_bridge.acknowledgement.reason": "late",
     }
 
 

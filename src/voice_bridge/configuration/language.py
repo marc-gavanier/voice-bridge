@@ -1,8 +1,9 @@
+import re
 import tomllib
 from importlib.resources import files
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Annotated, ClassVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -22,6 +23,21 @@ class AcknowledgementRoute(_Strict):
     stops: bool = False
     greets: bool = False
     answers: bool = False
+
+
+def _a_pattern(pattern: str) -> str:
+    try:
+        _ = re.compile(pattern)
+    except re.PatternError as error:
+        message = f"{pattern!r} is not a regular expression: {error}"
+        raise ValueError(message) from error
+    return pattern
+
+
+class PhrasingWording(_Strict):
+    prompt: str
+    warm_up: str
+    forbidden: tuple[Annotated[str, AfterValidator(_a_pattern)], ...]
 
 
 class AgentAnnouncements(_Strict):
@@ -60,6 +76,7 @@ class LanguagePack(_Strict):
     hallucination_prefixes: tuple[str, ...]
     approvals: frozenset[str]
     orders: dict[str, tuple[str, ...]]
+    phrasing: PhrasingWording | None = None
     instructions: str
 
     @property

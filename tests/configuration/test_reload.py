@@ -181,6 +181,16 @@ def test_a_new_echo_filter_adapter_is_applied_with_its_rules() -> None:
     )
 
 
+def test_a_new_acknowledgement_adapter_is_applied_with_its_settings() -> None:
+    reload = changed("", '[acknowledgement]\nadapter = "claude_code"\n[acknowledgement.claude_code]\nmodel = "sonnet"')
+    assert {"acknowledgement.adapter", "acknowledgement.claude_code.model"} <= set(reload.applied)
+    assert reload.restart == ()
+
+
+def test_the_acknowledgement_goes_back_to_the_router() -> None:
+    assert changed('[acknowledgement]\nadapter = "claude_code"', "").settings.acknowledgement.adapter == "router"
+
+
 def test_the_ducking_is_applied() -> None:
     reload = changed("", "[ducking]\nlowered = 0.2\ndrop = 0.2\nfade = 8.0\nquiet = 1.0\nrise = 1.0")
     assert reload.applied == ("ducking.drop", "ducking.fade", "ducking.lowered", "ducking.quiet", "ducking.rise")

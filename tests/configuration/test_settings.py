@@ -9,6 +9,9 @@ from pydantic import HttpUrl, JsonValue, ValidationError
 
 from voice_bridge.configuration.settings import (
     LANGUAGES,
+    AcknowledgementSettings,
+    ClaudeCodeAcknowledgementSettings,
+    ClaudeCodePhrasingSettings,
     ClaudeCodeSettings,
     CommandSheetsSettings,
     CompletionSheetSettings,
@@ -37,6 +40,7 @@ from voice_bridge.configuration.settings import (
     RapidfuzzEchoFilterSettings,
     RecordingFilesSettings,
     RecordingSettings,
+    RouterAcknowledgementSettings,
     Settings,
     SileroSettings,
     SmartTurnEndOfTurnSettings,
@@ -819,6 +823,50 @@ def test_the_routing_threshold_stays_in_the_understanding_section(tmp_path: Path
     path = tmp_path / "config.toml"
     _ = path.write_text(MINIMAL + "[understanding]\nthreshold = 0.65\n", encoding="utf-8")
     assert load_settings(path).understanding.threshold == 0.65
+
+
+def acknowledgement_of(tmp_path: Path, sections: str) -> AcknowledgementSettings:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[acknowledgement]\n" + sections, encoding="utf-8")
+    return load_settings(path).acknowledgement
+
+
+def test_the_router_says_the_acknowledgements_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).acknowledgement == RouterAcknowledgementSettings()
+
+
+def test_claude_code_writes_the_acknowledgements_when_chosen(tmp_path: Path) -> None:
+    assert acknowledgement_of(tmp_path, 'adapter = "claude_code"\n') == ClaudeCodeAcknowledgementSettings()
+
+
+def test_claude_code_writes_the_acknowledgements_with_haiku_by_default() -> None:
+    assert (ClaudeCodePhrasingSettings().model, ClaudeCodePhrasingSettings().effort) == ("haiku", "low")
+
+
+def test_the_words_of_a_stop_or_an_end_keep_the_routers_acknowledgement_by_default() -> None:
+    assert ClaudeCodeAcknowledgementSettings().routed == ("stop", "end")
+
+
+def test_the_settings_of_claude_codes_acknowledgements_come_from_its_sections(tmp_path: Path) -> None:
+    sections = 'adapter = "claude_code"\nwait = 0.4\n[acknowledgement.claude_code]\nmodel = "claude-haiku-5-5"\n'
+    assert acknowledgement_of(tmp_path, sections) == ClaudeCodeAcknowledgementSettings(
+        wait=0.4, claude_code=ClaudeCodePhrasingSettings(model="claude-haiku-5-5")
+    )
+
+
+def test_claude_codes_settings_with_the_router_stop_the_start(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="wait"):
+        _ = acknowledgement_of(tmp_path, 'adapter = "router"\nwait = 0.4\n')
+
+
+def test_an_acknowledgement_model_read_as_an_option_stops_the_start() -> None:
+    with pytest.raises(ValidationError, match="model"):
+        _ = ClaudeCodePhrasingSettings(model="--dangerously-skip-permissions")
+
+
+def test_an_unknown_acknowledgement_adapter_stops_the_start(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="ollama"):
+        _ = acknowledgement_of(tmp_path, 'adapter = "ollama"\n')
 
 
 def echo_filter_of(tmp_path: Path, section: str) -> EchoFilterSettings:

@@ -77,11 +77,23 @@ class Acknowledged:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class AcknowledgementChosen:
+    words: str
+    sentence: str | None
+    source: str
+    reason: str | None
+    phrasing: float | None
+    voicing: float | None
+    waited: float
+    at: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class AudioStalled:
     waited: float
 
 
-type Report = FinishedTurn | Counted | Forwarded | Acknowledged | AudioStalled
+type Report = FinishedTurn | Counted | Forwarded | Acknowledged | AcknowledgementChosen | AudioStalled
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

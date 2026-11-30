@@ -6,3 +6,7 @@ if TYPE_CHECKING:
 
 class Draw(Protocol):
     def __call__(self, sentences: Sequence[str], /) -> str: ...
+
+
+class Phrasing(Protocol):
+    async def __call__(self, words: str, /) -> str | None: ...

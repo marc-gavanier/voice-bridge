@@ -123,7 +123,7 @@ class Clips:
     question: tuple[str, bytes] | None
     statement: tuple[str, bytes] | None
 
-    def __call__(self, words: str) -> tuple[str, bytes] | None:
+    async def __call__(self, words: str) -> tuple[str, bytes] | None:
         return self.question if words.endswith("?") else self.statement
 
 

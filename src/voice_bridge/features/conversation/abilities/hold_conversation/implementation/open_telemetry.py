@@ -16,6 +16,7 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
 from voice_bridge.features.conversation.domain.turn_trace import (
     Acknowledged,
+    AcknowledgementChosen,
     AudioStalled,
     Counted,
     FinishedTurn,
@@ -80,6 +81,21 @@ def _forwarded_attributes(report: Forwarded, to_epoch: Callable[[float], int]) -
         **fallback,
         "voice_bridge.route.ranking": [{"route": name, "score": score} for name, score in understood.ranking],
         **acknowledgement,
+    }
+
+
+def _chosen_attributes(report: AcknowledgementChosen) -> dict[str, AttributeValue]:
+    optional = {
+        "voice_bridge.acknowledgement.sentence": report.sentence,
+        "voice_bridge.acknowledgement.reason": report.reason,
+        "voice_bridge.acknowledgement.phrasing.duration": report.phrasing,
+        "voice_bridge.acknowledgement.voicing.duration": report.voicing,
+    }
+    return {
+        "voice_bridge.utterance.text": report.words,
+        "voice_bridge.acknowledgement.source": report.source,
+        "voice_bridge.acknowledgement.wait.duration": report.waited,
+        **{key: value for key, value in optional.items() if value is not None},
     }
 
 
@@ -171,6 +187,8 @@ class OpenTelemetry:
                     at,
                     {"voice_bridge.acknowledgement.sentence": sentence, "voice_bridge.utterance.text": words},
                 )
+            case AcknowledgementChosen(at=at):
+                self._event(f"{NAME}.acknowledgement.chosen", at, _chosen_attributes(report))
             case AudioStalled(waited=waited):
                 self.stalls.record(waited)
             case _:

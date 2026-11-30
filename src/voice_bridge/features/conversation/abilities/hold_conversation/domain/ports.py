@@ -26,7 +26,7 @@ class Interpreter(Protocol):
 
 
 class Acknowledgement(Protocol):
-    def __call__(self, words: str) -> tuple[str, bytes] | None: ...
+    async def __call__(self, words: str) -> tuple[str, bytes] | None: ...
 
 
 class Announcement(Protocol):

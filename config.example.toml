@@ -36,6 +36,9 @@ device = "auto"
 [echo_filter]
 adapter = "rapidfuzz"
 
+[acknowledgement]
+adapter = "router"
+
 [understanding]
 adapter = "onnx"
 
