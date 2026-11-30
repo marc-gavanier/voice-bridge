@@ -1,5 +1,6 @@
 import os
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
@@ -26,22 +27,24 @@ class GioLaunch:
     program: str = GIO
 
     async def launch(self, launch: Launch, /) -> Outcome:
-        try:
-            with anyio.fail_after(self.timeout):
-                ended = await anyio.run_process(
-                    gio_argv(self.program, launch),
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
-                    check=False,
-                    start_new_session=True,
-                    env={**os.environ, **self.environment},
-                )
-        except TimeoutError:
-            return Failed(reason="gio did not answer in time")
-        except OSError as error:
-            return Failed(reason=f"gio cannot be run: {error}")
-        if ended.returncode != 0:
-            said = ended.stderr.decode(errors="replace").strip()
-            return Failed(reason=said or f"gio launch ended with code {ended.returncode}")
+        with tempfile.TemporaryFile() as errors:
+            try:
+                with anyio.fail_after(self.timeout):
+                    ended = await anyio.run_process(
+                        gio_argv(self.program, launch),
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=errors,
+                        check=False,
+                        start_new_session=True,
+                        env={**os.environ, **self.environment},
+                    )
+            except TimeoutError:
+                return Failed(reason="gio did not answer in time")
+            except OSError as error:
+                return Failed(reason=f"gio cannot be run: {error}")
+            if ended.returncode != 0:
+                _ = errors.seek(0)
+                said = errors.read().decode(errors="replace").strip()
+                return Failed(reason=said or f"gio launch ended with code {ended.returncode}")
         return Done(value=None)

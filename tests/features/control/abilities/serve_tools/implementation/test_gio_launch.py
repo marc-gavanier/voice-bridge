@@ -56,6 +56,15 @@ async def test_a_launch_that_succeeds_is_done(tmp_path: Path) -> None:
     ) == Done(value=None)
 
 
+async def test_a_launch_is_done_once_gio_ends_while_the_application_it_started_keeps_its_error_stream(
+    tmp_path: Path,
+) -> None:
+    gio = program(
+        tmp_path, "import subprocess; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(10)'])"
+    )
+    assert await GioLaunch(environment={}, timeout=2.0, program=gio).launch(SONG) == Done(value=None)
+
+
 async def test_a_launch_gio_refuses_says_what_gio_said(tmp_path: Path) -> None:
     gio = program(tmp_path, "sys.stderr.write('gio: file not found\\n'); sys.exit(1)")
     assert await GioLaunch(environment={}, timeout=5.0, program=gio).launch(SONG) == Failed(
