@@ -1,3 +1,4 @@
+import math
 import wave
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field, replace
@@ -17,7 +18,7 @@ from voice_bridge.features.hearing.abilities.listen.domain.heard import (
 )
 from voice_bridge.features.hearing.abilities.listen.domain.ports import VoiceDetector
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing
-from voice_bridge.features.hearing.abilities.listen.implementation.listen import Ears, advance, listen
+from voice_bridge.features.hearing.abilities.listen.implementation.listen import Ears, Tuning, advance, listen, tuned
 from voice_bridge.features.hearing.domain.utterance import NOTHING_HEARD, Dismissed, Listening, UtteranceRules
 
 RATE = 48000
@@ -135,13 +136,65 @@ async def ticks_of(ticks: list[Tick]) -> AsyncIterator[Received | None]:
         yield tick
 
 
+async def listened(*tunings: Tuning, more_to_come: bool) -> list[Heard]:
+    sent, received = anyio.create_memory_object_stream[Heard](math.inf)
+    tuning, tuned_in = anyio.create_memory_object_stream[Tuning](math.inf)
+    async with received, tuned_in:
+        async with sent, tuning:
+            for each in tunings:
+                tuning.send_nowait(each)
+            if not more_to_come:
+                tuning.close()
+            await listen(EARS, ticks_of(speech_ticks()), sent.send, lambda: 0.0, tuned_in)
+        return [each async for each in received]
+
+
 @pytest.mark.anyio
 async def test_listening_reports_what_it_hears() -> None:
-    sent, received = anyio.create_memory_object_stream[Heard](1000)
-    async with sent, received:
-        await listen(EARS, ticks_of(speech_ticks()), sent.send, clock=lambda: 0.0)
-        first = received.receive_nowait()
-    assert isinstance(first, VoiceStarted)
+    assert isinstance((await listened(more_to_come=True))[0], VoiceStarted)
+
+
+DEAF = Tuning(voicing=Voicing(volume_threshold=math.inf, probability=0.5), rules=RULES, turn_threshold=None)
+HEARING = Tuning(voicing=ANY_VOLUME, rules=RULES, turn_threshold=None)
+
+
+@pytest.mark.anyio
+async def test_a_tuning_received_before_a_frame_applies_to_it() -> None:
+    assert await listened(DEAF, more_to_come=False) == []
+
+
+@pytest.mark.anyio
+async def test_the_latest_tuning_received_applies() -> None:
+    assert isinstance((await listened(DEAF, HEARING, more_to_come=False))[0], VoiceStarted)
+
+
+LONGER_RULES = replace(RULES, silence=1.2)
+
+
+def test_a_tuning_sets_the_voicing() -> None:
+    assert tuned(EARS, DEAF).voicing == DEAF.voicing
+
+
+def test_a_tuning_sets_the_rules() -> None:
+    assert tuned(EARS, replace(HEARING, rules=LONGER_RULES)).rules == LONGER_RULES
+
+
+def threshold_of(ears: Ears) -> float:
+    assert ears.turn is not None
+    return ears.turn.threshold
+
+
+def test_a_tuning_sets_the_threshold_of_the_turn() -> None:
+    assert threshold_of(tuned(ears_judging(0.9), replace(HEARING, turn_threshold=0.8))) == 0.8
+
+
+def test_a_tuning_without_a_threshold_keeps_the_turn() -> None:
+    judging = ears_judging(0.9)
+    assert tuned(judging, HEARING).turn == judging.turn
+
+
+def test_a_tuning_gives_no_turn_to_ears_without_one() -> None:
+    assert tuned(EARS, replace(HEARING, turn_threshold=0.8)).turn is None
 
 
 def test_a_sound_too_short_to_be_an_utterance_is_reported_as_dismissed() -> None:

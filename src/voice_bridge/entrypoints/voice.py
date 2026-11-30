@@ -54,7 +54,7 @@ from voice_bridge.features.hearing.abilities.listen.domain.heard import (
     VoiceStarted,
 )
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing
-from voice_bridge.features.hearing.abilities.listen.implementation.listen import Ears, listen
+from voice_bridge.features.hearing.abilities.listen.implementation.listen import Ears, Tuning, listen
 from voice_bridge.features.hearing.abilities.listen.implementation.silero import SileroDetector, load_silero
 from voice_bridge.features.hearing.abilities.listen.implementation.smart_turn import completion, load_session
 from voice_bridge.features.hearing.abilities.transcribe.domain.own_words import EchoRules
@@ -504,6 +504,7 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
     frames_in, frames_out = anyio.create_memory_object_stream[Frame](math.inf)
     utterances_in, utterances_out = anyio.create_memory_object_stream[bytes](math.inf)
     recording = chosen_recording(settings.recording, transport.rate, anyio.current_time, time.time)
+    tunings_in, tunings_out = anyio.create_memory_object_stream[Tuning](math.inf)
     echo_filter = _echo_filter(settings)
     transcription = await _transcription(settings, language, transport.rate, echo_filter)
     player = Player(clock=anyio.current_time, reference=recording.played, mix=_mix(settings.tool_sound, transport.rate))
@@ -549,6 +550,8 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         utterances_in,
         utterances_out,
         recording,
+        tunings_in,
+        tunings_out,
         openai_speech(
             _speech_setup(settings, language, transport.rate), FfmpegEffects(speed=settings.post_processing.speed)
         ) as engine,
@@ -621,7 +624,12 @@ async def converse(settings: Settings, language: LanguagePack, side: AssistantSi
         _ = tasks.start_soon(recording.keep)
         _ = tasks.start_soon(_relay_tools, settings.tool_sound, transport.rate, player.channel(Layer.TOOLS), events_in)
         _ = tasks.start_soon(
-            listen, _ears(settings, transport.rate), with_pauses(frames_out, PATIENCE), heard, anyio.current_time
+            listen,
+            _ears(settings, transport.rate),
+            with_pauses(frames_out, PATIENCE),
+            heard,
+            anyio.current_time,
+            tunings_out,
         )
         _ = tasks.start_soon(transcribe_utterances, transcription, utterances_out, transcribed)
         _ = tasks.start_soon(hold_conversation, mouth, events_out, events_in.clone())

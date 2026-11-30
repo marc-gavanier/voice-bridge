@@ -1,5 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
+
+import anyio
 
 from voice_bridge.features.hearing.abilities.listen.domain.heard import Heard, Turn, heard_frame, paused
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing, is_voiced
@@ -8,6 +10,8 @@ from voice_bridge.libraries.audio.pcm import duration, level
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterable, Awaitable, Callable
+
+    from anyio.streams.memory import MemoryObjectReceiveStream
 
     from voice_bridge.features.hearing.abilities.listen.domain.ports import Sound, VoiceDetector
 
@@ -19,6 +23,31 @@ class Ears:
     rules: UtteranceRules
     rate: int
     turn: Turn | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Tuning:
+    voicing: Voicing
+    rules: UtteranceRules
+    turn_threshold: float | None
+
+
+def _turn(turn: Turn | None, threshold: float | None) -> Turn | None:
+    if turn is None or threshold is None:
+        return turn
+    return replace(turn, threshold=threshold)
+
+
+def tuned(ears: Ears, tuning: Tuning) -> Ears:
+    return replace(ears, voicing=tuning.voicing, rules=tuning.rules, turn=_turn(ears.turn, tuning.turn_threshold))
+
+
+def _latest(ears: Ears, tunings: MemoryObjectReceiveStream[Tuning]) -> Ears:
+    try:
+        tuning = tunings.receive_nowait()
+    except anyio.WouldBlock, anyio.EndOfStream:
+        return ears
+    return _latest(tuned(ears, tuning), tunings)
 
 
 def _frame(ears: Ears, sound: Sound) -> Frame:
@@ -41,9 +70,12 @@ async def listen(
     ticks: AsyncIterable[Sound | None],
     report: Callable[[Heard], Awaitable[None]],
     clock: Callable[[], float],
+    tunings: MemoryObjectReceiveStream[Tuning],
 ) -> None:
     state = NOTHING_HEARD
+    current = ears
     async for tick in ticks:
-        state, heard = advance(ears, state, tick, clock())
+        current = _latest(current, tunings)
+        state, heard = advance(current, state, tick, clock())
         for each in heard:
             await report(each)
