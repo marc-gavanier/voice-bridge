@@ -21,6 +21,11 @@ voice_probability = 0.5
 [end_of_turn]
 adapter = "silence"
 
+[input_processing]
+adapter = "none"
+reference_delay = 0.5
+jitter = 0.06
+
 [speech_recognition]
 adapter = "faster_whisper"
 

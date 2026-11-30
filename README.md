@@ -53,7 +53,7 @@ flowchart LR
 ```
 
 1. **Your Mumble app** sends your voice to a Mumble server.
-2. **The bridge** listens to one person only: the user whose client certificate matches `transport.mumble.speaker_certificate_hash`. A sound counts as voice when it is loud enough and [Silero VAD](https://github.com/snakers4/silero-vad) recognises speech in it, so a loud noise alone is neither transcribed nor taken for an interruption. Silero's model, 2 MB, is downloaded from its repository at a pinned commit and checked against its SHA-256 on first start. About 0.8 s of silence ends a sentence; with `smart_turn` as `end_of_turn.adapter`, [Smart Turn](https://github.com/pipecat-ai/smart-turn) judges from the audio after a 0.2 s pause whether you have finished: it ends the sentence there when you have, and waits up to 2 s of silence when you have not.
+2. **The bridge** listens to one person only: the user whose client certificate matches `transport.mumble.speaker_certificate_hash`. A sound counts as voice when it is loud enough and [Silero VAD](https://github.com/snakers4/silero-vad) recognises speech in it, so a loud noise alone is neither transcribed nor taken for an interruption. Before that, with `livekit` as `input_processing.adapter`, WebRTC's echo canceller takes out of what is heard the bridge's own sound coming back through the phone's microphone, set against what the bridge played `input_processing.reference_delay` earlier, so that its echo is not taken for your voice ([ADR-064](docs/decisions/ADR-064-the-sound-heard-goes-through-an-input-processing-stage-and-cancelling-the-echo-is-its-first-adapter.md)). Silero's model, 2 MB, is downloaded from its repository at a pinned commit and checked against its SHA-256 on first start. About 0.8 s of silence ends a sentence; with `smart_turn` as `end_of_turn.adapter`, [Smart Turn](https://github.com/pipecat-ai/smart-turn) judges from the audio after a 0.2 s pause whether you have finished: it ends the sentence there when you have, and waits up to 2 s of silence when you have not.
 3. **Whisper**, through [faster-whisper](https://github.com/SYSTRAN/faster-whisper) on the GPU, transcribes the sentence. Without headphones, the phone's microphone picks up the bridge's own voice, which comes back as words; the bridge keeps each sentence it said with the moment it began to play, and drops as noise the words that match one of the sentences of the last `echo_filter.window` seconds ([ADR-044](docs/decisions/ADR-044-the-bridge-drops-its-own-sentences-heard-back-in-the-transcripts.md)). [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz) compares them, letting through a transcript that is distorted or cut: four words or more count as an echo when they are at least `echo_filter.likeness` alike with a stretch of what was said, sentences joined in the order they played; fewer words only when they match one whole sentence, such as an acknowledgement, so that a « oui » or an option you repeat from a question still reaches Claude.
 4. **The `voice` channel** pushes the text into the Claude Code session once you have kept silent for `end_of_turn.settle` since the end of your voice, 1.2 s by default: speaking again within it holds the words back, and the sentences said with pauses reach Claude as one message, so Claude neither hears nor answers half a thought ([ADR-012](docs/decisions/ADR-012-words-wait-for-the-speakers-silence-before-reaching-claude.md)). With them, the bridge plays a short acknowledgement in Claude's voice, without waiting for Claude: none if Claude is still voicing or saying a reply, or if one already played since Claude last replied, otherwise one suited to what you said: a small multilingual model, MiniLM, turns your words into a vector of their meaning and compares it with the example sentences of fourteen routes set in one TOML file per language in [`languages/`](src/voice_bridge/configuration/languages), such as a request, a question, a reported problem, an unfinished sentence, a compliment, a yes that launches an action or one that only agrees, or a stop; the closest route above its threshold gives one of its sentences, a neutral one that only says the message arrived plays when no route is close enough, or, when the words end with a question mark, one that only says the bridge looks into it, such as « Je regarde. » ([ADR-032](docs/decisions/ADR-032-a-question-no-route-understands-gets-a-neutral-acknowledgement-of-its-own.md)), and the same sentence never plays twice in a row, even from two routes ([ADR-010](docs/decisions/ADR-010-semantic-routing-chooses-the-acknowledgement-and-detects-a-stop.md), [ADR-025](docs/decisions/ADR-025-the-acknowledgements-follow-a-reviewed-set-of-principles.md)). The sentences are synthesized once, when Voxtral is ready, kept in memory, and cached on disk under `cache_directory`, so later starts do not voice them again. The acknowledgement is chosen as your words are pushed, and they reach Claude with it in an `acknowledgement` attribute, so the instructions tell Claude not to acknowledge a second time.
    When your words ask to stop, such as « stop », « laisse tomber » or « ne fais pas ça », the bridge creates the file `assistant.claude_code.stop_flag`, and the next sentence that does not ask to stop removes it. While it exists, `voice-bridge-tool-hook`, a `PreToolUse` hook the launcher registers, refuses Claude and its agents every tool but `reply`, `TaskStop`, `ToolSearch`, which loads `TaskStop` when Claude Code defers it, `SubagentHandback`, with which a stopped agent hands back what it did, and the tools of your accepted applications, so Claude stops from its next tool call; a tool already running still runs to its end ([ADR-062](docs/decisions/ADR-062-a-stop-lets-taskstop-be-loaded-and-a-stopped-agent-hand-back.md)). The router hears the verb, not what it is aimed at, so « Tu peux l'arrêter, c'est bon », said of a video playing, is taken as a stop and acknowledged as one; your applications' tools stay allowed so that Claude can still stop the one you meant ([ADR-063](docs/decisions/ADR-063-a-stop-spares-the-tools-of-the-users-applications.md)).
@@ -186,7 +186,7 @@ uv sync --extra cuda
 
 The `cuda` extra brings cuBLAS and cuDNN for CUDA 12, about a gigabyte, which `scripts/with-cuda.sh` points Whisper at and the launcher adds itself ([ADR-004](docs/decisions/ADR-004-cuda-libraries-from-pip.md)). Without it, `uv sync` installs no NVIDIA package: Whisper then runs on the CPU, or on the GPU with the CUDA libraries of the system.
 
-OpenTelemetry's SDK and its file exporter come with every install, to [keep traces and metrics on the machine](#read-the-traces-and-metrics). `uv sync --extra otel` adds zero-code instrumentation and the OTLP and Prometheus exporters, to [export traces, metrics and the log](#export-traces-metrics-and-the-log) to a collector instead; `--extra sentry` adds Sentry, to [report errors](#report-errors-to-sentry). The launcher adds them itself when [their variables are set](#one-tool-per-signal).
+OpenTelemetry's SDK and its file exporter come with every install, to [keep traces and metrics on the machine](#read-the-traces-and-metrics). `uv sync --extra otel` adds zero-code instrumentation and the OTLP and Prometheus exporters, to [export traces, metrics and the log](#export-traces-metrics-and-the-log) to a collector instead; `--extra sentry` adds Sentry, to [report errors](#report-errors-to-sentry). The launcher adds them itself when [their variables are set](#one-tool-per-signal). `--extra livekit` adds LiveKit's SDK, about 30 MB, whose WebRTC echo canceller [cancels the echo](#cancel-the-echo) when the settings choose it; the launcher does not add it, so install it with `uv sync --extra cuda --extra livekit`.
 
 ## Configure
 
@@ -242,6 +242,7 @@ It sends `SIGHUP`, the standard signal for a reload, to the bridge named by its 
 - the thresholds and durations of `[voice_activity]`, `voice_activity.silero.voice_probability` included;
 - `end_of_turn.silence` and `end_of_turn.settle`, and with Smart Turn its `short_pause`, `unfinished_silence` and `turn_threshold`;
 - `echo_filter.window`, `fewest_words` and `likeness`;
+- `input_processing.reference_delay` and `jitter`, and `input_processing.livekit.stream_delay`;
 - `held`, `lowered`, `drop`, `fade`, `quiet` and `rise` of `[tool_sound]`;
 - `hold_music.delay`, `assistant.claude_code.unanswered_after` and `understanding.threshold`.
 
@@ -255,7 +256,7 @@ A wait already under way, such as the settle after your words, keeps the length 
 - `telemetry.opentelemetry.directory` and `retention`, at once, when the telemetry is written to files; the new files also carry the voice, speed, silence and settle now running;
 - `hang_after`, at once.
 
-Every other setting that changed is named in the log as needing a restart, and keeps its running value until then: `language`, which Claude Code receives once in the channel's instructions; the speech server's `url`, `timeout` and `connect_timeout`; `clips.source`, listed to Claude once in the `play` tool's description; `log_file`, given to the hooks in Claude Code's settings; a `first_audio_timeout` above the running `timeout`; the models of Whisper, Silero, Smart Turn and the understanding; Mumble and PipeWire. So does a whole section whose `adapter` changed, except `settle`, the six of `[tool_sound]`, which every adapter of their section shares, and `[echo_filter]`. A key set by a `VOICE_BRIDGE_*` variable wins over the file at every reload, and the log names the variable when the file changes it. The rehearsal does not reload: started from a terminal, it ends with it on `SIGHUP`.
+Every other setting that changed is named in the log as needing a restart, and keeps its running value until then: `language`, which Claude Code receives once in the channel's instructions; the speech server's `url`, `timeout` and `connect_timeout`; `clips.source`, listed to Claude once in the `play` tool's description; `log_file`, given to the hooks in Claude Code's settings; a `first_audio_timeout` above the running `timeout`; the models of Whisper, Silero, Smart Turn and the understanding; Mumble and PipeWire. So does a whole section whose `adapter` changed, except `settle`, the six of `[tool_sound]` and `reference_delay` and `jitter` of `[input_processing]`, which every adapter of their section shares, and `[echo_filter]`. A key set by a `VOICE_BRIDGE_*` variable wins over the file at every reload, and the log names the variable when the file changes it. The rehearsal does not reload: started from a terminal, it ends with it on `SIGHUP`.
 
 ### Authorize your tools
 
@@ -532,6 +533,22 @@ played = true
 
 The folders are made readable by you only, since they hold your voice. After each take, the days beyond `retention` are deleted, counted as for the log; `"forever"` keeps everything, at about 350 MB an hour of each stream. The audio never goes to the telemetry nor to Sentry. Neither listening nor speaking knows of the recording: the entry point taps the frames the transport receives and the frames the player sends, and hands a copy to it.
 
+### Cancel the echo
+
+Without headphones, the phone's microphone picks up what the bridge plays, its voice, the hold music, the clips and the sound of your programs, and sends it back some time later; voice detection then takes it for your voice, and cuts the reply. The bridge can take that echo out of what it hears before voice detection, with WebRTC's echo canceller through [LiveKit's Python SDK](https://github.com/livekit/python-sdks), which the `livekit` extra installs ([ADR-064](docs/decisions/ADR-064-the-sound-heard-goes-through-an-input-processing-stage-and-cancelling-the-echo-is-its-first-adapter.md)). It is off by default:
+
+```toml
+[input_processing]
+adapter = "livekit"
+reference_delay = 0.5
+jitter = 0.06
+
+[input_processing.livekit]
+stream_delay = 0.18
+```
+
+Each sound heard is handed, as its reference, what the bridge played `reference_delay` seconds before it, silence where it played nothing; both are laid on the bridge's clock as the [recording](#record-what-the-bridge-hears-and-plays) lays them, a sound late by no more than `jitter` following the previous one. WebRTC is told that the echo comes `stream_delay` seconds after that reference, at most 0.5 s, the most it takes, and finds the rest itself: `reference_delay` and `stream_delay` together are the whole delay of the echo, a median of about 0.68 s in the takes of 2026-11-30, not yet measured on a mobile network. All three apply at a [reload](#reload-the-settings). To measure the delay on another network, turn the recording on: it keeps the sound as it was heard, before the echo is taken out, and a take heard while the bridge spoke, set beside the take played, shows how late the echo comes. Without the `livekit` extra, the log says `the livekit extra is not installed` at start and nothing is processed. The echo filter on the words, `[echo_filter]`, still drops what gets through.
+
 ### Export traces, metrics and the log
 
 Nothing leaves the machine by default. With the `otel` extra installed and an OTLP endpoint set, the bridge exports instead of writing the files, to the collector of your choice:
@@ -661,7 +678,8 @@ tail -f ~/.local/state/voice-bridge/log/voice-bridge.log
 | Claude cannot say what runs | `board read by Claude` in the log: without it, Claude did not call the `board` tool; `/mcp` lists it among the `voice` tools |
 | The board gives no latest action for an agent at work | Lines `agent … did '…'` in the log, one per tool call of an agent; none at all: the session was started by a launcher older than the `PreToolUse` registration of the activity hook, so relaunch `scripts/claude-voice.sh`. An agent that has called no tool yet has an empty `last_action` |
 | Claude cannot play an audio file | `play refused: …` in the log gives the reason, such as a file outside `clips.source.folder.directories`; `clip received from Claude` shows it was accepted, and `voice in … s` with the clip's name that it was played; `clip no longer played: …` means the file was refused when its turn came, and `clip cut short: …` that FFmpeg failed in the middle of it |
-| Claude's voice cuts itself off | Lines `interrupted` with no one speaking: use headphones, or raise `voice_activity.volume_threshold`. Lines `dropped '…', the bridge's own words heard back` show the echo reached the microphone |
+| Claude's voice cuts itself off | Lines `interrupted` with no one speaking: use headphones, [cancel the echo](#cancel-the-echo), or raise `voice_activity.volume_threshold`. Lines `dropped '…', the bridge's own words heard back` show the echo reached the microphone |
+| The echo still cuts the reply with `livekit` | `echo cancelled by LiveKit, the reference … ms late and the stream delay … ms` at start; `the livekit extra is not installed` instead means nothing cancels it. Otherwise the delay of the echo has changed, such as on a mobile network: [record](#record-what-the-bridge-hears-and-plays) a reply heard back, measure how late its echo comes, and set `input_processing.reference_delay` and `input_processing.livekit.stream_delay` to add up to it |
 | Words of yours never reach Claude | A line `dropped '…', the bridge's own words heard back` with your words: they repeated a sentence the bridge had just said; raise `echo_filter.likeness` or `echo_filter.fewest_words`, or set `echo_filter.adapter` to `none` with headphones |
 | Acknowledgements play, but no reply is ever voiced | `no voice for …` in the log, with the error: the speech server refuses to stream raw PCM ([ADR-029](docs/decisions/ADR-029-the-bridge-plays-the-voice-as-the-speech-server-streams-it.md)) |
 | A reply's sentences are skipped one after the other, each after a few seconds of silence | `no voice for …` in the log, with `ConnectTimeout` when the speech server did not accept the connection within `speech_synthesis.openai.connect_timeout`, or `TimeoutError` when its first audio did not come within `speech_synthesis.openai.first_audio_timeout`: check that the server runs and is reachable |
@@ -691,6 +709,7 @@ flowchart LR
         transport["Transport<br/>Mumble: pinned certificate, one speaker,<br/>reconnection"]
         player["Player<br/>mixes the voice, the hold music and the tools' sound,<br/>ducks the tools' sound, keeps what was sent"]
         relay["Tools' sound<br/>pw-record, whole samples, no silence"]
+        processing["Input processing<br/>echo cancelled against what was played,<br/>only when the settings turn it on"]
         ears["Ears<br/>loudness, Silero VAD,<br/>Smart Turn"]
         whisper["Transcription<br/>faster-whisper"]
         turns["Turn taking<br/>pure state machine"]
@@ -708,7 +727,8 @@ flowchart LR
     collector["OTLP collector<br/>when an endpoint is set"]
     wavs["YYYY-MM-DD/HHMMSS.mmm-heard.wav, -played.wav"]
 
-    mumble -->|"speaker's audio"| transport -->|"frames at the transport's rate"| ears
+    mumble -->|"speaker's audio"| transport -->|"frames at the transport's rate"| processing -->|"frames, the echo taken out"| ears
+    player -->|"each frame sent, the reference"| processing
     ears -->|"utterance"| whisper
     ears -->|"voice detected"| turns
     ears -->|"voice started, sentence ended"| player
@@ -730,7 +750,7 @@ flowchart LR
     transport -.->|"stalls"| telemetry
     telemetry -.->|"OTLP JSON Lines"| files
     telemetry -.->|"OTLP"| collector
-    transport -.->|"frames heard, tapped before the ears"| recording
+    transport -.->|"frames heard, tapped before the input processing"| recording
     player -.->|"frames sent, tapped on the reference"| recording
     recording -.->|"WAV"| wavs
 ```
@@ -740,7 +760,7 @@ The code is split into features, on top of shared libraries; entry points only w
 ```
 src/voice_bridge/
   features/
-    hearing/       detect utterances, transcribe, filter hallucinations and the bridge's own sentences heard back (Silero, Whisper, RapidFuzz)
+    hearing/       process what is heard against what was played, such as cancelling the echo (WebRTC through LiveKit), detect utterances, transcribe, filter hallucinations and the bridge's own sentences heard back (Silero, Whisper, RapidFuzz)
     speaking/      sentences written for the ear, acknowledgements, counts of tasks in progress, synthesis (OpenAI speech API, Voxtral by default) and the post-processing of its voice (FFmpeg's atempo through PyAV), clips Claude plays, the player that mixes all the bridge sends and ducks the sound of the user's tools under every voice, the relay of that sound from an output the bridge creates (PipeWire's pw-record), the audio source port that the clips and the hold music share and its adapters: a file, a folder, a live HTTP stream and a Subsonic server (httpx), with audio decoded frame by frame by FFmpeg through PyAV
     conversation/  turn taking, interruptions, turn traces and events, the board of agents, the assistant port shaped like ACP and its adapters: Claude Code (MCP channel, hooks, delegation by the main agent) and the rehearsal's echo
     understanding/ routes by meaning for acknowledgements and stops (MiniLM on ONNX Runtime)
@@ -828,7 +848,7 @@ Only the pull request's branch is force-pushed, with `--force-with-lease` so tha
 ## Limits
 
 - Permissions are not answered by voice.
-- Without headphones, the bridge's own voice coming back still cuts the reply, which resumes its sentence from the start: the echo is recognised in the words, after the voice was already detected. Only echo cancellation on the audio would keep the voice from being detected (#35).
+- Without headphones and without [echo cancellation](#cancel-the-echo), the bridge's own voice coming back still cuts the reply, which resumes its sentence from the start: the echo is recognised in the words, after the voice was already detected. With it, the delay of the echo depends on the network the phone is on: set for one, it may let the echo through on another until it is measured and set again.
 - Interrupting Claude cuts its voice, not its task; asking it to stop refuses its next tools, not the one already running.
 - In a session started by the launcher, Claude never works by itself, even on a typed request; start Claude Code without the launcher for that.
 - Only your words cut an acknowledgement or an announcement, once transcribed, so a short one is often over by then; a word of approval transcribed wrong, such as « oui » heard as « non », cuts the voice. The routes read only the words: about a third of real sentences got another kind than a person would pick in the measurements of [ADR-010](docs/decisions/ADR-010-semantic-routing-chooses-the-acknowledgement-and-detects-a-stop.md), and a sentence that quotes or denies a stop, such as « je n'ai pas dit stop », comes close to the stop route.

@@ -8,6 +8,7 @@ from voice_bridge.configuration.settings import (
     AssistantSettings,
     EndOfTurnSettings,
     HoldMusicSettings,
+    InputProcessingSettings,
     OpenAISpeechSettings,
     Settings,
     SilenceEndOfTurnSettings,
@@ -169,6 +170,12 @@ def _hold_music(running: HoldMusicSettings, loaded: HoldMusicSettings) -> HoldMu
     )
 
 
+def _input_processing(running: InputProcessingSettings, loaded: InputProcessingSettings) -> InputProcessingSettings:
+    if running.adapter == loaded.adapter:
+        return loaded
+    return running.model_copy(update={"reference_delay": loaded.reference_delay, "jitter": loaded.jitter})
+
+
 def _telemetry(running: TelemetrySettings, loaded: TelemetrySettings) -> TelemetrySettings:
     return running.model_copy(update={"opentelemetry": loaded.opentelemetry})
 
@@ -184,6 +191,7 @@ def tuned(running: Settings, loaded: Settings) -> Settings:
             "voice_activity": _voice_activity(running.voice_activity, loaded.voice_activity),
             "end_of_turn": _end_of_turn(running.end_of_turn, loaded.end_of_turn),
             "echo_filter": loaded.echo_filter,
+            "input_processing": _input_processing(running.input_processing, loaded.input_processing),
             "hold_music": _hold_music(running.hold_music, loaded.hold_music),
             "tool_sound": _tool_sound(running.tool_sound, loaded.tool_sound),
             "understanding": running.understanding.model_copy(update={"threshold": loaded.understanding.threshold}),

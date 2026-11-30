@@ -890,6 +890,64 @@ type RecordingSettings = Annotated[
 ]
 
 
+class InputProcessingSection(Section):
+    reference_delay: NonNegativeFloat = Field(
+        default=0.5,
+        description=(
+            "The seconds after it was played that what the bridge plays is handed, as the reference, to the "
+            "processing of what it hears; the rest of the echo's delay is left to the adapter."
+        ),
+    )
+    jitter: NonNegativeFloat = Field(
+        default=0.06,
+        description=(
+            "The seconds a sound heard or played may come late and still follow the previous one when both "
+            "are laid on the bridge's clock, as the recording lays them; a later sound is laid at its moment."
+        ),
+    )
+
+
+class NoInputProcessingSettings(InputProcessingSection):
+    adapter: Literal["none"] = Field(default="none", description="Hands what is heard to voice detection as it is.")
+
+
+class LiveKitSettings(Section):
+    stream_delay: Annotated[float, Field(ge=0.0, le=0.5)] = Field(
+        default=0.18,
+        description=(
+            "The seconds WebRTC is told the echo comes after the reference it is handed, up to the 0.5 "
+            "it accepts; with `reference_delay`, the whole delay of the echo."
+        ),
+    )
+
+
+class LiveKitInputProcessingSettings(InputProcessingSection):
+    adapter: Literal["livekit"] = Field(
+        default="livekit",
+        description=(
+            "Cancels the echo of what the bridge plays with WebRTC's echo canceller, through LiveKit's "
+            "Python SDK, which the `livekit` extra installs."
+        ),
+    )
+    livekit: LiveKitSettings = Field(
+        default=LiveKitSettings(), description="The LiveKit adapter's settings.", json_schema_extra=_without_default
+    )
+
+
+def _input_processing_adapter(value: object) -> object:
+    match value:
+        case {"adapter": object() as adapter}:
+            return adapter
+        case _:
+            return getattr(value, "adapter", "none")
+
+
+type InputProcessingSettings = Annotated[
+    Annotated[NoInputProcessingSettings, Tag("none")] | Annotated[LiveKitInputProcessingSettings, Tag("livekit")],
+    Discriminator(_input_processing_adapter),
+]
+
+
 type Alias = Annotated[str, Field(pattern=r"^\w[\w -]*$", max_length=64)]
 type BusName = Annotated[str, Field(pattern=r"^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)+$", max_length=255)]
 type ObjectPath = Annotated[str, Field(pattern=r"^/([A-Za-z0-9_]+(/[A-Za-z0-9_]+)*)?$", max_length=255)]
@@ -1081,6 +1139,15 @@ class Settings(BaseSettings):
     post_processing: PostProcessingSettings = Field(
         default=PostProcessingSettings(),
         description="What shapes the voice before it is played.",
+        json_schema_extra=_without_default,
+    )
+    input_processing: InputProcessingSettings = Field(
+        default=NoInputProcessingSettings(),
+        description=(
+            "What processes the sound heard before voice detection, handed what the bridge played as its "
+            "reference: `none`, the default, or `livekit`, which cancels the echo. The recording keeps the "
+            "sound as it was heard."
+        ),
         json_schema_extra=_without_default,
     )
     speech_recognition: SpeechRecognitionSettings = Field(

@@ -17,8 +17,16 @@ from voice_bridge.features.hearing.abilities.listen.domain.heard import (
     VoiceStarted,
 )
 from voice_bridge.features.hearing.abilities.listen.domain.ports import VoiceDetector
+from voice_bridge.features.hearing.abilities.listen.domain.reference import Alignment
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing
-from voice_bridge.features.hearing.abilities.listen.implementation.listen import Ears, Tuning, advance, listen, tuned
+from voice_bridge.features.hearing.abilities.listen.implementation.listen import (
+    Ears,
+    ProcessedInput,
+    Tuning,
+    advance,
+    listen,
+    tuned,
+)
 from voice_bridge.features.hearing.domain.utterance import NOTHING_HEARD, Dismissed, Listening, UtteranceRules
 
 RATE = 48000
@@ -234,3 +242,40 @@ def test_the_turn_check_reports_how_long_the_pause_lasted() -> None:
 
 def test_without_a_turn_judge_no_turn_is_checked() -> None:
     assert TurnChecked not in [type(each) for each in after_a_short_pause(EARS)]
+
+
+TEN_MS = b"\x05\x00" * 480
+TWENTY_MS = TEN_MS * 2
+ALIGNMENT = Alignment(rate=RATE, delay=0.5, jitter=0.06)
+
+
+def subtracting(heard: bytes, reference: bytes, /) -> bytes:
+    return bytes(a - b for a, b in zip(heard, reference, strict=True))
+
+
+def processed(alignment: Alignment = ALIGNMENT) -> ProcessedInput:
+    return ProcessedInput(stage=subtracting, alignment=alignment)
+
+
+def test_a_sound_heard_goes_through_the_stage_with_what_was_played_the_delay_before() -> None:
+    processing = processed()
+    processing.played(Received(pcm=TEN_MS, at=1.0))
+    assert processing(Received(pcm=TEN_MS, at=1.5)) == bytes(len(TEN_MS))
+
+
+def test_a_sound_heard_with_nothing_played_goes_through_the_stage_with_silence() -> None:
+    assert processed()(Received(pcm=TEN_MS, at=1.5)) == TEN_MS
+
+
+def test_the_sounds_heard_follow_each_other_on_the_clock() -> None:
+    processing = processed()
+    processing.played(Received(pcm=TWENTY_MS, at=1.0))
+    _ = processing(Received(pcm=TEN_MS, at=1.5))
+    assert processing(Received(pcm=TEN_MS, at=1.5)) == bytes(len(TEN_MS))
+
+
+def test_a_retuned_delay_applies_to_the_next_sound_heard() -> None:
+    processing = processed()
+    processing.played(Received(pcm=TEN_MS, at=1.0))
+    processing.retune(replace(ALIGNMENT, delay=0.3))
+    assert processing(Received(pcm=TEN_MS, at=1.3)) == bytes(len(TEN_MS))

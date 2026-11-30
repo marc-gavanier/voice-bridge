@@ -1,9 +1,16 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import anyio
 
 from voice_bridge.features.hearing.abilities.listen.domain.heard import Heard, Turn, heard_frame, paused
+from voice_bridge.features.hearing.abilities.listen.domain.reference import (
+    NOTHING_PLAYED,
+    Alignment,
+    Timeline,
+    heard,
+    played,
+)
 from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing, is_voiced
 from voice_bridge.features.hearing.domain.utterance import NOTHING_HEARD, Frame, Listening, UtteranceRules
 from voice_bridge.libraries.audio.pcm import duration, level
@@ -13,7 +20,7 @@ if TYPE_CHECKING:
 
     from anyio.streams.memory import MemoryObjectReceiveStream
 
-    from voice_bridge.features.hearing.abilities.listen.domain.ports import Sound, VoiceDetector
+    from voice_bridge.features.hearing.abilities.listen.domain.ports import InputStage, Sound, VoiceDetector
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -23,6 +30,23 @@ class Ears:
     rules: UtteranceRules
     rate: int
     turn: Turn | None = None
+
+
+@dataclass(slots=True, kw_only=True)
+class ProcessedInput:
+    stage: InputStage
+    alignment: Alignment
+    timeline: Timeline = field(default=NOTHING_PLAYED)
+
+    def played(self, sound: Sound, /) -> None:
+        self.timeline = played(self.timeline, sound.pcm, sound.at, self.alignment)
+
+    def __call__(self, sound: Sound, /) -> bytes:
+        self.timeline, reference = heard(self.timeline, sound.pcm, sound.at, self.alignment)
+        return self.stage(sound.pcm, reference)
+
+    def retune(self, alignment: Alignment) -> None:
+        self.alignment = alignment
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

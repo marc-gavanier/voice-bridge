@@ -197,6 +197,31 @@ def test_the_ducking_of_the_tools_sound_is_applied_when_it_changes_adapter() -> 
     assert changed("", NO_TOOL_SOUND + "lowered = 0.2").applied == ("tool_sound.lowered",)
 
 
+LIVEKIT: Final = """
+[input_processing]
+adapter = "livekit"
+"""
+
+
+def test_the_alignment_of_the_reference_and_the_delay_livekit_is_told_are_applied() -> None:
+    reload = changed(
+        LIVEKIT, LIVEKIT + "reference_delay = 0.45\njitter = 0.0\n[input_processing.livekit]\nstream_delay = 0.23"
+    )
+    assert reload.applied == (
+        "input_processing.jitter",
+        "input_processing.livekit.stream_delay",
+        "input_processing.reference_delay",
+    )
+
+
+def test_the_alignment_of_the_reference_is_applied_when_the_input_processing_changes_adapter() -> None:
+    assert changed("", LIVEKIT + "reference_delay = 0.45").applied == ("input_processing.reference_delay",)
+
+
+def test_a_new_input_processing_adapter_needs_a_restart() -> None:
+    assert changed("", LIVEKIT).restart == ("input_processing.adapter", "input_processing.livekit.stream_delay")
+
+
 def test_the_delay_of_the_hold_music_is_applied() -> None:
     assert changed("", "[hold_music]\ndelay = 3.0").applied == ("hold_music.delay",)
 

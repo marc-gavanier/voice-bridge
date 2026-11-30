@@ -18,10 +18,14 @@ from voice_bridge.configuration.settings import (
     FilesRecordingSettings,
     FolderSettings,
     FolderSourceSettings,
+    InputProcessingSettings,
+    LiveKitInputProcessingSettings,
+    LiveKitSettings,
     LocalControlSettings,
     McpServerSettings,
     MumbleTransportSettings,
     NoEchoFilterSettings,
+    NoInputProcessingSettings,
     NoRecordingSettings,
     NoToolSoundSettings,
     OnnxEncoderSettings,
@@ -1268,3 +1272,65 @@ def test_a_kind_of_notification_that_never_waits_is_refused() -> None:
 def test_local_control_with_no_kind_of_notification_is_refused() -> None:
     with pytest.raises(ValidationError, match="notifications"):
         _ = LocalControlSettings.model_validate({"notifications": {}})
+
+
+def input_processing_of(tmp_path: Path, section: str) -> InputProcessingSettings:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[input_processing]\n" + section, encoding="utf-8")
+    return load_settings(path).input_processing
+
+
+def test_what_is_heard_is_not_processed_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).input_processing == NoInputProcessingSettings()
+
+
+def test_the_reference_comes_half_a_second_after_it_was_played_by_default() -> None:
+    assert NoInputProcessingSettings().reference_delay == 0.5
+
+
+def test_a_sound_late_by_sixty_milliseconds_or_less_follows_the_previous_one_in_the_reference_by_default() -> None:
+    assert NoInputProcessingSettings().jitter == 0.06
+
+
+def test_livekit_is_told_the_echo_comes_180_milliseconds_after_the_reference_by_default() -> None:
+    assert LiveKitSettings().stream_delay == 0.18
+
+
+def test_the_echo_is_cancelled_by_livekit_when_its_adapter_is_chosen(tmp_path: Path) -> None:
+    assert input_processing_of(tmp_path, 'adapter = "livekit"\n') == LiveKitInputProcessingSettings()
+
+
+def test_the_alignment_of_the_reference_comes_from_its_section(tmp_path: Path) -> None:
+    section = (
+        'adapter = "livekit"\nreference_delay = 0.45\njitter = 0.0\n[input_processing.livekit]\nstream_delay = 0.23\n'
+    )
+    assert input_processing_of(tmp_path, section) == LiveKitInputProcessingSettings(
+        reference_delay=0.45, jitter=0.0, livekit=LiveKitSettings(stream_delay=0.23)
+    )
+
+
+def test_a_negative_reference_delay_stops_the_start() -> None:
+    with pytest.raises(ValidationError, match="reference_delay"):
+        _ = NoInputProcessingSettings(reference_delay=-0.01)
+
+
+def test_a_negative_jitter_of_the_reference_stops_the_start() -> None:
+    with pytest.raises(ValidationError, match="jitter"):
+        _ = NoInputProcessingSettings(jitter=-0.01)
+
+
+def test_a_stream_delay_beyond_what_webrtc_takes_stops_the_start() -> None:
+    with pytest.raises(ValidationError, match="stream_delay"):
+        _ = LiveKitSettings(stream_delay=0.501)
+
+
+def test_the_livekit_settings_without_their_adapter_stop_the_start(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="livekit"):
+        _ = input_processing_of(tmp_path, "[input_processing.livekit]\nstream_delay = 0.1\n")
+
+
+def test_the_echo_cancellation_is_turned_on_from_the_environment(
+    config_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VOICE_BRIDGE_INPUT_PROCESSING__ADAPTER", "livekit")
+    assert load_settings(config_file).input_processing == LiveKitInputProcessingSettings()
