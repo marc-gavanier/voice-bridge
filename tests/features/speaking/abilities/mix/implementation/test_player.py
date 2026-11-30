@@ -3,8 +3,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules, unducked
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, empty_mix
 from voice_bridge.features.speaking.abilities.mix.domain.played import Played
 from voice_bridge.features.speaking.abilities.mix.domain.ports import Reference
 from voice_bridge.features.speaking.abilities.mix.implementation.player import Player
@@ -119,7 +119,8 @@ def test_stopping_keeps_the_sound_of_the_tools() -> None:
 
 def test_the_speaker_s_voice_lowers_the_tools() -> None:
     player = Player(
-        clock=lambda: 0.0, mix=Mix(ducking=Ducking(rules=DuckingRules(lowered=0.5, drop=2, fade=100, quiet=0, rise=2)))
+        clock=lambda: 0.0,
+        mix=empty_mix(ducking=unducked(DuckingRules(lowered=0.5, drop=2, fade=100, quiet=0, rise=2)), held=None),
     )
     player.play(Layer.TOOLS, samples(100, 100))
     player.hear(talking=True)

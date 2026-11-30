@@ -1,7 +1,16 @@
 from array import array
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, hear, pull, queue, queued, stop
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules, unducked
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
+    Layer,
+    Mix,
+    empty_mix,
+    hear,
+    pull,
+    queue,
+    queued,
+    stop,
+)
 
 
 def samples(*values: int) -> bytes:
@@ -9,7 +18,7 @@ def samples(*values: int) -> bytes:
 
 
 def mix_of(*sounds: tuple[Layer, bytes]) -> Mix:
-    mix = Mix()
+    mix = empty_mix(ducking=None, held=None)
     for layer, pcm in sounds:
         mix = queue(mix, layer, pcm)
     return mix
@@ -24,7 +33,7 @@ def frames_of(mix: Mix, size: int, count: int) -> list[bytes]:
 
 
 def test_an_empty_mix_holds_nothing() -> None:
-    assert queued(Mix()) == 0
+    assert queued(empty_mix(ducking=None, held=None)) == 0
 
 
 def test_a_sound_queued_is_held_whole() -> None:
@@ -99,7 +108,7 @@ RULES = DuckingRules(lowered=0.5, drop=2, fade=100, quiet=0, rise=2)
 
 
 def ducked_mix(*sounds: tuple[Layer, bytes]) -> Mix:
-    mix = Mix(ducking=Ducking(rules=RULES))
+    mix = empty_mix(ducking=unducked(RULES), held=None)
     for layer, pcm in sounds:
         mix = queue(mix, layer, pcm)
     return mix
@@ -116,12 +125,14 @@ def test_the_voice_plays_at_once_rather_than_after_the_tools_queued() -> None:
 
 
 def test_the_tools_hold_only_their_latest_sound() -> None:
-    mix = queue(queue(Mix(held=len(samples(1, 2))), Layer.TOOLS, samples(1, 2)), Layer.TOOLS, samples(3))
+    mix = queue(
+        queue(empty_mix(ducking=None, held=len(samples(1, 2))), Layer.TOOLS, samples(1, 2)), Layer.TOOLS, samples(3)
+    )
     assert pull(mix, len(samples(1, 2)))[0] == samples(2, 3)
 
 
 def test_the_tools_keep_whole_samples_when_their_oldest_sound_is_dropped() -> None:
-    mix = queue(Mix(held=3), Layer.TOOLS, samples(1, 2, 3))
+    mix = queue(empty_mix(ducking=None, held=3), Layer.TOOLS, samples(1, 2, 3))
     assert pull(mix, len(samples(1)))[0] == samples(3)
 
 
@@ -191,7 +202,7 @@ def test_the_level_moves_on_while_nothing_plays() -> None:
 
 def test_the_level_moves_by_the_whole_samples_of_a_frame_only() -> None:
     mix = hear(ducked_mix(), talking=True)
-    assert pull(mix, len(samples(1)) + 1)[1].ducking == Ducking(rules=RULES, level=0.75, speaker=True)
+    assert pull(mix, len(samples(1)) + 1)[1].ducking == Ducking(rules=RULES, level=0.75, speaker=True, quiet_for=0)
 
 
 def test_the_level_is_kept_when_the_voice_is_stopped() -> None:

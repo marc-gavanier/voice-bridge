@@ -3,7 +3,7 @@ from array import array
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, pull, queue, queued, stop
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, empty_mix, pull, queue, queued, stop
 
 SOUND = st.lists(st.integers(min_value=-32768, max_value=32767), max_size=12).map(
     lambda values: array("h", values).tobytes()
@@ -14,7 +14,7 @@ HELD = st.integers(min_value=0, max_value=24)
 
 
 def mix_of(sounds: list[tuple[Layer, bytes]]) -> Mix:
-    mix = Mix()
+    mix = empty_mix(ducking=None, held=None)
     for layer, pcm in sounds:
         mix = queue(mix, layer, pcm)
     return mix
@@ -48,7 +48,7 @@ def test_a_frame_pulled_leaves_one_frame_less_queued(sounds: list[tuple[Layer, b
 
 
 def tools_of(sounds: list[bytes], held: int) -> Mix:
-    mix = Mix(held=held)
+    mix = empty_mix(ducking=None, held=held)
     for pcm in sounds:
         mix = queue(mix, Layer.TOOLS, pcm)
     return mix

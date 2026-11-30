@@ -36,7 +36,7 @@ def track_of(source: AudioSource, *, volume: float) -> Track | AudioRefused | Au
         case AudioUnreadable() as unreadable:
             return unreadable
         case pcm:
-            return Track(pcm=scaled(pcm, volume))
+            return Track(pcm=scaled(pcm, volume), position=0)
 
 
 @dataclass(slots=True, kw_only=True)

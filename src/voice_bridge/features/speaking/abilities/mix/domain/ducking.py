@@ -15,9 +15,13 @@ class DuckingRules:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Ducking:
     rules: DuckingRules
-    level: float = FULL
-    speaker: bool = False
-    quiet_for: int = 0
+    level: float
+    speaker: bool
+    quiet_for: int
+
+
+def unducked(rules: DuckingRules) -> Ducking:
+    return Ducking(rules=rules, level=FULL, speaker=False, quiet_for=0)
 
 
 def heard(ducking: Ducking, *, talking: bool) -> Ducking:

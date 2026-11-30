@@ -1,7 +1,7 @@
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules, duck, heard
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules, duck, heard, unducked
 
 scenarios("ducking.feature")
 
@@ -27,12 +27,12 @@ def nobody_speaking(ducking: Ducking, seconds: float) -> Ducking:
 
 @given("the tools play at full level", target_fixture="ducking")
 def full_level() -> Ducking:
-    return Ducking(rules=RULES)
+    return unducked(RULES)
 
 
 @given(parsers.parse("the speaker talked for {seconds:g} s over the tools"), target_fixture="ducking")
 def speaker_talked(seconds: float) -> Ducking:
-    return speaker_talking(Ducking(rules=RULES), seconds)
+    return speaker_talking(unducked(RULES), seconds)
 
 
 @given(parsers.parse("nobody spoke for {seconds:g} s"), target_fixture="ducking")

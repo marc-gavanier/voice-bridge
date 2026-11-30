@@ -74,8 +74,8 @@ from voice_bridge.features.speaking.abilities.announce.implementation.announce i
     record_announcements,
 )
 from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic, track_of
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules, unducked
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, empty_mix
 from voice_bridge.features.speaking.abilities.mix.implementation.player import Channel, Player
 from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file import ClipStream
 from voice_bridge.features.speaking.abilities.relay_tools.implementation.pipewire import PipeWireCapture
@@ -310,9 +310,9 @@ def _mix(settings: ToolSoundSettings, rate: int) -> Mix:
     def samples(seconds: float) -> int:
         return max(1, round(seconds * rate))
 
-    return Mix(
-        ducking=Ducking(
-            rules=DuckingRules(
+    return empty_mix(
+        ducking=unducked(
+            DuckingRules(
                 lowered=settings.lowered,
                 drop=samples(settings.drop),
                 fade=samples(settings.fade),

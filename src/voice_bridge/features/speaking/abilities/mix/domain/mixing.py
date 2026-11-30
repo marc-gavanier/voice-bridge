@@ -1,5 +1,5 @@
 from array import array
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from itertools import zip_longest
 from typing import TYPE_CHECKING, Final
@@ -26,9 +26,9 @@ LIVE: Final = frozenset({Layer.TOOLS})
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Sound:
-    pcm: bytes = b""
-    position: int = 0
-    start: int = 0
+    pcm: bytes
+    position: int
+    start: int
 
     @property
     def left(self) -> int:
@@ -41,9 +41,16 @@ class Sound:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Mix:
-    layers: Mapping[Layer, Sound] = field(default_factory=dict[Layer, Sound])
-    ducking: Ducking | None = None
-    held: int | None = None
+    layers: Mapping[Layer, Sound]
+    ducking: Ducking | None
+    held: int | None
+
+
+NO_SOUND: Final = Sound(pcm=b"", position=0, start=0)
+
+
+def empty_mix(*, ducking: Ducking | None, held: int | None) -> Mix:
+    return Mix(layers={}, ducking=ducking, held=held)
 
 
 def queued(mix: Mix) -> int:
@@ -63,14 +70,14 @@ def _latest(pcm: bytes, held: int | None) -> bytes:
 
 def _following(mix: Mix, layer: Layer, sound: Sound, pcm: bytes) -> Sound:
     if layer in LIVE:
-        return Sound(pcm=_latest(sound.pcm[sound.position :] + pcm, mix.held))
+        return Sound(pcm=_latest(sound.pcm[sound.position :] + pcm, mix.held), position=0, start=0)
     if sound.left:
         return replace(sound, pcm=sound.pcm[sound.position :] + pcm, position=0)
-    return Sound(pcm=pcm, start=ahead(mix))
+    return Sound(pcm=pcm, position=0, start=ahead(mix))
 
 
 def queue(mix: Mix, layer: Layer, pcm: bytes) -> Mix:
-    following = _following(mix, layer, mix.layers.get(layer, Sound()), pcm)
+    following = _following(mix, layer, mix.layers.get(layer, NO_SOUND), pcm)
     return replace(mix, layers={**mix.layers, layer: following})
 
 
@@ -112,7 +119,7 @@ def _summed(windows: list[array[int]]) -> bytes:
 
 
 def _voiced(mix: Mix, size: int) -> bool:
-    voice = mix.layers.get(Layer.VOICE, Sound())
+    voice = mix.layers.get(Layer.VOICE, NO_SOUND)
     return bool(voice.left) and voice.start < size
 
 

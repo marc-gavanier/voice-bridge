@@ -2,7 +2,17 @@ import logging
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import LIVE, Layer, Mix, ahead, hear, pull, queue, stop
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
+    LIVE,
+    Layer,
+    Mix,
+    ahead,
+    empty_mix,
+    hear,
+    pull,
+    queue,
+    stop,
+)
 from voice_bridge.features.speaking.abilities.mix.domain.played import Played
 
 if TYPE_CHECKING:
@@ -21,7 +31,7 @@ def _unheard(_played: Played, /) -> None:
 class Player:
     clock: Callable[[], float]
     reference: Reference = field(default=_unheard)
-    mix: Mix = field(default_factory=Mix)
+    mix: Mix = field(default_factory=lambda: empty_mix(ducking=None, held=None))
 
     def play(self, layer: Layer, pcm: bytes) -> None:
         if layer not in LIVE and not ahead(self.mix):

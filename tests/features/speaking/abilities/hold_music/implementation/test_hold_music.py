@@ -38,7 +38,7 @@ class Clock:
 
 
 def eight_bytes_for(speaker: Speaker) -> HoldMusic:
-    return HoldMusic(track=Track(pcm=b"abcdefgh"), speaker=speaker, rate=RATE, chunk=0.5)
+    return HoldMusic(track=Track(pcm=b"abcdefgh", position=0), speaker=speaker, rate=RATE, chunk=0.5)
 
 
 async def played(music: HoldMusic, sleeps: int) -> None:
@@ -81,7 +81,9 @@ LOUD = np.full(8, 16384, dtype=np.int16).tobytes()
 
 
 def loud_for(speaker: Speaker, *, fade_in: float = 0.0, fade_out: float = 0.0) -> HoldMusic:
-    return HoldMusic(track=Track(pcm=LOUD), speaker=speaker, rate=RATE, chunk=1.0, fade_in=fade_in, fade_out=fade_out)
+    return HoldMusic(
+        track=Track(pcm=LOUD, position=0), speaker=speaker, rate=RATE, chunk=1.0, fade_in=fade_in, fade_out=fade_out
+    )
 
 
 def samples_of(pcm: bytes) -> list[int]:
@@ -133,7 +135,7 @@ def test_the_music_is_picked_once_from_its_source() -> None:
 
 def test_the_music_plays_from_its_start_at_the_volume_set() -> None:
     track = track_of(PickedSource(pcm=array("h", [8000, -8000]).tobytes()), volume=0.5)
-    assert track == Track(pcm=array("h", [4000, -4000]).tobytes())
+    assert track == Track(pcm=array("h", [4000, -4000]).tobytes(), position=0)
 
 
 class RefusingSource:

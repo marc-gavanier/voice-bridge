@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Track:
     pcm: bytes
-    position: int = 0
+    position: int
 
 
 def next_chunk(track: Track, size: int) -> tuple[bytes, Track]:
