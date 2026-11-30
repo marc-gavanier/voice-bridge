@@ -33,6 +33,7 @@ flowchart LR
     bridge -->|"channel message"| claude
     claude -->|"reply, board and play tools"| bridge
     bridge -->|"reads a file Claude asks to play"| clips[("clips directories")]
+    bridge -.->|"what it hears and plays, as WAV takes,<br/>only when the settings turn it on"| recordings[("recordings directory")]
     bridge -->|"creates, removes"| flag
     claude -->|"before each tool"| hook -->|"reads"| flag
     claude -->|"turn or agent starts or ends,<br/>an agent calls a tool"| activity -->|"busy, idle, agent started, acted or finished,<br/>JSON lines over a Unix socket"| bridge
@@ -380,7 +381,7 @@ These files hold what you said, word for word. They stay on the machine, in the 
 
 The log and the files of `telemetry.opentelemetry.directory` are rotated each day at midnight, local time, by the standard library's [`TimedRotatingFileHandler`](https://docs.python.org/3/library/logging.handlers.html#timedrotatingfilehandler): the day's file is compressed with gzip into a copy named after its day, and a new file starts ([ADR-024](docs/decisions/ADR-024-files-rotated-daily-and-kept-for-a-bounded-number-of-days.md)). A bridge stopped at midnight rotates at its first line of the next day it runs. `zcat -f` reads the compressed copies and the current file alike.
 
-`log_retention` and `telemetry.opentelemetry.retention` set how many compressed days are kept, 30 by default: at each rotation, the oldest beyond that number are deleted. The count is of days the bridge ran, not of calendar days, so a bridge left unused for a week keeps its last 30 days of use. To keep everything, ask for it in words, since nothing then bounds the disk taken:
+`log_retention` and `telemetry.opentelemetry.retention` set how many compressed days are kept, 30 by default, and `recording.retention` how many days of [recordings](#record-what-the-bridge-hears-and-plays), 7 by default: at each rotation, the oldest beyond that number are deleted. The count is of days the bridge ran, not of calendar days, so a bridge left unused for a week keeps its last 30 days of use. To keep everything, ask for it in words, since nothing then bounds the disk taken:
 
 ```toml
 log_retention = "forever"
@@ -388,6 +389,25 @@ log_retention = "forever"
 [telemetry.opentelemetry]
 retention = "forever"
 ```
+
+### Record what the bridge hears and plays
+
+The bridge can keep the audio it hears from the speaker and the audio it sends, as WAV files, to listen again to a turn that went wrong or to measure how late its own voice comes back through the phone's microphone ([ADR-053](docs/decisions/ADR-053-the-audio-heard-and-played-is-kept-by-a-sink-the-settings-plug-in.md)). It is off by default, and then nothing is plugged in and nothing is written. Turn it on in its own section:
+
+```toml
+[recording]
+adapter = "files"
+retention = 7
+
+[recording.files]
+directory = "~/.local/state/voice-bridge/recordings"
+heard = true
+played = true
+```
+
+`heard` keeps what the transport receives from the speaker, before voice detection, so the sounds it dismisses are there too; `played` keeps what the bridge sends, mixed: its voice, the acknowledgements, the clips, the hold music and the tools' sound. Each stream is cut into takes, a take ending after 1.5 s without sound or after five minutes, and each take is one WAV file, 16-bit mono at 48 kHz, named after the moment it started, to the millisecond, and its stream, in a folder per day: `2026-11-30/221503.120-heard.wav`, `2026-11-30/221503.904-played.wav`. Both streams are timed on the bridge's clock, and a pause inside a take keeps its length in the file, so a take played and its echo heard can be laid side by side. The log tells each take kept, `kept 221503.120-heard.wav: 3.2 s, longest gap 40 ms`.
+
+The folders are made readable by you only, since they hold your voice. After each take, the days beyond `retention` are deleted, counted as for the log; `"forever"` keeps everything, at about 350 MB an hour of each stream. The audio never goes to the telemetry nor to Sentry. Neither listening nor speaking knows of the recording: the entry point taps the frames the transport receives and the frames the player sends, and hands a copy to it.
 
 ### Export traces, metrics and the log
 
@@ -527,6 +547,7 @@ tail -f ~/.local/state/voice-bridge/log/voice-bridge.log
 | With `smart_turn` as `end_of_turn.adapter`, sentences are cut while you pause mid-thought | Lines `turn finished (p=…)` before the cut: raise `end_of_turn.smart_turn.turn_threshold` or `end_of_turn.smart_turn.short_pause`; lines `turn not finished (p=…)` before the cut: raise `end_of_turn.smart_turn.unfinished_silence`; `end of turn judged in … ms` tells what each decision costs |
 | The sound of a program does not reach the call | `capturing the tools' sound from …` at start; `the tools' sound cannot be captured` means `pw-record` was not found, and `the capture of the tools' sound ended with code …` gives PipeWire's reason, such as a `tool_sound.pipewire.target` that does not exist. Then check that the program plays to the `voice-bridge` output: `pw-link -l` lists what is linked to it |
 | A program's sound stays low | It comes back only once nobody has spoken for `tool_sound.quiet`. Lines `dismissed a sound of …` while you are silent show that the microphone hears something, often the loudspeakers playing that sound: use a headset |
+| You want to hear what the bridge heard, or how late its own voice came back | Turn on the [recording](#record-what-the-bridge-hears-and-plays): `recording … to …` at start, then `kept …-heard.wav` and `kept …-played.wav` for each take. A take heard while the bridge spoke, named a few hundred milliseconds after the take played, holds its echo |
 | An invented sentence arrives, such as "Thank you." | Read its scores in the log; known Whisper hallucinations are filtered per language, as listed in its TOML file in [`languages/`](src/voice_bridge/configuration/languages) |
 
 ## Architecture
@@ -548,11 +569,13 @@ flowchart LR
         board["Work board<br/>agents at work and finished"]
         mouth["Voice<br/>sentences for the ear"]
         telemetry["Telemetry<br/>OpenTelemetry"]
+        recording["Recording<br/>takes split at silences,<br/>only when the settings turn it on"]
     end
     claude["Claude Code"]
     voxtral["Voxtral"]
     files["traces.jsonl, metrics.jsonl, logs.jsonl<br/>by default"]
     collector["OTLP collector<br/>when an endpoint is set"]
+    wavs["YYYY-MM-DD/HHMMSS.mmm-heard.wav, -played.wav"]
 
     mumble -->|"speaker's audio"| transport -->|"frames at the transport's rate"| ears
     ears -->|"utterance"| whisper
@@ -574,6 +597,9 @@ flowchart LR
     transport -.->|"stalls"| telemetry
     telemetry -.->|"OTLP JSON Lines"| files
     telemetry -.->|"OTLP"| collector
+    transport -.->|"frames heard, tapped before the ears"| recording
+    player -.->|"frames sent, tapped on the reference"| recording
+    recording -.->|"WAV"| wavs
 ```
 
 The code is split into features, on top of shared libraries; entry points only wire them together. The conversation reaches Claude Code through an assistant port shaped like the [Agent Client Protocol](https://agentclientprotocol.com) ([ADR-037](docs/decisions/ADR-037-the-assistant-is-reached-through-a-port-shaped-like-acp.md)). Everything the bridge sends goes through one player, which mixes its layers as the transport pulls each frame and keeps that frame, timed, as the reference for echo cancellation ([ADR-038](docs/decisions/ADR-038-the-transport-pulls-what-it-sends-from-one-player.md)).
@@ -585,7 +611,7 @@ src/voice_bridge/
     speaking/      sentences written for the ear, acknowledgements, counts of tasks in progress, synthesis (OpenAI speech API, Voxtral by default) and the post-processing of its voice (FFmpeg's atempo through PyAV), clips Claude plays, the player that mixes all the bridge sends and ducks the sound of the user's tools under every voice, the relay of that sound from an output the bridge creates (PipeWire's pw-record), the audio source port that the clips and the hold music share and its adapters: a file and a folder, with audio files decoded frame by frame by FFmpeg through PyAV
     conversation/  turn taking, interruptions, turn traces and events, the board of agents, the assistant port shaped like ACP and its adapters: Claude Code (MCP channel, hooks, delegation by the main agent) and the rehearsal's echo
     understanding/ routes by meaning for acknowledgements and stops (MiniLM on ONNX Runtime)
-    recording/     the diagnostic recorder, which keeps its takes as WAV files
+    recording/     what the bridge hears and plays, cut into takes at silences, laid on one clock and kept as WAV files for a number of days; plugged in by the entry points only, when the settings ask
     transport/     the transport port: audio in at the transport's rate and out pulled from the player, the speaker's frames, stalls and reconnections; Mumble its first adapter, with the pinned connection and the speaker's certificate (pymumble-rev)
     control/       your tools: accepted or refused in the terminal before the session, their command sheets, drawn up from their MCP server, the D-Bus descriptions they link or their introspection (dbus-fast), their desktop entry, or the completion of cobra and argcomplete programs, and the service that serves the accepted commands of an application on D-Bus over MCP (MCP SDK, dbus-fast, gio launch)
   libraries/
