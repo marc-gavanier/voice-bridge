@@ -2,15 +2,19 @@ from typing import Final
 
 from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orders import (
     STANDARDS,
+    Aim,
     Command,
     Intent,
     Named,
     NotAnOrder,
     Order,
+    StandardOrder,
     ToolCommands,
+    Unnamed,
     Unrunnable,
     names_of,
     recognized,
+    standard_order,
     words_of,
 )
 from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty, DesktopLaunch
@@ -189,3 +193,44 @@ def test_the_standard_intents_are_those_of_the_tables() -> None:
         "stop",
         "quit",
     }
+
+
+def unnamed(name: str, *slots: tuple[str, float]) -> Intent:
+    return Intent(name=name, tool=None, slots=slots)
+
+
+def test_an_intent_said_without_a_name_is_an_unnamed_order() -> None:
+    assert recognized("pause", unnamed("HassMediaPause"), TOOLS) == Unnamed(intent="HassMediaPause", slots=())
+
+
+def test_an_unnamed_order_keeps_what_was_heard() -> None:
+    assert recognized("volume at 30 %", unnamed("HassSetVolume", ("volume_level", 30.0)), TOOLS) == Unnamed(
+        intent="HassSetVolume", slots=(("volume_level", 30.0),)
+    )
+
+
+def test_an_order_that_cannot_be_undone_is_never_unnamed() -> None:
+    assert recognized("stop", unnamed("stop"), TOOLS) == NotAnOrder()
+
+
+def test_an_unnamed_intent_outside_the_standards_is_not_an_order() -> None:
+    assert recognized("turn off", unnamed("HassTurnOff"), TOOLS) == NotAnOrder()
+
+
+def test_an_unnamed_intent_of_a_standard_no_tool_follows_is_not_an_order() -> None:
+    assert recognized("pause", unnamed("HassMediaPause"), (TIMER_TOOL,)) == NotAnOrder()
+
+
+def test_a_tool_follows_a_standard_through_the_interface_of_its_actions() -> None:
+    root_only = ToolCommands(alias="Player", commands=(method(QUIT),))
+    assert recognized("pause", unnamed("HassMediaPause"), (root_only,)) == NotAnOrder()
+
+
+def test_the_standard_order_of_an_intent_is_found() -> None:
+    assert standard_order("HassMediaNext") == StandardOrder(
+        intent="HassMediaNext", command="Next", undoable=True, level=None, aim=Aim.LATEST_ACTIVE
+    )
+
+
+def test_an_intent_outside_the_standards_has_no_standard_order() -> None:
+    assert standard_order("HassTurnOff") is None

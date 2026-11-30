@@ -251,6 +251,36 @@ Feature: Turn taking
       When the order "VLC pause." fails because "VLC is not running"
       Then the bridge acknowledges nothing
 
+  Rule: An order said without a tool's name runs as a named order does, but a stop stays a stop
+    An order said without the name of a tool, such as « pause » or « next », runs once the turn settles,
+    without a turn of the assistant, and leaves the assistant's voice alone; which tools it reaches is
+    decided when it runs, and a failure reaches the assistant as for a named order. Only an order that
+    can be undone is recognised without a name. Words that the stop route also takes, such as « stop »
+    said alone, which some grammars read as a pause, stay a stop: they cut the assistant's voice and
+    reach the assistant.
+
+    Scenario: An order said without a name runs once the turn settles
+      Given the assistant is silent
+      And the speaker gave the order "Pause." without a name
+      When the speaker stays silent
+      Then the bridge runs the order "Pause."
+
+    Scenario: An order said without a name does not cut the assistant's voice
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      When the speaker gives the order "Pause." without a name
+      Then the assistant's voice is not stopped
+
+    Scenario: An order said without a name that sounds like a stop cuts the assistant's voice
+      Given the assistant is replying "Let me look at your notes." then "I found three of them."
+      When the speaker gives the order "Stop." without a name, which sounds like a stop
+      Then the assistant's voice stops when the stop is understood
+
+    Scenario: An order said without a name that sounds like a stop reaches the assistant
+      Given the assistant is silent
+      And the speaker gave the order "Stop." without a name, which sounds like a stop
+      When the speaker stays silent
+      Then the assistant hears "Stop."
+
   Rule: A program of the user cuts everything the bridge plays and stops the assistant's work
     A program of the same user, such as a timer, may cut the bridge off through local control: the
     assistant's voice, what it still had to say, the synthesis under way, the clips and the hold music

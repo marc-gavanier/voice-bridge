@@ -89,8 +89,8 @@ neutral_question_acknowledgements = [
 ]
 
 [orders]
-stop = ["(arrête|stoppe|stop) {name}", "{name} stop"]
-quit = ["(quitte|ferme) {name}"]
+stop = ["(arrête|stoppe|stop) [le |la |l']{name}", "{name} stop"]
+quit = ["(quitte|ferme) [le |la |l']{name}"]
 
 [announcements]
 at_work = [

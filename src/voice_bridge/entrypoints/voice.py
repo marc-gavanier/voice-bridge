@@ -34,7 +34,9 @@ from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orde
     Command,
     NotAnOrder,
     Order,
+    Recognition,
     ToolCommands,
+    Unnamed,
     Unrunnable,
     names_of,
     standard_domains,
@@ -42,6 +44,8 @@ from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orde
 from voice_bridge.features.control.abilities.recognize_orders.implementation.hassil_grammar import hassil_grammar
 from voice_bridge.features.control.abilities.recognize_orders.implementation.recognize_orders import DirectOrders
 from voice_bridge.features.control.abilities.take_orders.implementation.session_bus import take_orders
+from voice_bridge.features.control.abilities.watch_tools.domain.watch import watched_of
+from voice_bridge.features.control.abilities.watch_tools.implementation.session_watch import ToolWatch, watch_tools
 from voice_bridge.features.control.domain.ports import Done, Failed
 from voice_bridge.features.control.implementation.session_bus import SessionBus
 from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import AgentMessageChunk
@@ -55,6 +59,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     CutAsked,
     Event,
     NotificationAsked,
+    Ordering,
     Rebuilt,
     Reconfigured,
     SoundDismissed,
@@ -868,7 +873,7 @@ class _Hearing:
         await _route(each, self.events, self.utterances, self.running.settings.end_of_turn.silence, self.player)
 
     async def transcribed(self, text: str, *, noise: bool) -> None:
-        ordered = not noise and not isinstance(self.orders.recognize(text), NotAnOrder)
+        ordered = None if noise else _ordering(self.orders.recognize(text))
         meaning = None if noise else self.understanding(text)
         stops = meaning is not None and meaning.stops
         answered = meaning is not None and meaning.answers
@@ -886,6 +891,16 @@ class _Hearing:
         )
 
 
+def _ordering(recognition: Recognition) -> Ordering | None:
+    match recognition:
+        case Order() | Unrunnable():
+            return Ordering.NAMED
+        case Unnamed():
+            return Ordering.UNNAMED
+        case NotAnOrder():
+            return None
+
+
 def _tool_commands(settings: Settings) -> tuple[ToolCommands, ...]:
     return tuple(
         ToolCommands(
@@ -899,11 +914,22 @@ def _tool_commands(settings: Settings) -> tuple[ToolCommands, ...]:
     )
 
 
-def _direct_orders(settings: Settings, language: LanguagePack) -> DirectOrders:
-    tools = _tool_commands(settings)
+def _tool_watch(tools: tuple[ToolCommands, ...]) -> ToolWatch:
+    watched = (watched_of(tool.alias, tuple(each.action for each in tool.commands)) for tool in tools)
+    return ToolWatch(tools=tuple(each for each in watched if each is not None))
+
+
+def _direct_orders(
+    settings: Settings, language: LanguagePack, tools: tuple[ToolCommands, ...], watch: ToolWatch
+) -> DirectOrders:
     grammar = hassil_grammar(language.code, language.orders, standard_domains(), names_of(tools))
     logger.info("direct orders: %d tools with %d accepted commands", len(tools), sum(len(t.commands) for t in tools))
-    return DirectOrders(grammar=grammar, tools=tools, bus=SessionBus(timeout=settings.command_sheets.dbus.timeout))
+    return DirectOrders(
+        grammar=grammar,
+        tools=tools,
+        bus=SessionBus(timeout=settings.command_sheets.dbus.timeout),
+        players=watch.running,
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -916,6 +942,8 @@ class _RunningOrders:
                 return await self._outcome(order)
             case Unrunnable(reason=reason):
                 return reason
+            case Unnamed() as unnamed:
+                return await self.direct.run_unnamed(unnamed)
             case NotAnOrder():
                 return "the words are no longer an order the bridge recognises"
 
@@ -984,7 +1012,9 @@ async def converse(
     )
     hold_music = _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
     understanding = await anyio.to_thread.run_sync(_understanding, settings, language)
-    orders = _direct_orders(settings, language)
+    tools = _tool_commands(settings)
+    watch = _tool_watch(tools)
+    orders = _direct_orders(settings, language, tools, watch)
     telemetry = _SwitchedTelemetry(current=_telemetry_of(settings, language))
     running = _Running(settings=settings)
     hearing = _Hearing(
@@ -1072,5 +1102,6 @@ async def converse(
         _ = tasks.start_soon(hold_conversation, tunable.base, events_out, events_in.clone(), rebuilds_out)
         _ = tasks.start_soon(_relay_updates, side, events_in)
         _ = tasks.start_soon(_take_orders, settings.local_control, events_in)
+        _ = tasks.start_soon(partial(watch_tools, watch, address=None))
         _ = tasks.start_soon(_greet, tunable, greeting)
         task_status.started(partial(_retune, tunable))

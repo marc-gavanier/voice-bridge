@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 import pytest
@@ -10,6 +10,7 @@ from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orde
     Order,
     Recognition,
     ToolCommands,
+    Unnamed,
     Unrunnable,
 )
 from voice_bridge.features.control.abilities.recognize_orders.domain.ports import Grammar
@@ -17,6 +18,7 @@ from voice_bridge.features.control.abilities.recognize_orders.implementation.rec
 from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
 from voice_bridge.features.control.domain.calls import MethodCall, PropertyRead, PropertyWrite
 from voice_bridge.features.control.domain.ports import Done, Failed, Outcome
+from voice_bridge.features.control.domain.running import Running
 
 pytestmark = pytest.mark.anyio
 
@@ -37,11 +39,13 @@ VOLUME: Final = DbusProperty(
     signature="d",
     operation="set",
 )
+PLAY: Final = replace(PAUSE, member="Play")
 TOOLS: Final = (
     ToolCommands(
         alias="Player",
         commands=(
             Command(name=f"{PLAYER}.Pause", title="Pause", action=PAUSE),
+            Command(name=f"{PLAYER}.Play", title="Play", action=PLAY),
             Command(name=f"{PLAYER}.Volume.Set", title="Volume", action=VOLUME),
         ),
     ),
@@ -78,8 +82,14 @@ def grammar_of(intent: Intent | None) -> Grammar:
     return FixedGrammar(intent)
 
 
+def nothing_runs() -> tuple[Running, ...]:
+    return ()
+
+
 def orders(intent: Intent | None, bus: Bus | None = None) -> DirectOrders:
-    return DirectOrders(grammar=grammar_of(intent), tools=TOOLS, bus=bus or Bus(answer=Done(value=None)))
+    return DirectOrders(
+        grammar=grammar_of(intent), tools=TOOLS, bus=bus or Bus(answer=Done(value=None)), players=nothing_runs
+    )
 
 
 def recognize(text: str, intent: Intent | None) -> Recognition:
@@ -144,3 +154,76 @@ async def test_a_property_order_is_written_on_the_bus() -> None:
 
 async def test_the_outcome_of_the_bus_is_returned() -> None:
     assert await orders(None, Bus(answer=Failed(reason="not running"))).run(PAUSING) == Failed(reason="not running")
+
+
+PLAYING: Final = (Running(alias="Player", name="org.mpris.MediaPlayer2.player", active=True, rank=None),)
+PAUSED: Final = (Running(alias="Player", name="org.mpris.MediaPlayer2.player", active=False, rank=None),)
+PAUSE_ALL: Final = Unnamed(intent="HassMediaPause", slots=())
+RESUME: Final = Unnamed(intent="HassMediaUnpause", slots=())
+NEXT: Final = Unnamed(intent="HassMediaNext", slots=())
+
+
+@dataclass(slots=True)
+class Players:
+    running: tuple[Running, ...]
+
+    def __call__(self) -> tuple[Running, ...]:
+        return self.running
+
+
+def unnamed_orders(players: Players, bus: Bus) -> DirectOrders:
+    return DirectOrders(grammar=grammar_of(None), tools=TOOLS, bus=bus, players=players)
+
+
+async def paused_then_resumed(answer: Outcome) -> list[object]:
+    players = Players(PLAYING)
+    bus = Bus(answer=answer)
+    direct = unnamed_orders(players, bus)
+    _ = await direct.run_unnamed(PAUSE_ALL)
+    players.running = PAUSED
+    _ = await direct.run_unnamed(RESUME)
+    return bus.received
+
+
+def test_an_unnamed_order_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    _ = recognize("pause", Intent(name="HassMediaPause", tool=None, slots=()))
+    assert caplog.messages == ["direct order: 'pause' is HassMediaPause without the name of a tool"]
+
+
+async def test_an_unnamed_pause_runs_on_the_tool_that_plays() -> None:
+    bus = Bus(answer=Done(value=None))
+    _ = await unnamed_orders(Players(PLAYING), bus).run_unnamed(PAUSE_ALL)
+    assert bus.received == [MethodCall(action=PAUSE, values=())]
+
+
+async def test_an_unnamed_order_that_runs_has_no_failure() -> None:
+    assert await unnamed_orders(Players(PLAYING), Bus(answer=Done(value=None))).run_unnamed(PAUSE_ALL) is None
+
+
+async def test_a_resume_runs_on_what_the_bridge_paused() -> None:
+    assert await paused_then_resumed(Done(value=None)) == [
+        MethodCall(action=PAUSE, values=()),
+        MethodCall(action=PLAY, values=()),
+    ]
+
+
+async def test_a_pause_that_failed_is_not_resumed() -> None:
+    assert await paused_then_resumed(Failed(reason="refused")) == [MethodCall(action=PAUSE, values=())]
+
+
+async def test_an_unnamed_order_that_reaches_no_tool_says_why() -> None:
+    bus = Bus(answer=Done(value=None))
+    assert await unnamed_orders(Players(PAUSED), bus).run_unnamed(PAUSE_ALL) == "no tool is active"
+
+
+async def test_an_unnamed_order_that_fails_says_on_which_tool() -> None:
+    bus = Bus(answer=Failed(reason="refused"))
+    assert await unnamed_orders(Players(PLAYING), bus).run_unnamed(PAUSE_ALL) == "Player: refused"
+
+
+async def test_an_unnamed_order_a_tool_cannot_run_says_why() -> None:
+    bus = Bus(answer=Done(value=None))
+    assert await unnamed_orders(Players(PLAYING), bus).run_unnamed(NEXT) == (
+        f"Player: Player has no accepted command {PLAYER}.Next"
+    )

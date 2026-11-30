@@ -27,6 +27,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     CutAsked,
     Event,
     NotificationAsked,
+    Ordering,
     Rebuilt,
     Recording,
     SilenceLasted,
@@ -47,7 +48,7 @@ from voice_bridge.features.conversation.domain.turn_trace import (
 
 
 def plain_words(text: str, *, at: float) -> Transcribed:
-    return Transcribed(ordered=False, text=text, at=at, noise=False, stops=False, answered=False, approving=False)
+    return Transcribed(ordered=None, text=text, at=at, noise=False, stops=False, answered=False, approving=False)
 
 
 pytestmark = pytest.mark.anyio
@@ -493,7 +494,9 @@ async def test_the_assistant_learns_nothing_for_words_that_will_not_be_acknowled
 
 
 def order(text: str) -> Transcribed:
-    return Transcribed(text=text, at=LATER, noise=False, stops=False, answered=False, approving=False, ordered=True)
+    return Transcribed(
+        text=text, at=LATER, noise=False, stops=False, answered=False, approving=False, ordered=Ordering.NAMED
+    )
 
 
 async def test_an_order_is_run_by_the_bridge() -> None:

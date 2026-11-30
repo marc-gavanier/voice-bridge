@@ -1,4 +1,5 @@
 from dataclasses import dataclass, replace
+from enum import Enum
 from typing import Final, assert_never
 
 ANNOUNCED_FROM: Final = 2
@@ -43,6 +44,11 @@ class VoiceDetected:
     at: float
 
 
+class Ordering(Enum):
+    NAMED = "named"
+    UNNAMED = "unnamed"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Transcribed:
     text: str
@@ -51,7 +57,7 @@ class Transcribed:
     stops: bool
     answered: bool
     approving: bool
-    ordered: bool
+    ordered: Ordering | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -695,8 +701,12 @@ def _transcribed(state: Conversation) -> Conversation:
     return replace(state, utterances=max(0, state.utterances - 1))
 
 
+def _ordered(event: Transcribed) -> bool:
+    return event.ordered is Ordering.NAMED or (event.ordered is Ordering.UNNAMED and not event.stops)
+
+
 def _cuts(state: Conversation, event: Transcribed) -> bool:
-    if event.ordered:
+    if _ordered(event):
         return False
     if event.stops:
         return is_talking(state, event.at)
@@ -709,7 +719,7 @@ def _cut(state: Conversation, event: Transcribed) -> Step:
             state, waiting=(), synthesizing=None, playing=(), interrupted=True, interjected_until=event.at
         )
         return silenced, (*_cancelled(state), StopPlaying(heard_at=event.at))
-    if event.approving or event.ordered or state.interjected_until <= event.at:
+    if event.approving or _ordered(event) or state.interjected_until <= event.at:
         return state, ()
     return replace(state, interjected_until=event.at), (StopPlaying(heard_at=event.at),)
 
@@ -719,7 +729,7 @@ def _hear(state: Conversation, event: Transcribed) -> Step:
     heard = replace(
         _transcribed(cut),
         heard=(*cut.heard, event.text),
-        ordering=event.ordered and not cut.heard,
+        ordering=_ordered(event) and not cut.heard,
         answered=event.answered,
         paused=None,
         hearing=True,

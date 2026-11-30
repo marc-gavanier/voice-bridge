@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from enum import Enum
 from typing import Final
 
 from voice_bridge.features.control.domain.action import Action, DbusMethod, DbusProperty
@@ -15,12 +16,20 @@ class Level:
     scale: float
 
 
+class Aim(Enum):
+    NAMED = "named"
+    EVERY_ACTIVE = "every active"
+    PAUSED_BY_THE_BRIDGE = "paused by the bridge"
+    LATEST_ACTIVE = "latest active"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StandardOrder:
     intent: str | None
     command: str
     undoable: bool
     level: Level | None
+    aim: Aim
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -30,8 +39,8 @@ class Standard:
     orders: tuple[StandardOrder, ...]
 
 
-def _method(intent: str | None, member: str, *, undoable: bool) -> StandardOrder:
-    return StandardOrder(intent=intent, command=member, undoable=undoable, level=None)
+def _method(intent: str | None, member: str, aim: Aim) -> StandardOrder:
+    return StandardOrder(intent=intent, command=member, undoable=aim is not Aim.NAMED, level=None, aim=aim)
 
 
 STANDARDS: Final = (
@@ -39,24 +48,25 @@ STANDARDS: Final = (
         interface="org.mpris.MediaPlayer2.Player",
         domain="media_player",
         orders=(
-            _method("HassMediaPause", "Pause", undoable=True),
-            _method("HassMediaUnpause", "Play", undoable=True),
-            _method(None, "PlayPause", undoable=True),
-            _method("HassMediaNext", "Next", undoable=True),
-            _method("HassMediaPrevious", "Previous", undoable=True),
+            _method("HassMediaPause", "Pause", Aim.EVERY_ACTIVE),
+            _method("HassMediaUnpause", "Play", Aim.PAUSED_BY_THE_BRIDGE),
+            StandardOrder(intent=None, command="PlayPause", undoable=True, level=None, aim=Aim.NAMED),
+            _method("HassMediaNext", "Next", Aim.LATEST_ACTIVE),
+            _method("HassMediaPrevious", "Previous", Aim.LATEST_ACTIVE),
             StandardOrder(
                 intent="HassSetVolume",
                 command="Volume.Set",
                 undoable=True,
                 level=Level(slot="volume_level", scale=0.01),
+                aim=Aim.LATEST_ACTIVE,
             ),
-            _method("stop", "Stop", undoable=False),
+            _method("stop", "Stop", Aim.NAMED),
         ),
     ),
     Standard(
         interface="org.mpris.MediaPlayer2",
         domain="media_player",
-        orders=(_method("quit", "Quit", undoable=False),),
+        orders=(_method("quit", "Quit", Aim.NAMED),),
     ),
 )
 
@@ -83,7 +93,7 @@ class Named:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Intent:
     name: str
-    tool: str
+    tool: str | None
     slots: tuple[tuple[str, float], ...]
 
 
@@ -103,11 +113,17 @@ class Unrunnable:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Unnamed:
+    intent: str
+    slots: tuple[tuple[str, float], ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class NotAnOrder:
     pass
 
 
-type Recognition = Order | Unrunnable | NotAnOrder
+type Recognition = Order | Unrunnable | Unnamed | NotAnOrder
 
 
 def words_of(text: str) -> str:
@@ -116,6 +132,11 @@ def words_of(text: str) -> str:
 
 def _standard_orders() -> dict[str | None, tuple[Standard, StandardOrder]]:
     return {order.intent: (standard, order) for standard in STANDARDS for order in standard.orders if order.intent}
+
+
+def standard_order(intent: str) -> StandardOrder | None:
+    found = _standard_orders().get(intent)
+    return None if found is None else found[1]
 
 
 def _undoable(name: str) -> bool:
@@ -159,14 +180,14 @@ def _call(action: Action, order: StandardOrder, intent: Intent) -> MethodCall | 
             return f"{intent.tool} does not run {intent.name} as the standard says"
 
 
-def _by_intent(intent: Intent, tools: tuple[ToolCommands, ...]) -> Order | Unrunnable:
+def named_order(intent: Intent, alias: str, tools: tuple[ToolCommands, ...]) -> Order | Unrunnable:
     def unrunnable(reason: str) -> Unrunnable:
-        return Unrunnable(alias=intent.tool, intent=intent.name, reason=reason)
+        return Unrunnable(alias=alias, intent=intent.name, reason=reason)
 
-    tool = next((each for each in tools if each.alias == intent.tool), None)
+    tool = next((each for each in tools if each.alias == alias), None)
     standard = _standard_orders().get(intent.name)
     if tool is None:
-        return unrunnable(f"no tool is named {intent.tool}")
+        return unrunnable(f"no tool is named {alias}")
     if standard is None:
         return unrunnable(f"no standard order is {intent.name}")
     interface, order = standard
@@ -186,7 +207,27 @@ def recognized(text: str, intent: Intent | None, tools: tuple[ToolCommands, ...]
         return titled
     if intent is None:
         return NotAnOrder()
-    return _by_intent(intent, tools)
+    if intent.tool is None:
+        return _unnamed(intent, tools)
+    return named_order(intent, intent.tool, tools)
+
+
+def _followed(standard: Standard, tools: tuple[ToolCommands, ...]) -> bool:
+    return any(
+        isinstance(command.action, DbusMethod | DbusProperty) and command.action.interface == standard.interface
+        for tool in tools
+        for command in tool.commands
+    )
+
+
+def _unnamed(intent: Intent, tools: tuple[ToolCommands, ...]) -> Unnamed | NotAnOrder:
+    found = _standard_orders().get(intent.name)
+    if found is None:
+        return NotAnOrder()
+    standard, order = found
+    if order.aim is Aim.NAMED or not _followed(standard, tools):
+        return NotAnOrder()
+    return Unnamed(intent=intent.name, slots=intent.slots)
 
 
 def _domains(tool: ToolCommands) -> tuple[str, ...]:

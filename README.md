@@ -338,6 +338,14 @@ An order to one of your running tools, such as « pause VLC », runs on the sess
 
 Only accepted commands of accepted tools run, as with `voice-bridge-serve-tool`. Once you stay silent, the bridge runs the order and says nothing. An order it cannot run, because the tool has no such accepted command or is not running, or because the call fails, reaches Claude as your words, with the reason in the `order_failed` attribute of the channel message, so that Claude does it another way. Naming the tool wins over the stop route: « stop VLC » stops the player and leaves Claude's voice alone.
 
+An order said without a name, such as « pause », « mets la musique en pause », « suivant » or « règle le volume à 30 % », is recognised from Home Assistant's sentences without a name, and only for an order that can be undone: stop and quit always need the name ([ADR-067](docs/decisions/ADR-067-an-order-without-a-name-reaches-the-tools-that-play-as-the-bridge-watches-them-on-the-session-bus.md)). The bridge watches, on the session bus, which accepted tools are running, under their own name or under an instance name below it such as `org.mpris.MediaPlayer2.vlc.instance4242`, and which of them play, from the MPRIS `PlaybackStatus`:
+
+- « pause » pauses every tool that plays;
+- « resume » plays again only the tools the bridge paused and that are still paused;
+- next, previous and the volume go to the tool that started playing last; when none plays, or when several played before the bridge started watching and none since, the order reaches Claude with the reason in `order_failed`, and the bridge says nothing itself.
+
+Words the stop route also takes stay a stop, even when Home Assistant reads them as a pause, as it does with « stop » alone in English, German or Dutch: they cut Claude's voice and reach Claude.
+
 ### Local control
 
 Any program of yours drives the running bridge through D-Bus on your session bus ([ADR-058](docs/decisions/ADR-058-the-users-programs-drive-the-bridge-on-the-session-bus-and-the-bridge-sets-the-priority-of-what-is-heard.md)): the bridge owns the name `io.github.marc_gavanier.VoiceBridge` and answers at `/io/github/marc_gavanier/VoiceBridge`, interface `io.github.marc_gavanier.VoiceBridge`, described in [`interfaces/io.github.marc_gavanier.VoiceBridge.xml`](interfaces/io.github.marc_gavanier.VoiceBridge.xml). Any D-Bus tool calls it, such as `busctl` from systemd or `gdbus` from GLib:

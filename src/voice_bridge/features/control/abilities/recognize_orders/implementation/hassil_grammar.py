@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 NAME: Final = "name"
 OWN: Final = "voice_bridge"
 EMPTY_LISTS: Final = ("area", "floor")
+AREA: Final = "area"
+HERE: Final = {AREA: OWN}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -21,12 +23,15 @@ class HassilGrammar:
     slot_lists: dict[str, SlotList]
 
     def __call__(self, text: str, /) -> Intent | None:
-        result = recognize_best(text, self.intents, slot_lists=self.slot_lists, best_metadata_key=OWN)
-        if result is None or NAME not in result.entities:
+        result = recognize_best(
+            text, self.intents, slot_lists=self.slot_lists, intent_context=HERE, best_metadata_key=OWN
+        )
+        if result is None:
             return None
         values = {name: cast("object", entity.value) for name, entity in result.entities.items()}
         slots = tuple((name, float(value)) for name, value in values.items() if isinstance(value, int | float))
-        return Intent(name=result.intent.name, tool=str(values[NAME]), slots=slots)
+        tool = values.get(NAME)
+        return Intent(name=result.intent.name, tool=None if tool is None else str(tool), slots=slots)
 
 
 def _own(sentences: Mapping[str, tuple[str, ...]], domains: Mapping[str, str]) -> dict[str, object]:
