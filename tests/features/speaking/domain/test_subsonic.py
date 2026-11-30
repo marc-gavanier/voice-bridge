@@ -67,7 +67,7 @@ def test_an_artist_that_is_not_a_text_counts_as_none() -> None:
 
 
 def test_songs_that_are_not_a_list_give_no_song() -> None:
-    assert songs_of(answer({"status": "ok", "randomSongs": {"song": "s1"}})) == ()
+    assert songs_of(answer({"status": "ok", "randomSongs": {"song": 1}})) == ()
 
 
 def test_an_empty_library_gives_no_song() -> None:

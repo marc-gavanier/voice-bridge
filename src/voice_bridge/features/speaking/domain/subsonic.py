@@ -20,7 +20,10 @@ class SubsonicRefused:
 
 
 def authenticated(*, user: str, password: str, salt: str, client: str) -> Query:
-    token = hashlib.md5((password + salt).encode(), usedforsecurity=False).hexdigest()
+    token = hashlib.md5(
+        (password + salt).encode(),
+        usedforsecurity=False,  # pragma: no mutate
+    ).hexdigest()
     return (("u", user), ("t", token), ("s", salt), ("v", API_VERSION), ("c", client), ("f", "json"))
 
 
