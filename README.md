@@ -398,6 +398,10 @@ The bridge can keep the audio it hears from the speaker and the audio it sends, 
 [recording]
 adapter = "files"
 retention = 7
+silence = 1.5
+longest = 300.0
+patience = 0.5
+jitter = 0.06
 
 [recording.files]
 directory = "~/.local/state/voice-bridge/recordings"
@@ -405,7 +409,7 @@ heard = true
 played = true
 ```
 
-`heard` keeps what the transport receives from the speaker, before voice detection, so the sounds it dismisses are there too; `played` keeps what the bridge sends, mixed: its voice, the acknowledgements, the clips, the hold music and the tools' sound. Each stream is cut into takes, a take ending after 1.5 s without sound or after five minutes, and each take is one WAV file, 16-bit mono at 48 kHz, named after the moment it started, to the millisecond, and its stream, in a folder per day: `2026-11-30/221503.120-heard.wav`, `2026-11-30/221503.904-played.wav`. Both streams are timed on the bridge's clock, and a pause inside a take keeps its length in the file, so a take played and its echo heard can be laid side by side. The log tells each take kept, `kept 221503.120-heard.wav: 3.2 s, longest gap 40 ms`.
+`heard` keeps what the transport receives from the speaker, before voice detection, so the sounds it dismisses are there too; `played` keeps what the bridge sends, mixed: its voice, the acknowledgements, the clips, the hold music and the tools' sound. Each stream is cut into takes, a take ending after `silence` seconds without sound, 1.5 by default, checked every `patience` seconds, or once it lasts `longest` seconds, five minutes by default, and each take is one WAV file, 16-bit mono at 48 kHz, named after the moment it started, to the millisecond, and its stream, in a folder per day: `2026-11-30/221503.120-heard.wav`, `2026-11-30/221503.904-played.wav`. Both streams are timed on the bridge's clock, and a pause inside a take keeps its length in the file, while a sound late by no more than `jitter`, 60 ms by default, follows the previous one, so a take played and its echo heard can be laid side by side. The log tells each take kept, `kept 221503.120-heard.wav: 3.2 s, longest gap 40 ms`.
 
 The folders are made readable by you only, since they hold your voice. After each take, the days beyond `retention` are deleted, counted as for the log; `"forever"` keeps everything, at about 350 MB an hour of each stream. The audio never goes to the telemetry nor to Sentry. Neither listening nor speaking knows of the recording: the entry point taps the frames the transport receives and the frames the player sends, and hands a copy to it.
 

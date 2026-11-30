@@ -158,3 +158,21 @@ def test_the_wall_clock_shifts_the_bridges_clock_to_the_time_of_day() -> None:
         wall_clock(lambda: 100.0, lambda: 1_790_000_000.0)(101.5)
         == datetime.fromtimestamp(1_790_000_001.5, tz=UTC).astimezone()
     )
+
+
+async def recorder_of(settings: RecordingSettings) -> tuple[float, float, float]:
+    async with recording_of(settings) as recording:
+        recorder = recording.recorder
+    return recorder.cut.silence, recorder.cut.longest, recorder.patience
+
+
+async def test_the_takes_are_cut_as_the_settings_ask(tmp_path: Path) -> None:
+    settings = FilesRecordingSettings(
+        silence=2.0, longest=60.0, patience=0.25, files=RecordingFilesSettings(directory=tmp_path)
+    )
+    assert await recorder_of(settings) == (2.0, 60.0, 0.25)
+
+
+async def test_the_files_tolerate_the_jitter_the_settings_ask(tmp_path: Path) -> None:
+    settings = FilesRecordingSettings(jitter=0.02, files=RecordingFilesSettings(directory=tmp_path))
+    assert (await wav_files_of(settings)).jitter == 0.02

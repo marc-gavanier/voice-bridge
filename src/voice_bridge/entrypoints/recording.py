@@ -2,7 +2,7 @@ import logging
 import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Final, Self, assert_never
+from typing import TYPE_CHECKING, Self, assert_never
 
 import anyio
 
@@ -22,10 +22,6 @@ if TYPE_CHECKING:
     from voice_bridge.features.transport.abilities.carry.domain.received import Frame
 
 logger = logging.getLogger(__name__)
-
-CUT: Final = Cut(silence=1.5, longest=300.0)
-PATIENCE: Final = 0.5
-JITTER: Final = 0.06
 
 type Heard = Callable[[Frame], Awaitable[None]]
 
@@ -115,12 +111,14 @@ def _in_files(
     takes = WavFiles(
         directory=files.directory,
         rate=rate,
-        jitter=JITTER,
+        jitter=settings.jitter,
         wall=wall_clock(clock, now),
         kept=None if settings.retention == "forever" else settings.retention,
     )
     return Recording(
-        recorder=Recorder(takes=takes, cut=CUT, patience=PATIENCE),
+        recorder=Recorder(
+            takes=takes, cut=Cut(silence=settings.silence, longest=settings.longest), patience=settings.patience
+        ),
         streams=streams,
         sounds_in=sounds_in,
         sounds_out=sounds_out,

@@ -721,6 +721,31 @@ class RecordingSection(Section):
             'one is kept, counted as the days of the log are; `"forever"` deletes none.'
         ),
     )
+    silence: PositiveFloat = Field(
+        default=1.5, description="The seconds without a sound of its stream after which a take ends."
+    )
+    longest: PositiveFloat = Field(
+        default=300.0,
+        description=(
+            "The most seconds a take lasts, so that a phone transmitting without pause does not make one "
+            "take of a whole session, held in memory."
+        ),
+    )
+    patience: PositiveFloat = Field(
+        default=0.5,
+        description=(
+            "How often, in seconds, the recording checks whether a take is over while no sound comes; a "
+            "take ends at most this much after its silence."
+        ),
+    )
+    jitter: NonNegativeFloat = Field(
+        default=0.06,
+        description=(
+            "The seconds a sound may come late and still follow the previous one in the file; a later "
+            "sound is laid at its moment, the silence before it filled, so that the wandering of packets "
+            "adds no clicks."
+        ),
+    )
 
 
 class NoRecordingSettings(RecordingSection):

@@ -1090,3 +1090,36 @@ def test_the_files_settings_without_their_adapter_stop_the_start(tmp_path: Path)
 def test_the_recording_is_turned_on_from_the_environment(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VOICE_BRIDGE_RECORDING__ADAPTER", "files")
     assert load_settings(config_file).recording == FilesRecordingSettings()
+
+
+def test_a_take_ends_after_a_second_and_a_half_of_silence_by_default() -> None:
+    assert NoRecordingSettings().silence == 1.5
+
+
+def test_a_take_lasts_five_minutes_at_most_by_default() -> None:
+    assert NoRecordingSettings().longest == 300.0
+
+
+def test_the_recording_checks_for_the_end_of_a_take_twice_a_second_by_default() -> None:
+    assert NoRecordingSettings().patience == 0.5
+
+
+def test_a_sound_late_by_sixty_milliseconds_or_less_follows_the_previous_one_by_default() -> None:
+    assert NoRecordingSettings().jitter == 0.06
+
+
+def test_how_takes_are_cut_and_laid_comes_from_the_recording_section(tmp_path: Path) -> None:
+    section = 'adapter = "files"\nsilence = 2.0\nlongest = 60.0\npatience = 0.25\njitter = 0.0\n'
+    assert recording_of(tmp_path, section) == FilesRecordingSettings(
+        silence=2.0, longest=60.0, patience=0.25, jitter=0.0
+    )
+
+
+def test_a_silence_of_no_time_stops_the_start() -> None:
+    with pytest.raises(ValidationError, match="silence"):
+        _ = FilesRecordingSettings(silence=0.0)
+
+
+def test_a_negative_jitter_stops_the_start() -> None:
+    with pytest.raises(ValidationError, match="jitter"):
+        _ = FilesRecordingSettings(jitter=-0.01)

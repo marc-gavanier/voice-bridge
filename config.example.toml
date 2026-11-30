@@ -69,6 +69,10 @@ adapter = "opentelemetry"
 [recording]
 adapter = "none"
 retention = 7
+silence = 1.5
+longest = 300.0
+patience = 0.5
+jitter = 0.06
 
 [tool_sound]
 adapter = "pipewire"
