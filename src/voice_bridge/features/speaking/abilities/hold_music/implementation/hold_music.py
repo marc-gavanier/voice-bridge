@@ -95,6 +95,8 @@ class HoldMusic:
     def fade(self) -> None:
         if self.fade_out > 0:
             self._play(ramp(self._split(self._size(self.fade_out)), 1.0, 0.0))
+        if self.playing is not None and self.playing.audio.live:
+            self.playing, self.ahead = None, b""
 
     async def __call__(self) -> None:
         if self.fade_in > 0:

@@ -20,4 +20,4 @@ class AudioFile:
         return self.pick()
 
     def pick(self) -> Audio:
-        return Audio(name=self.path.name, frames=self.decode(str(self.path), self.rate))
+        return Audio(name=self.path.name, frames=self.decode(str(self.path), self.rate), live=False)

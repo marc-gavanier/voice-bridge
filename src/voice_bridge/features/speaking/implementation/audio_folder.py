@@ -49,7 +49,7 @@ class AudioFolder:
         return found
 
     def _audio(self, path: Path) -> Audio:
-        return Audio(name=path.name, frames=self.decode(str(path), self.rate))
+        return Audio(name=path.name, frames=self.decode(str(path), self.rate), live=False)
 
     def find(self, asked: str, /) -> Audio | AudioRefused:
         match self._allowed(asked):

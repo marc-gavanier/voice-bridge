@@ -41,6 +41,7 @@ class Clock:
 @dataclass
 class Tracks:
     tracks: list[Callable[[], Iterator[bytes | AudioUnreadable]]]
+    live: bool = False
     picked: list[str] = field(default_factory=list)
 
     def find(self, asked: str, /) -> Audio | AudioRefused:
@@ -49,7 +50,7 @@ class Tracks:
     def pick(self) -> Audio | AudioRefused:
         name = f"track {len(self.picked) + 1}"
         self.picked.append(name)
-        return Audio(name=name, frames=self.tracks[(len(self.picked) - 1) % len(self.tracks)]())
+        return Audio(name=name, frames=self.tracks[(len(self.picked) - 1) % len(self.tracks)](), live=self.live)
 
 
 @dataclass
@@ -215,3 +216,27 @@ def test_fading_out_before_any_hold_plays_nothing() -> None:
     speaker = RecordedSpeaker()
     loud_for(speaker, fade_out=2.0).fade()
     assert speaker.played == []
+
+
+async def held_twice(hold: HoldMusic) -> None:
+    await played(hold, sleeps=0)
+    hold.fade()
+    await played(hold, sleeps=0)
+
+
+async def test_a_live_audio_is_opened_again_at_the_next_hold() -> None:
+    source = Tracks(tracks=[frames(pcm(1, 2, 3, 4, 5, 6))], live=True)
+    await held_twice(music(source, RecordedSpeaker()))
+    assert source.picked == ["track 1", "track 2"]
+
+
+async def test_a_live_audio_drops_what_was_decoded_ahead_at_the_end_of_a_hold() -> None:
+    speaker = RecordedSpeaker()
+    await held_twice(music(Tracks(tracks=[frames(pcm(1, 2, 3, 4, 5, 6))], live=True), speaker))
+    assert speaker.played == [pcm(1), pcm(2), pcm(1), pcm(2)]
+
+
+async def test_an_audio_that_is_not_live_is_kept_from_one_hold_to_the_next() -> None:
+    source = Tracks(tracks=[frames(pcm(1, 2, 3, 4, 5, 6))])
+    await held_twice(music(source, RecordedSpeaker()))
+    assert source.picked == ["track 1"]

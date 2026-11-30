@@ -42,7 +42,7 @@ class FoundSource:
 
     def find(self, asked: str, /) -> Audio | AudioRefused:
         self.asked.append(asked)
-        return Audio(name="sample.wav", frames=self.frames())
+        return Audio(name="sample.wav", frames=self.frames(), live=False)
 
     def pick(self) -> Audio | AudioRefused:
         return self.find(CLIP)

@@ -19,3 +19,4 @@ class AudioUnreadable:
 class Audio:
     name: str
     frames: Iterator[bytes | AudioUnreadable]
+    live: bool
