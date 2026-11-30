@@ -15,11 +15,13 @@ from voice_bridge.configuration.settings import (
     EchoFilterSettings,
     FileSettings,
     FileSourceSettings,
+    FilesRecordingSettings,
     FolderSettings,
     FolderSourceSettings,
     McpServerSettings,
     MumbleTransportSettings,
     NoEchoFilterSettings,
+    NoRecordingSettings,
     NoToolSoundSettings,
     OnnxEncoderSettings,
     OpenAISpeechSettings,
@@ -27,6 +29,8 @@ from voice_bridge.configuration.settings import (
     PipeWireToolSoundSettings,
     PostProcessingSettings,
     RapidfuzzEchoFilterSettings,
+    RecordingFilesSettings,
+    RecordingSettings,
     Settings,
     SileroSettings,
     SmartTurnEndOfTurnSettings,
@@ -1030,3 +1034,59 @@ def _titles(value: JsonValue) -> list[str]:
 
 def test_the_schema_titles_only_the_settings_so_that_each_description_shows() -> None:
     assert _titles(settings_schema()) == ["voice-bridge settings"]
+
+
+def recording_of(tmp_path: Path, section: str) -> RecordingSettings:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[recording]\n" + section, encoding="utf-8")
+    return load_settings(path).recording
+
+
+def test_nothing_is_recorded_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).recording == NoRecordingSettings()
+
+
+def test_the_recordings_keep_seven_days_by_default() -> None:
+    assert FilesRecordingSettings().retention == 7
+
+
+def test_the_recordings_are_kept_beside_the_telemetry_by_default() -> None:
+    assert RecordingFilesSettings().directory == user_state_path("voice-bridge") / "recordings"
+
+
+def test_the_files_keep_what_the_bridge_hears_by_default() -> None:
+    assert RecordingFilesSettings().heard
+
+
+def test_the_files_keep_what_the_bridge_plays_by_default() -> None:
+    assert RecordingFilesSettings().played
+
+
+def test_the_recording_in_files_is_turned_on_by_its_adapter(tmp_path: Path) -> None:
+    assert recording_of(tmp_path, 'adapter = "files"\n') == FilesRecordingSettings()
+
+
+def test_the_directory_of_the_recordings_may_start_from_the_home_directory(tmp_path: Path) -> None:
+    section = 'adapter = "files"\n[recording.files]\ndirectory = "~/recordings"\n'
+    assert recording_of(tmp_path, section) == FilesRecordingSettings(
+        files=RecordingFilesSettings(directory=Path.home() / "recordings")
+    )
+
+
+def test_the_files_may_leave_out_what_the_bridge_plays(tmp_path: Path) -> None:
+    section = 'adapter = "files"\n[recording.files]\nplayed = false\n'
+    assert recording_of(tmp_path, section) == FilesRecordingSettings(files=RecordingFilesSettings(played=False))
+
+
+def test_keeping_the_recordings_forever_is_asked_in_words(tmp_path: Path) -> None:
+    assert recording_of(tmp_path, 'adapter = "files"\nretention = "forever"\n').retention == "forever"
+
+
+def test_the_files_settings_without_their_adapter_stop_the_start(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="files"):
+        _ = recording_of(tmp_path, "[recording.files]\nheard = false\n")
+
+
+def test_the_recording_is_turned_on_from_the_environment(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VOICE_BRIDGE_RECORDING__ADAPTER", "files")
+    assert load_settings(config_file).recording == FilesRecordingSettings()

@@ -66,6 +66,10 @@ directories = ["~/.local/state/voice-bridge/clips"]
 [telemetry]
 adapter = "opentelemetry"
 
+[recording]
+adapter = "none"
+retention = 7
+
 [tool_sound]
 adapter = "pipewire"
 lowered = 0.3

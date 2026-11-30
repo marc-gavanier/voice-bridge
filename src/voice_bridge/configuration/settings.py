@@ -713,6 +713,72 @@ class TelemetrySettings(Section):
     )
 
 
+class RecordingSection(Section):
+    retention: Retention = Field(
+        default=7,
+        description=(
+            "How many days of recordings are kept, the oldest day being deleted once a take of a later "
+            'one is kept, counted as the days of the log are; `"forever"` deletes none.'
+        ),
+    )
+
+
+class NoRecordingSettings(RecordingSection):
+    adapter: Literal["none"] = Field(default="none", description="Keeps no audio, and writes nothing.")
+
+
+class RecordingFilesSettings(Section):
+    directory: Annotated[Path, AfterValidator(Path.expanduser)] = Field(
+        default=user_state_path(APP_NAME) / "recordings",
+        description=(
+            "Where the takes are written, one WAV file each, in a folder per day, named after the moment "
+            "the take started, to the millisecond, and its stream: `YYYY-MM-DD/HHMMSS.mmm-heard.wav` or "
+            "`-played.wav`. The folders are made readable by you only."
+        ),
+        json_schema_extra={"default": "~/.local/state/voice-bridge/recordings"},
+    )
+    heard: bool = Field(
+        default=True,
+        description=(
+            "Keeps what the bridge hears from the speaker, as it arrives, including the sounds voice "
+            "detection dismisses."
+        ),
+    )
+    played: bool = Field(
+        default=True,
+        description=(
+            "Keeps what the bridge sends: its voice, the acknowledgements, the clips, the hold music and "
+            "the tools' sound, mixed, on the same clock as what it hears."
+        ),
+    )
+
+
+class FilesRecordingSettings(RecordingSection):
+    adapter: Literal["files"] = Field(
+        default="files",
+        description="Keeps the audio in WAV files, one per take, a take ending after a silence.",
+    )
+    files: RecordingFilesSettings = Field(
+        default=RecordingFilesSettings(),
+        description="The files adapter's settings.",
+        json_schema_extra=_without_default,
+    )
+
+
+def _recording_adapter(value: object) -> object:
+    match value:
+        case {"adapter": object() as adapter}:
+            return adapter
+        case _:
+            return getattr(value, "adapter", "none")
+
+
+type RecordingSettings = Annotated[
+    Annotated[NoRecordingSettings, Tag("none")] | Annotated[FilesRecordingSettings, Tag("files")],
+    Discriminator(_recording_adapter),
+]
+
+
 type Alias = Annotated[str, Field(pattern=r"^\w[\w -]*$", max_length=64)]
 type BusName = Annotated[str, Field(pattern=r"^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)+$", max_length=255)]
 type ObjectPath = Annotated[str, Field(pattern=r"^/([A-Za-z0-9_]+(/[A-Za-z0-9_]+)*)?$", max_length=255)]
@@ -961,6 +1027,14 @@ class Settings(BaseSettings):
     telemetry: TelemetrySettings = Field(
         default=TelemetrySettings(),
         description="What records the traces, metrics and events.",
+        json_schema_extra=_without_default,
+    )
+    recording: RecordingSettings = Field(
+        default=NoRecordingSettings(),
+        description=(
+            "What keeps the audio the bridge hears and plays: `none`, the default, or `files`. Never "
+            "sent to the telemetry nor to Sentry."
+        ),
         json_schema_extra=_without_default,
     )
     hang_after: PositiveFloat = Field(
