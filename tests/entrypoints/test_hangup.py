@@ -1,11 +1,12 @@
 import logging
 import math
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from typing import Final
 
 import anyio
 import pytest
+from anyio.streams.memory import MemoryObjectSendStream
 
 from voice_bridge.configuration.reload import Loaded, read_settings
 from voice_bridge.configuration.settings import Settings
@@ -41,13 +42,45 @@ async def hangups_after_writing(path: Path, *texts: str) -> AsyncIterator[None]:
         yield None
 
 
-async def retuned_after(path: Path, *texts: str, environ: dict[str, str]) -> list[Settings]:
+type Retune = Callable[[Settings], Awaitable[Settings]]
+
+
+def taking_all(sent: MemoryObjectSendStream[Settings]) -> Retune:
+    async def take(settings: Settings) -> Settings:
+        await sent.send(settings)
+        return settings
+
+    return take
+
+
+def refusing_all(running: Settings, sent: MemoryObjectSendStream[Settings]) -> Retune:
+    async def refuse(settings: Settings) -> Settings:
+        await sent.send(settings)
+        return running
+
+    return refuse
+
+
+async def handed_over(
+    path: Path,
+    texts: tuple[str, ...],
+    environ: dict[str, str],
+    retune: Callable[[Settings, MemoryObjectSendStream[Settings]], Retune],
+) -> list[Settings]:
     sent, received = anyio.create_memory_object_stream[Settings](math.inf)
     running = running_from(path)
     async with received:
         async with sent:
-            await reload_on(hangups_after_writing(path, *texts), path, running, environ, sent.send)
+            await reload_on(hangups_after_writing(path, *texts), path, running, environ, retune(running.settings, sent))
         return [settings async for settings in received]
+
+
+async def retuned_after(path: Path, *texts: str, environ: dict[str, str]) -> list[Settings]:
+    return await handed_over(path, texts, environ, lambda _running, sent: taking_all(sent))
+
+
+async def refused_after(path: Path, *texts: str) -> list[Settings]:
+    return await handed_over(path, texts, NO_ENVIRONMENT, refusing_all)
 
 
 async def first_retuned(path: Path, *texts: str) -> Settings:
@@ -129,3 +162,22 @@ async def test_a_reload_that_changes_nothing_says_so(tmp_path: Path, logs: pytes
 async def test_an_invalid_file_is_logged_with_its_reason(tmp_path: Path, logs: pytest.LogCaptureFixture) -> None:
     await logged_after(tmp_path / "config.toml", "[end_of_turn\n", environ=NO_ENVIRONMENT)
     assert "settings not reloaded, the running ones are kept: " in logs.text
+
+
+@pytest.mark.anyio
+async def test_a_setting_refused_while_applied_is_logged(tmp_path: Path, logs: pytest.LogCaptureFixture) -> None:
+    _ = await refused_after(tmp_path / "config.toml", SETTLE)
+    assert "settings reloaded: end_of_turn.settle refused, the running values are kept" in logs.text
+
+
+@pytest.mark.anyio
+async def test_a_setting_refused_while_applied_is_not_logged_as_applied(
+    tmp_path: Path, logs: pytest.LogCaptureFixture
+) -> None:
+    _ = await refused_after(tmp_path / "config.toml", SETTLE)
+    assert "settings reloaded: applied" not in logs.text
+
+
+@pytest.mark.anyio
+async def test_a_setting_refused_while_applied_is_tried_again_at_the_next_reload(tmp_path: Path) -> None:
+    assert len(await refused_after(tmp_path / "config.toml", SETTLE, SETTLE)) == 2

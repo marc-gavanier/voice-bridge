@@ -140,6 +140,10 @@ async def serve(settings: Settings, language: LanguagePack, reloading: _Reloadin
             updates=updates_in,
         )
 
+        async def forward(reloaded: Settings) -> Settings:
+            await reloads_in.send(reloaded)
+            return reloaded
+
         async def talk_to(claude_code: Assistant) -> None:
             side = AssistantSide(
                 assistant=_Logged(assistant=claude_code, board=board), updates=updates_out, board=board
@@ -152,7 +156,7 @@ async def serve(settings: Settings, language: LanguagePack, reloading: _Reloadin
                     reloading.config_file,
                     reloading.running,
                     os.environ,
-                    reloads_in.send,
+                    forward,
                 )
                 await converse(settings, language, side, transport, reloads_out)
                 tasks.cancel_scope.cancel()

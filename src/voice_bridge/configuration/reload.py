@@ -1,5 +1,5 @@
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final, cast
 
 from pydantic import ValidationError
@@ -50,6 +50,7 @@ class Reloaded:
     file: Mapping[str, object]
     applied: tuple[str, ...]
     restart: tuple[str, ...]
+    refused: tuple[str, ...]
     overridden: tuple[Overridden, ...]
 
 
@@ -232,5 +233,15 @@ def reloaded(*, running: Loaded, loaded: Loaded, environ: Mapping[str, str]) -> 
         file=loaded.file,
         applied=changed(_values(running.settings), _values(settings)),
         restart=changed(_values(settings), _values(loaded.settings)),
+        refused=(),
         overridden=overridden(running.file, loaded.file, environ),
+    )
+
+
+def taken(reload: Reloaded, *, running: Settings, settings: Settings) -> Reloaded:
+    return replace(
+        reload,
+        settings=settings,
+        applied=changed(_values(running), _values(settings)),
+        refused=changed(_values(settings), _values(reload.settings)),
     )
