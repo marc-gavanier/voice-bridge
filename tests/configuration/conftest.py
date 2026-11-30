@@ -19,7 +19,7 @@ from voice_bridge.features.understanding.domain.meaning import Route
 @pytest.fixture(scope="session")
 def encoder() -> Encoder:
     settings = OnnxEncoderSettings()
-    return load_encoder(settings.model, settings.revision)
+    return load_encoder(settings.model, settings.file, settings.tokenizer, settings.revision)
 
 
 @pytest.fixture(scope="session")

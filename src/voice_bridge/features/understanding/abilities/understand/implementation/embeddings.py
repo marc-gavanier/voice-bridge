@@ -10,8 +10,6 @@ from tokenizers import Tokenizer
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-MODEL_FILE: Final = "model_optimized.onnx"
-TOKENIZER_FILE: Final = "tokenizer.json"
 LONGEST: Final = 128
 
 type Vectors = npt.NDArray[np.float32]
@@ -53,12 +51,12 @@ class Encoder:
         return _normalized((summed / counts[:, np.newaxis]).astype(np.float32))
 
 
-def load_encoder(repository: str, revision: str) -> Encoder:
+def load_encoder(repository: str, file: str, tokenizer_file: str, revision: str) -> Encoder:
     options = ort.SessionOptions()
     options.inter_op_num_threads = 1
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    model = hf_hub_download(repository, MODEL_FILE, revision=revision)
-    tokenizer = Tokenizer.from_file(hf_hub_download(repository, TOKENIZER_FILE, revision=revision))
+    model = hf_hub_download(repository, file, revision=revision)
+    tokenizer = Tokenizer.from_file(hf_hub_download(repository, tokenizer_file, revision=revision))
     tokenizer.enable_truncation(max_length=LONGEST)
     tokenizer.enable_padding()
     return Encoder(

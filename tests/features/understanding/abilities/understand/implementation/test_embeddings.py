@@ -19,7 +19,7 @@ def along_axes(texts: Sequence[str]) -> Vectors:
 
 def default_encoder() -> Encoder:
     settings = OnnxEncoderSettings()
-    return load_encoder(settings.model, settings.revision)
+    return load_encoder(settings.model, settings.file, settings.tokenizer, settings.revision)
 
 
 def test_each_route_scores_its_closest_example() -> None:

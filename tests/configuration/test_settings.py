@@ -699,6 +699,18 @@ def test_the_routing_model_defaults_to_multilingual_minilm_at_a_pinned_revision(
     )
 
 
+def test_the_routing_model_defaults_to_minilms_optimized_model_and_its_tokenizer() -> None:
+    assert (OnnxEncoderSettings().file, OnnxEncoderSettings().tokenizer) == ("model_optimized.onnx", "tokenizer.json")
+
+
+def test_the_routing_models_files_come_from_its_adapters_section(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(
+        MINIMAL + '[understanding.onnx]\nfile = "model.onnx"\ntokenizer = "vocabulary.json"\n', encoding="utf-8"
+    )
+    assert load_settings(path).understanding.onnx == OnnxEncoderSettings(file="model.onnx", tokenizer="vocabulary.json")
+
+
 def test_the_routing_model_comes_from_its_adapters_section(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
     _ = path.write_text(

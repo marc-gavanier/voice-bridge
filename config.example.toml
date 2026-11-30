@@ -36,6 +36,8 @@ adapter = "onnx"
 
 [understanding.onnx]
 model = "Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q"
+file = "model_optimized.onnx"
+tokenizer = "tokenizer.json"
 revision = "faf4aa4225822f3bc6376869cb1164e8e3feedd0"
 
 [assistant]

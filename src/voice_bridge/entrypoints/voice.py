@@ -340,7 +340,7 @@ async def _relay_tools(
 def _understanding(settings: Settings, language: LanguagePack) -> Understanding:
     routes = language.acknowledgements
     onnx = settings.understanding.onnx
-    encoder = load_encoder(onnx.model, onnx.revision)
+    encoder = load_encoder(onnx.model, onnx.file, onnx.tokenizer, onnx.revision)
     understanding = Understanding(
         scores=router(encoder, [route.examples for route in routes]),
         routes=tuple(

@@ -356,6 +356,8 @@ class AssistantSettings(Section):
 
 class OnnxEncoderSettings(Section):
     model: str = "Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q"
+    file: str = "model_optimized.onnx"
+    tokenizer: str = "tokenizer.json"
     revision: str = "faf4aa4225822f3bc6376869cb1164e8e3feedd0"
 
 
