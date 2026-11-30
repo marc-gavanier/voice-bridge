@@ -155,7 +155,7 @@ async def _clip_of(tool: PlayTool, arguments: dict[str, object]) -> AgentMessage
         return _error(str(error))
     name = PurePath(asked.path).name
     logger.info("clip received from Claude: %s, after %r", name, asked.label)
-    return AgentMessageChunk(text=asked.label, recording=Recording(name=name, path=asked.path))
+    return AgentMessageChunk(text=asked.label, recording=Recording(name=name, path=asked.path), closing=False)
 
 
 def _board(tool: BoardTool) -> types.CallToolResult:
@@ -166,11 +166,13 @@ def _board(tool: BoardTool) -> types.CallToolResult:
 def _reply_of(name: str, arguments: dict[str, object]) -> AgentMessageChunk | types.CallToolResult:
     try:
         if name == END_TOOL_NAME:
-            return AgentMessageChunk(text=EndSessionArguments.model_validate(arguments).text, closing=True)
+            return AgentMessageChunk(
+                text=EndSessionArguments.model_validate(arguments).text, closing=True, recording=None
+            )
         reply = ReplyArguments.model_validate(arguments)
     except ValidationError as error:
         return _error(str(error))
-    return AgentMessageChunk(text=reply.text)
+    return AgentMessageChunk(text=reply.text, recording=None, closing=False)
 
 
 def _logged(reply: AgentMessageChunk | types.CallToolResult) -> AgentMessageChunk | types.CallToolResult:

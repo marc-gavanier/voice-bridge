@@ -11,15 +11,15 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Prompt:
     text: str
-    interrupted: bool = False
-    acknowledgement: str | None = None
+    interrupted: bool
+    acknowledgement: str | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AgentMessageChunk:
     text: str
-    recording: Recording | None = None
-    closing: bool = False
+    recording: Recording | None
+    closing: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -29,8 +29,8 @@ class TurnStarted:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TurnEnded:
-    working: bool = False
-    agents: tuple[Task, ...] | None = None
+    working: bool
+    agents: tuple[Task, ...] | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -49,8 +49,8 @@ class ToolCallUpdate:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ToolCallCompleted:
     tool_call_id: str
-    content: str = ""
-    agents: tuple[Task, ...] | None = None
+    content: str
+    agents: tuple[Task, ...] | None
 
 
 type Activity = TurnStarted | TurnEnded | ToolCall | ToolCallUpdate | ToolCallCompleted

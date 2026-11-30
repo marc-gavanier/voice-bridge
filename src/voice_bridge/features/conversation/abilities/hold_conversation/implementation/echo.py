@@ -23,7 +23,7 @@ class Echo:
             " after an interruption" if prompt.interrupted else "",
             prompt.acknowledgement,
         )
-        await self.updates.send(AgentMessageChunk(text=prompt.text))
+        await self.updates.send(AgentMessageChunk(text=prompt.text, recording=None, closing=False))
 
     async def close(self) -> None:
         logger.info("the rehearsal has no assistant to end")

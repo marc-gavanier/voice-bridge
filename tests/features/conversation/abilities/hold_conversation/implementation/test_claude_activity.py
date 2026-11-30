@@ -217,11 +217,11 @@ def test_a_task_that_is_not_an_agent_keeps_working_without_being_an_agent() -> N
 
 
 def test_a_stop_with_nothing_in_the_background_ends_the_turn_with_no_agent() -> None:
-    assert activity_of(Idle(tasks=())) == TurnEnded(agents=())
+    assert activity_of(Idle(tasks=())) == TurnEnded(agents=(), working=False)
 
 
 def test_a_stop_without_the_task_list_ends_the_turn_without_telling_the_agents() -> None:
-    assert activity_of(Idle()) == TurnEnded()
+    assert activity_of(Idle()) == TurnEnded(working=False, agents=None)
 
 
 def test_an_agent_started_is_a_tool_call_titled_with_its_type() -> None:
@@ -241,7 +241,7 @@ def test_an_agent_finished_completes_its_tool_call_with_its_last_message_and_the
 
 
 def test_an_agent_finished_without_the_task_list_tells_no_agents() -> None:
-    assert activity_of(AgentFinished(agent_id="a1")) == ToolCallCompleted(tool_call_id="a1")
+    assert activity_of(AgentFinished(agent_id="a1")) == ToolCallCompleted(tool_call_id="a1", content="", agents=None)
 
 
 @asynccontextmanager
@@ -277,23 +277,27 @@ async def test_the_bridge_hears_what_the_hook_tells(tmp_path: Path) -> None:
 async def test_the_bridge_hears_a_finished_agent_with_its_whole_last_message(tmp_path: Path) -> None:
     finished = AgentFinished(agent_id="a1", agent_type="general-purpose", last_message="Found it.\n" * 1000)
     assert await heard_after(tmp_path / "activity.sock", news=finished) == ToolCallCompleted(
-        tool_call_id="a1", content="Found it.\n" * 1000
+        tool_call_id="a1", content="Found it.\n" * 1000, agents=None
     )
 
 
 @pytest.mark.anyio
 async def test_the_bridge_ignores_an_unknown_message(tmp_path: Path) -> None:
-    assert await heard_after(tmp_path / "activity.sock", b'{"kind": "sleeping"}\n', news=Idle()) == TurnEnded()
+    assert await heard_after(tmp_path / "activity.sock", b'{"kind": "sleeping"}\n', news=Idle()) == TurnEnded(
+        working=False, agents=None
+    )
 
 
 @pytest.mark.anyio
 async def test_the_bridge_ignores_a_bare_word(tmp_path: Path) -> None:
-    assert await heard_after(tmp_path / "activity.sock", b"busy\n", news=Idle()) == TurnEnded()
+    assert await heard_after(tmp_path / "activity.sock", b"busy\n", news=Idle()) == TurnEnded(
+        working=False, agents=None
+    )
 
 
 @pytest.mark.anyio
 async def test_the_bridge_ignores_a_connection_closed_without_a_message(tmp_path: Path) -> None:
-    assert await heard_after(tmp_path / "activity.sock", b"", news=Idle()) == TurnEnded()
+    assert await heard_after(tmp_path / "activity.sock", b"", news=Idle()) == TurnEnded(working=False, agents=None)
 
 
 @pytest.mark.anyio

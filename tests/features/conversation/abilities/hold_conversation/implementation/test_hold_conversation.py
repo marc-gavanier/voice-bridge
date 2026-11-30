@@ -379,7 +379,7 @@ async def test_the_assistant_learns_nothing_when_no_clip_is_ready() -> None:
     async with talking(NOT_READY) as talk:
         await talk.say.send(Transcribed(text="Tu en es où ?", at=LATER))
         forwarded = await talk.forwarded.receive()
-    assert forwarded == Prompt(text="Tu en es où ?", interrupted=False)
+    assert forwarded == Prompt(text="Tu en es où ?", interrupted=False, acknowledgement=None)
 
 
 async def test_the_assistant_learns_nothing_for_words_that_will_not_be_acknowledged() -> None:
@@ -389,7 +389,7 @@ async def test_the_assistant_learns_nothing_for_words_that_will_not_be_acknowled
         _ = await talk.played.receive()
         await talk.say.send(Transcribed(text="Et les logs.", at=LATER))
         forwarded = await talk.forwarded.receive()
-    assert forwarded == Prompt(text="Et les logs.", interrupted=False)
+    assert forwarded == Prompt(text="Et les logs.", interrupted=False, acknowledgement=None)
 
 
 async def test_words_said_in_pieces_reach_the_assistant_as_one_prompt() -> None:

@@ -19,7 +19,9 @@ async def echoed(prompt: Prompt) -> SessionUpdate:
 
 
 async def test_the_echo_answers_a_prompt_with_its_own_words() -> None:
-    assert await echoed(Prompt(text="Bonjour.", acknowledgement="Voyons.")) == AgentMessageChunk(text="Bonjour.")
+    assert await echoed(Prompt(text="Bonjour.", acknowledgement="Voyons.", interrupted=False)) == AgentMessageChunk(
+        text="Bonjour.", recording=None, closing=False
+    )
 
 
 async def test_the_echo_logs_what_it_repeats(caplog: pytest.LogCaptureFixture) -> None:

@@ -178,7 +178,7 @@ def activity_of(news: News) -> Activity:
         case Busy(tasks=tasks):
             return TurnEnded(working=True, agents=_agents(tasks))
         case Idle(tasks=tasks):
-            return TurnEnded(agents=_agents(tasks))
+            return TurnEnded(agents=_agents(tasks), working=False)
         case AgentStarted(agent_id=agent_id, agent_type=agent_type):
             return ToolCall(tool_call_id=agent_id, title=agent_type)
         case AgentActed(agent_id=agent_id, action=action, at=at):
