@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
@@ -42,7 +42,9 @@ class Settled:
 
 
 def _tool(alias: str) -> Tool:
-    return Tool(alias=alias, command=alias, mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+    return Tool(
+        alias=alias, command=alias, mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None, launch=()
+    )
 
 
 def _signatures(names: str) -> tuple[Signature, ...]:
@@ -80,10 +82,24 @@ def _accepted(start: Start, alias: str) -> None:
 @given(parsers.parse('"{alias}" was accepted as another program'))
 def _accepted_otherwise(start: Start, alias: str) -> None:
     start.choices[alias] = acceptance(
-        Tool(alias=alias, command="other", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None),
+        Tool(
+            alias=alias,
+            command="other",
+            mcp=None,
+            dbus=None,
+            dbus_path=None,
+            dbus_description=(),
+            desktop=None,
+            launch=(),
+        ),
         PROGRAM,
         (),
     )
+
+
+@given(parsers.parse('"{alias}" was accepted with another launch command'))
+def _accepted_with_another_launch(start: Start, alias: str) -> None:
+    start.choices[alias] = acceptance(replace(_tool(alias), launch=(alias, "--other")), PROGRAM, ())
 
 
 @given(parsers.parse('the program of "{alias}" changed'))

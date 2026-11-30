@@ -46,7 +46,12 @@ class DesktopLaunch:
     targets: Targets | None
 
 
-type Action = Argv | McpTool | DbusMethod | DbusProperty | DesktopLaunch
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProgramLaunch:
+    argv: tuple[str, ...]
+
+
+type Action = Argv | McpTool | DbusMethod | DbusProperty | DesktopLaunch | ProgramLaunch
 
 
 KINDS: Final[dict[type[Action], str]] = {
@@ -55,6 +60,7 @@ KINDS: Final[dict[type[Action], str]] = {
     DbusMethod: "dbus-method",
     DbusProperty: "dbus-property",
     DesktopLaunch: "desktop-launch",
+    ProgramLaunch: "program-launch",
 }
 OPERATIONS: Final = ("get", "set")
 TARGETS: Final = ("file", "files", "uri", "uris")
@@ -101,12 +107,18 @@ def _desktop_launch(document: Mapping[str, object]) -> DesktopLaunch | None:
     return DesktopLaunch(**texts, targets=targets)
 
 
+def _program_launch(document: Mapping[str, object]) -> ProgramLaunch | None:
+    argv = _argv(document)
+    return None if argv is None or not argv.argv else ProgramLaunch(argv=argv.argv)
+
+
 READERS: Final[dict[str, Callable[[Mapping[str, object]], Action | None]]] = {
     "argv": _argv,
     "mcp-tool": _mcp_tool,
     "dbus-method": _dbus_method,
     "dbus-property": _dbus_property,
     "desktop-launch": _desktop_launch,
+    "program-launch": _program_launch,
 }
 
 

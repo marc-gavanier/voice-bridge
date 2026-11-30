@@ -13,6 +13,7 @@ from voice_bridge.features.control.abilities.serve_tools.domain.calls import (
     MethodCall,
     PropertyRead,
     PropertyWrite,
+    Start,
 )
 from voice_bridge.features.control.abilities.serve_tools.domain.ports import Done, Failed, Outcome
 from voice_bridge.features.control.abilities.serve_tools.implementation.tool_server import (
@@ -29,6 +30,7 @@ from voice_bridge.features.control.domain.action import (
     DbusMethod,
     DbusProperty,
     DesktopLaunch,
+    ProgramLaunch,
     document_of,
 )
 
@@ -101,6 +103,10 @@ class Bus:
         self.received.append(launch)
         return self.answer
 
+    async def start(self, start: Start, /) -> Outcome:
+        self.received.append(start)
+        return self.answer
+
 
 def names(commands: tuple[ServedCommand, ...]) -> list[str]:
     return [command.tool.name for command in commands]
@@ -126,7 +132,11 @@ def test_no_sheet_or_an_unreadable_one_serves_nothing(document: str | None) -> N
 
 def server(bus: Bus, accepts: Accepts = everything) -> Client:
     commands = served_commands(SHEET, accepts)
-    return Client(tool_server(name="tool-vlc", alias="VLC", commands=commands, runners=Runners(bus=bus, launcher=bus)))
+    return Client(
+        tool_server(
+            name="tool-vlc", alias="VLC", commands=commands, runners=Runners(bus=bus, launcher=bus, starter=bus)
+        )
+    )
 
 
 async def listed(client: Client) -> list[str]:
@@ -184,6 +194,21 @@ async def test_an_application_is_launched_with_its_targets() -> None:
     assert bus.received == [Launch(action=LAUNCH, targets=("/home/me/song.ogg",))]
 
 
+PLAYER_LAUNCH: Final = ProgramLaunch(argv=("cvlc", "--control", "dbus"))
+
+
+async def test_a_declared_launch_starts_its_program_with_its_targets() -> None:
+    bus = Bus()
+    commands = served_commands(sheet(tool("launch", PLAYER_LAUNCH)), everything)
+    client = Client(
+        tool_server(
+            name="tool-vlc", alias="VLC", commands=commands, runners=Runners(bus=bus, launcher=bus, starter=bus)
+        )
+    )
+    _ = await called(client, "launch", {"targets": ["/home/me/song.ogg"]})
+    assert bus.received == [Start(action=PLAYER_LAUNCH, targets=("/home/me/song.ogg",))]
+
+
 async def test_a_failure_is_an_error_that_says_why() -> None:
     result = await called(server(Bus(Failed(reason="not running"))), "launch", {})
     assert text_of(result) == ("not running", True)
@@ -227,7 +252,9 @@ async def named_over_stdio(*requests: Mapping[str, object]) -> str:
     commands = served_commands(SHEET, nothing_but_seek)
     bus = Bus()
     await serve_over_stdio(
-        tool_server(name="tool-vlc", alias="VLC", commands=commands, runners=Runners(bus=bus, launcher=bus)),
+        tool_server(
+            name="tool-vlc", alias="VLC", commands=commands, runners=Runners(bus=bus, launcher=bus, starter=bus)
+        ),
         stdin=anyio.wrap_file(io.StringIO("".join(f"{json.dumps(each)}\n" for each in requests))),
         stdout=anyio.wrap_file(written),
     )

@@ -15,6 +15,7 @@ from voice_bridge.features.control.abilities.serve_tools.domain.calls import (
     PropertyRead,
     PropertyWrite,
     Refused,
+    Start,
     call_of,
     served,
 )
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
     from mcp.server.context import ServerRequestContext
 
     from voice_bridge.features.control.abilities.serve_tools.domain.calls import Call
-    from voice_bridge.features.control.abilities.serve_tools.domain.ports import Bus, Launcher
+    from voice_bridge.features.control.abilities.serve_tools.domain.ports import Bus, Launcher, Starter
 
 ACTION: Final = "voice-bridge/action"
 
@@ -43,6 +44,7 @@ class ServedCommand:
 class Runners:
     bus: Bus
     launcher: Launcher
+    starter: Starter
 
 
 def _command(tool: types.Tool) -> ServedCommand | None:
@@ -87,6 +89,8 @@ async def _run(call: Call, runners: Runners) -> Outcome:
             return await runners.bus.write(call)
         case Launch():
             return await runners.launcher.launch(call)
+        case Start():
+            return await runners.starter.start(call)
         case _:
             assert_never(call)
 

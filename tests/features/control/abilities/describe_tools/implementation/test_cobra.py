@@ -48,7 +48,7 @@ def cobra(answers: Mapping[tuple[str, ...], str | None]) -> tuple[Cobra, Recorde
     return Cobra(timeout=3.0, depth=2, largest=100, run=recorded), recorded
 
 
-GH = Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+GH = Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None, launch=())
 
 
 async def test_a_cobra_tool_lists_its_commands_and_subcommands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -110,6 +110,7 @@ async def test_a_tool_without_a_command_is_not_described_by_cobra() -> None:
             dbus_path=None,
             dbus_description=(),
             desktop=None,
+            launch=(),
         )
     ) == failed("cobra", "no command declared")
 

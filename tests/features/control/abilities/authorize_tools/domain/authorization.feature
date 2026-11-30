@@ -31,6 +31,12 @@ Feature: Authorizing the declared tools
       When the start of the bridge settles the tools
       Then "chrono" is asked about
 
+    Scenario: An accepted tool whose launch command changed is asked about again
+      Given "chrono" is declared
+      And "chrono" was accepted with another launch command
+      When the start of the bridge settles the tools
+      Then "chrono" is asked about
+
   Rule: A new version of an accepted tool has its commands compared
 
     Scenario: An accepted tool whose program changed is checked again
@@ -108,4 +114,9 @@ Feature: Authorizing the declared tools
     Scenario: An accepted tool declared another way is not reachable
       Given "chrono" is declared
       And "chrono" was accepted as another program
+      Then "chrono" is not reachable
+
+    Scenario: An accepted tool whose launch command changed is not reachable
+      Given "chrono" is declared
+      And "chrono" was accepted with another launch command
       Then "chrono" is not reachable

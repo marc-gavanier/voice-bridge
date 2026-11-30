@@ -8,11 +8,21 @@ from voice_bridge.features.control.abilities.serve_tools.domain.calls import (
     PropertyRead,
     PropertyWrite,
     Refused,
+    Start,
     call_of,
+    environment_for,
     served,
     target_refusal,
 )
-from voice_bridge.features.control.domain.action import Argv, DbusMethod, DbusProperty, DesktopLaunch, McpTool, Targets
+from voice_bridge.features.control.domain.action import (
+    Argv,
+    DbusMethod,
+    DbusProperty,
+    DesktopLaunch,
+    McpTool,
+    ProgramLaunch,
+    Targets,
+)
 
 PLAYER: Final = {
     "destination": "org.mpris.MediaPlayer2.vlc",
@@ -24,14 +34,15 @@ SET_POSITION_SCHEMA: Final = {"type": "object", "required": ["TrackId", "Positio
 VOLUME_GET: Final = DbusProperty(**PLAYER, property="Volume", signature="d", operation="get")
 VOLUME_SET: Final = DbusProperty(**PLAYER, property="Volume", signature="d", operation="set")
 ENTRY: Final = "/usr/share/applications/vlc.desktop"
+PLAYER_LAUNCH: Final = ProgramLaunch(argv=("cvlc", "--control", "dbus"))
 
 
 def launch(targets: Targets | None) -> DesktopLaunch:
     return DesktopLaunch(entry=ENTRY, targets=targets)
 
 
-@pytest.mark.parametrize("action", [SET_POSITION, VOLUME_GET, DesktopLaunch(entry=ENTRY, targets=None)])
-def test_d_bus_calls_and_launches_are_served(action: DbusMethod | DbusProperty | DesktopLaunch) -> None:
+@pytest.mark.parametrize("action", [SET_POSITION, VOLUME_GET, DesktopLaunch(entry=ENTRY, targets=None), PLAYER_LAUNCH])
+def test_d_bus_calls_and_launches_are_served(action: DbusMethod | DbusProperty | DesktopLaunch | ProgramLaunch) -> None:
     assert served(action)
 
 
@@ -142,6 +153,32 @@ def test_every_target_refused_is_said() -> None:
     )
 
 
+def test_a_declared_launch_starts_its_program_with_its_targets() -> None:
+    assert call_of(PLAYER_LAUNCH, {}, {"targets": ["/home/me/a.ogg", "https://example.org/b.ogg"]}) == Start(
+        action=PLAYER_LAUNCH, targets=("/home/me/a.ogg", "https://example.org/b.ogg")
+    )
+
+
+def test_a_declared_launch_starts_its_program_alone_when_no_target_is_given() -> None:
+    assert call_of(PLAYER_LAUNCH, {}, {}) == Start(action=PLAYER_LAUNCH, targets=())
+
+
+def test_a_declared_launch_refuses_what_is_not_a_target() -> None:
+    assert call_of(PLAYER_LAUNCH, {}, {"targets": ["--sout=file", "/ok.ogg"]}) == Refused(
+        reason="'--sout=file' is neither an absolute path nor an absolute URI with its scheme"
+    )
+
+
+def test_a_declared_launch_refuses_targets_that_are_not_a_list() -> None:
+    assert call_of(PLAYER_LAUNCH, {}, {"targets": "/a.ogg"}) == Refused(
+        reason="targets is a list of paths or addresses"
+    )
+
+
+def test_a_declared_launch_given_something_else_is_refused() -> None:
+    assert call_of(PLAYER_LAUNCH, {}, {"options": ["--sout"]}) == Refused(reason="not taken: options")
+
+
 @pytest.mark.parametrize("target", ["/home/me/song.ogg", "file:///home/me/song.ogg", "https://example.org/s.ogg"])
 def test_an_absolute_path_or_uri_is_a_target(target: str) -> None:
     assert target_refusal(target) is None
@@ -162,3 +199,11 @@ def test_an_absolute_path_or_uri_is_a_target(target: str) -> None:
 )
 def test_anything_else_is_refused_as_a_target(target: object, reason: str) -> None:
     assert target_refusal(target) == reason
+
+
+def test_a_launch_is_told_the_output_its_sound_goes_to() -> None:
+    assert environment_for("voice-bridge") == {"PULSE_SINK": "voice-bridge"}
+
+
+def test_a_launch_is_told_no_output_when_the_bridge_takes_no_sound() -> None:
+    assert environment_for(None) == {}

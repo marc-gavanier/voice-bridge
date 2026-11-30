@@ -1,3 +1,4 @@
+import os
 import subprocess
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
@@ -7,6 +8,8 @@ import anyio
 from voice_bridge.features.control.abilities.serve_tools.domain.ports import Done, Failed, Outcome
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from voice_bridge.features.control.abilities.serve_tools.domain.calls import Launch
 
 GIO: Final = "gio"
@@ -19,6 +22,7 @@ def gio_argv(program: str, launch: Launch) -> list[str]:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GioLaunch:
     timeout: float
+    environment: Mapping[str, str]
     program: str = GIO
 
     async def launch(self, launch: Launch, /) -> Outcome:
@@ -31,6 +35,7 @@ class GioLaunch:
                     stderr=subprocess.PIPE,
                     check=False,
                     start_new_session=True,
+                    env={**os.environ, **self.environment},
                 )
         except TimeoutError:
             return Failed(reason="gio did not answer in time")

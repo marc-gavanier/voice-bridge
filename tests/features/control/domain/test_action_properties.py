@@ -10,6 +10,7 @@ from voice_bridge.features.control.domain.action import (
     DbusProperty,
     DesktopLaunch,
     McpTool,
+    ProgramLaunch,
     action_of,
     document_of,
 )
@@ -37,6 +38,7 @@ ACTIONS = st.one_of(
         operation=st.sampled_from(["get", "set"]),
     ),
     st.builds(DesktopLaunch, entry=TEXTS, targets=st.sampled_from([None, "file", "files", "uri", "uris"])),
+    st.builds(ProgramLaunch, argv=st.lists(TEXTS, min_size=1).map(tuple)),
 )
 
 

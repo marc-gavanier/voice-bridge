@@ -15,6 +15,7 @@ from voice_bridge.features.control.abilities.describe_tools.domain.dbus_commands
     dbus_commands,
 )
 from voice_bridge.features.control.abilities.describe_tools.domain.desktop_entry import desktop_entry, launch_command
+from voice_bridge.features.control.abilities.describe_tools.domain.program_launch import program_launch_command
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Attempt, Command, failed, listed
 from voice_bridge.features.control.domain.documents import Unreadable
 
@@ -112,6 +113,14 @@ class DbusDescription:
             return f"desktop entry {desktop} names a program that is not installed"
         return launch_command(entry, found.path)
 
+    def _launch_of(self, tool: Tool) -> Command | str | None:
+        if tool.launch:
+            program = tool.launch[0]
+            if not _installed(program):
+                return f"the launch command names a program that is not installed: {program}"
+            return program_launch_command(tool.alias, tool.launch)
+        return None if tool.desktop is None else self._launch(tool.desktop)
+
     async def commands(self, tool: Tool, /) -> Attempt:
         if tool.dbus is None:
             return failed("dbus", "no D-Bus name declared")
@@ -119,9 +128,9 @@ class DbusDescription:
             attempt = await self.live.commands(tool)
         else:
             attempt = await self._described(tool, tool.dbus, tool.dbus_path)
-        if tool.desktop is None or not attempt.commands:
+        launch = self._launch_of(tool) if attempt.commands else None
+        if launch is None:
             return attempt
-        launch = self._launch(tool.desktop)
         if isinstance(launch, str):
             return replace(attempt, outcome=f"{attempt.outcome}, {launch}")
         return listed(attempt.source, (*attempt.commands, launch))

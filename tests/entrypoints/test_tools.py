@@ -17,6 +17,7 @@ def test_a_tool_with_its_own_mcp_server_is_reached_through_it() -> None:
         dbus_path=None,
         dbus_description=(),
         desktop=None,
+        launch=(),
     )
     assert tool_servers((chrono,), project=PROJECT, config=CONFIG) == {"chrono": ("stopwatchctl", ("mcp",))}
 
@@ -30,6 +31,7 @@ def test_an_application_on_d_bus_is_reached_through_the_bridges_service() -> Non
         dbus_path=None,
         dbus_description=(),
         desktop=None,
+        launch=(),
     )
     assert tool_servers((vlc,), project=PROJECT, config=CONFIG) == {
         "VLC": (
@@ -53,7 +55,18 @@ def test_an_application_on_d_bus_is_reached_through_the_bridges_service() -> Non
 def test_a_tool_with_only_a_command_has_no_server() -> None:
     assert (
         tool_servers(
-            (Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None),),
+            (
+                Tool(
+                    alias="gh",
+                    command="gh",
+                    mcp=None,
+                    dbus=None,
+                    dbus_path=None,
+                    dbus_description=(),
+                    desktop=None,
+                    launch=(),
+                ),
+            ),
             project=PROJECT,
             config=CONFIG,
         )

@@ -41,6 +41,7 @@ def described(*links: str, desktop: str | None = None) -> Tool:
         desktop=desktop,
         command=None,
         mcp=None,
+        launch=(),
     )
 
 
@@ -65,7 +66,14 @@ async def test_a_command_is_known_by_the_digest_of_its_file(tmp_path: Path, monk
     assert (
         await files().fingerprint(
             Tool(
-                alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None
+                alias="chrono",
+                command="chrono",
+                mcp=None,
+                dbus=None,
+                dbus_path=None,
+                dbus_description=(),
+                desktop=None,
+                launch=(),
             )
         )
         == f"command={digest(b'one')}"
@@ -79,7 +87,14 @@ async def test_a_link_is_followed_to_the_file_it_names(tmp_path: Path, monkeypat
     assert (
         await files().fingerprint(
             Tool(
-                alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None
+                alias="chrono",
+                command="chrono",
+                mcp=None,
+                dbus=None,
+                dbus_path=None,
+                dbus_description=(),
+                desktop=None,
+                launch=(),
             )
         )
         == f"command={digest(b'one')}"
@@ -96,6 +111,7 @@ async def test_an_mcp_server_is_known_by_the_digest_of_its_program(tmp_path: Pat
         dbus_path=None,
         dbus_description=(),
         desktop=None,
+        launch=(),
     )
     assert await files().fingerprint(tool) == f"mcp={digest(b'two')}"
 
@@ -111,6 +127,7 @@ async def test_a_tool_with_both_is_known_by_both(tmp_path: Path, monkeypatch: py
         dbus_path=None,
         dbus_description=(),
         desktop=None,
+        launch=(),
     )
     assert await files().fingerprint(tool) == f"command={digest(b'one')};mcp={digest(b'one')}"
 
@@ -120,7 +137,14 @@ async def test_a_program_not_found_has_no_fingerprint(tmp_path: Path, monkeypatc
     assert (
         await files().fingerprint(
             Tool(
-                alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None
+                alias="chrono",
+                command="chrono",
+                mcp=None,
+                dbus=None,
+                dbus_path=None,
+                dbus_description=(),
+                desktop=None,
+                launch=(),
             )
         )
         is None
@@ -138,6 +162,7 @@ async def test_an_application_on_the_bus_has_no_fingerprint() -> None:
                 dbus_path=None,
                 dbus_description=(),
                 desktop=None,
+                launch=(),
             )
         )
         is None
@@ -167,3 +192,31 @@ async def test_a_description_that_cannot_be_read_makes_the_fingerprint_unreadabl
     unread = Unreadable(reason=f"{SPEC}: connection refused")
     shelf = Shelf({SPEC: b"one", PLAYER_SPEC: unread})
     assert await files(shelf).fingerprint(described(SPEC, PLAYER_SPEC)) == unread
+
+
+def launched(argv: tuple[str, ...]) -> Tool:
+    return Tool(
+        alias="vlc",
+        dbus="org.mpris.MediaPlayer2.vlc",
+        dbus_path=None,
+        dbus_description=(),
+        desktop=None,
+        command=None,
+        mcp=None,
+        launch=argv,
+    )
+
+
+async def test_a_launch_command_is_known_by_the_digest_of_its_program(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ = program(tmp_path, "cvlc", b"three")
+    on_path(monkeypatch, tmp_path)
+    assert await files().fingerprint(launched(("cvlc", "--control", "dbus"))) == f"launch={digest(b'three')}"
+
+
+async def test_a_launch_command_whose_program_is_missing_has_no_fingerprint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    on_path(monkeypatch, tmp_path)
+    assert await files().fingerprint(launched(("cvlc",))) is None

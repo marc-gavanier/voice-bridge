@@ -1,5 +1,7 @@
 import io
 import json
+import os
+import sys
 from pathlib import Path
 from typing import Final, cast
 
@@ -7,8 +9,13 @@ import anyio
 import pytest
 from mcp import Client
 
+from voice_bridge.configuration.settings import (
+    NoToolSoundSettings,
+    PipeWireSettings,
+    PipeWireToolSoundSettings,
+)
 from voice_bridge.entrypoints.authorize import main as authorize
-from voice_bridge.entrypoints.serve_tool import main, server_for
+from voice_bridge.entrypoints.serve_tool import main, server_for, sound_output
 
 TRANSPORT: Final = """
 [transport.mumble]
@@ -108,3 +115,52 @@ def named_over_stdio(arguments: list[str]) -> str:
 
 def test_the_service_answers_on_stdio_named_after_the_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert named_over_stdio(chosen(configured(tmp_path, monkeypatch), "y\n")) == "VLC"
+
+
+def test_a_launched_tool_plays_to_the_output_the_bridge_creates() -> None:
+    assert sound_output(PipeWireToolSoundSettings()) == "voice-bridge"
+
+
+def test_a_launched_tool_plays_to_the_output_whose_sound_the_bridge_takes() -> None:
+    target = PipeWireToolSoundSettings(pipewire=PipeWireSettings(target="alsa_output.usb"))
+    assert sound_output(target) == "alsa_output.usb"
+
+
+def test_a_launched_tool_is_told_no_output_when_the_bridge_takes_no_sound() -> None:
+    assert sound_output(NoToolSoundSettings()) is None
+
+
+def launched(home: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    spec = home / "org.mpris.MediaPlayer2.Player.xml"
+    _ = spec.write_text(PLAYER, encoding="utf-8")
+    programs = home / "bin"
+    programs.mkdir()
+    player = programs / "fake-player"
+    record = home / "record"
+    os.mkfifo(record)
+    written = f"pathlib.Path({str(record)!r}).write_text(repr([sys.argv[1:], os.environ.get('PULSE_SINK')]))"
+    _ = player.write_text(f"#!{sys.executable}\nimport os, sys, pathlib\n{written}\n", encoding="utf-8")
+    player.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{programs}:{os.environ['PATH']}")
+    tool = (
+        '[[tools]]\nalias = "VLC"\ndbus = "org.mpris.MediaPlayer2.vlc"\ndbus_path = "/org/mpris/MediaPlayer2"\n'
+        f'dbus_description = ["{spec}"]\nlaunch = ["fake-player", "--control", "dbus"]\n'
+    )
+    config = home / "config.toml"
+    sheets = f'[command_sheets]\ndirectory = "{home / "sheets"}"\n'
+    _ = config.write_text(f'{TRANSPORT}\n{tool}\n[tool_sound.pipewire]\nsink = "call"\n{sheets}', encoding="utf-8")
+    return ["--config", str(config)]
+
+
+async def _launch(arguments: list[str], record: Path) -> str:
+    async with Client(server_for(arguments)) as client:
+        _ = await client.call_tool("launch", {"targets": ["https://example.org/radio.ogg"]})
+    return await anyio.Path(record).read_text(encoding="utf-8")
+
+
+def test_a_declared_launch_runs_its_program_toward_the_bridge_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert anyio.run(_launch, chosen(launched(tmp_path, monkeypatch), "y\n"), tmp_path / "record") == repr(
+        [["--control", "dbus", "https://example.org/radio.ogg"], "call"]
+    )

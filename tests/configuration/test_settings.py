@@ -1044,6 +1044,37 @@ def test_a_desktop_entry_that_is_not_a_desktop_file_id_is_refused(desktop: str) 
         _ = ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc", desktop=desktop)
 
 
+LAUNCHED_VLC = """
+[[tools]]
+alias = "VLC"
+dbus = "org.mpris.MediaPlayer2.vlc"
+launch = ["cvlc", "--control", "dbus"]
+"""
+
+
+def test_a_d_bus_tool_may_declare_the_command_it_is_launched_with(tmp_path: Path) -> None:
+    assert load_settings(with_tools(tmp_path, LAUNCHED_VLC)).tools[0].launch == ("cvlc", "--control", "dbus")
+
+
+def test_a_tool_has_no_launch_command_by_default() -> None:
+    assert ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc").launch == ()
+
+
+def test_a_launch_command_without_a_d_bus_name_is_refused() -> None:
+    with pytest.raises(ValidationError, match="tool 'VLC' declares a launch command without a dbus name"):
+        _ = ToolSettings(alias="VLC", command="vlc", launch=("cvlc",))
+
+
+def test_a_launch_command_beside_a_desktop_entry_is_refused() -> None:
+    with pytest.raises(ValidationError, match="tool 'VLC' is launched either by its desktop entry or by its launch"):
+        _ = ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc", desktop="vlc", launch=("cvlc",))
+
+
+def test_a_launch_command_with_an_empty_program_is_refused() -> None:
+    with pytest.raises(ValidationError, match="launch"):
+        _ = ToolSettings(alias="VLC", dbus="org.mpris.MediaPlayer2.vlc", launch=("", "--control", "dbus"))
+
+
 def test_two_tools_with_the_same_alias_whatever_its_case_are_refused(tmp_path: Path) -> None:
     twice = '[[tools]]\nalias = "VLC"\ncommand = "vlc"\n[[tools]]\nalias = "vlc"\ncommand = "cvlc"\n'
     with pytest.raises(ValidationError, match="two tools share an alias"):

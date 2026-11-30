@@ -94,7 +94,7 @@ task = 600.0
 
 [[tools]]
 alias = "VLC"
-desktop = "vlc"
+launch = ["cvlc", "--control", "dbus"]
 dbus = "org.mpris.MediaPlayer2.vlc"
 dbus_path = "/org/mpris/MediaPlayer2"
 dbus_description = [

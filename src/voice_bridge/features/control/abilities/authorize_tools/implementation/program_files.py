@@ -43,7 +43,11 @@ class ProgramFiles:
         descriptions = await self._descriptions(tool.dbus_description)
         if isinstance(descriptions, Unreadable):
             return descriptions
-        programs = {"command": tool.command, "mcp": None if tool.mcp is None else tool.mcp.command}
+        programs = {
+            "command": tool.command,
+            "mcp": None if tool.mcp is None else tool.mcp.command,
+            "launch": tool.launch[0] if tool.launch else None,
+        }
         digests = {name: _digest(command) for name, command in programs.items() if command is not None}
         found = {**digests, "description": descriptions, "desktop": self._desktop(tool.desktop)}
         return ";".join(f"{name}={digest}" for name, digest in found.items() if digest is not None) or None

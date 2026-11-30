@@ -31,7 +31,9 @@ def cli():
     return 0
 """
 SOURCE = Argcomplete(timeout=10.0, depth=2, largest=100)
-TOOL = Tool(alias="fake", command="fake-tool", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+TOOL = Tool(
+    alias="fake", command="fake-tool", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None, launch=()
+)
 
 
 def installed(directory: Path, content: str, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -123,6 +125,7 @@ async def test_a_tool_without_a_command_is_not_described_by_argcomplete() -> Non
             dbus_path=None,
             dbus_description=(),
             desktop=None,
+            launch=(),
         )
     ) == failed("argcomplete", "no command declared")
 

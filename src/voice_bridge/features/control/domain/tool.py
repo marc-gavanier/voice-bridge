@@ -16,3 +16,4 @@ class Tool:
     dbus_path: str | None
     dbus_description: tuple[str, ...]
     desktop: str | None
+    launch: tuple[str, ...]

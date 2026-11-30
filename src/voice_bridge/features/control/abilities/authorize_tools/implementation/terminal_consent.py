@@ -18,6 +18,11 @@ def _ways(tool: Tool) -> str:
         *([f"the D-Bus name {tool.dbus}"] if tool.dbus is not None else []),
         *([f"described by {' and '.join(tool.dbus_description)}"] if tool.dbus_description else []),
         *([f"launched from the desktop entry {tool.desktop}"] if tool.desktop is not None else []),
+        *(
+            [f"launched by the command {shlex.join(tool.launch)} followed by the paths or addresses it is given"]
+            if tool.launch
+            else []
+        ),
     ]
     return ", ".join(ways)
 

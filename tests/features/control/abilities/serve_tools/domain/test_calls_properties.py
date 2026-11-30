@@ -1,8 +1,8 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.abilities.serve_tools.domain.calls import Launch, call_of, target_refusal
-from voice_bridge.features.control.domain.action import DesktopLaunch
+from voice_bridge.features.control.abilities.serve_tools.domain.calls import Launch, Start, call_of, target_refusal
+from voice_bridge.features.control.domain.action import DesktopLaunch, ProgramLaunch
 
 WITHOUT_NUL = st.text().filter(lambda text: "\0" not in text)
 SCHEMES = st.from_regex(r"[A-Za-z][A-Za-z0-9+.-]{0,8}", fullmatch=True)
@@ -18,6 +18,7 @@ def option(rest: str) -> str:
 
 TARGETS = st.one_of(st.text(), WITHOUT_NUL.map(absolute), st.text().map(option))
 LAUNCH = DesktopLaunch(entry="/usr/share/applications/vlc.desktop", targets="uris")
+PROGRAM = ProgramLaunch(argv=("cvlc", "--control", "dbus"))
 
 
 def uri(scheme: str, rest: str) -> str:
@@ -27,6 +28,12 @@ def uri(scheme: str, rest: str) -> str:
 def options_passed(targets: list[str]) -> list[str]:
     call = call_of(LAUNCH, {}, {"targets": targets})
     passed = call.targets if isinstance(call, Launch) else ()
+    return [each for each in passed if each.startswith("-")]
+
+
+def options_started(targets: list[str]) -> list[str]:
+    call = call_of(PROGRAM, {}, {"targets": targets})
+    passed = call.targets if isinstance(call, Start) else ()
     return [each for each in passed if each.startswith("-")]
 
 
@@ -48,3 +55,8 @@ def test_nothing_that_looks_like_an_option_is_a_target(rest: str) -> None:
 @given(st.lists(TARGETS))
 def test_a_launch_never_passes_an_option(targets: list[str]) -> None:
     assert options_passed(targets) == []
+
+
+@given(st.lists(TARGETS))
+def test_a_declared_launch_never_passes_an_option(targets: list[str]) -> None:
+    assert options_started(targets) == []

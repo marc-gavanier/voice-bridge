@@ -13,6 +13,7 @@ CHRONO = Tool(
     dbus_path=None,
     dbus_description=(),
     desktop=None,
+    launch=(),
 )
 FIRST = Question(tool=CHRONO, commands=())
 ON_THE_BUS = Question(
@@ -24,11 +25,21 @@ ON_THE_BUS = Question(
         dbus_path=None,
         dbus_description=(),
         desktop=None,
+        launch=(),
     ),
     commands=(),
 )
 AGAIN = Question(
-    tool=Tool(alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None),
+    tool=Tool(
+        alias="chrono",
+        command="chrono",
+        mcp=None,
+        dbus=None,
+        dbus_path=None,
+        dbus_description=(),
+        desktop=None,
+        launch=(),
+    ),
     commands=(signature("lap", {}), signature("stop", {})),
 )
 
@@ -104,6 +115,7 @@ DESCRIBED = Question(
         desktop="vlc",
         command=None,
         mcp=None,
+        launch=(),
     ),
     commands=(),
 )
@@ -138,4 +150,16 @@ def test_a_tool_described_without_a_desktop_entry_names_only_its_descriptions() 
     assert shown.getvalue().splitlines()[1] == (
         "Accepting it lets the assistant and the bridge use it, and draws up its command sheet from these "
         "descriptions, without starting it nor asking it anything."
+    )
+
+
+def test_a_tool_with_a_launch_command_shows_the_command_it_is_launched_with() -> None:
+    consent, shown = answered("y\n")
+    _ = consent.ask(
+        Question(tool=replace(DESCRIBED.tool, desktop=None, launch=("cvlc", "--control", "dbus")), commands=())
+    )
+    assert shown.getvalue().splitlines()[0] == (
+        "vlc is declared with the D-Bus name org.mpris.MediaPlayer2.vlc, described by "
+        "https://example.org/org.mpris.MediaPlayer2.xml and /home/me/player.xml, launched by the command "
+        "cvlc --control dbus followed by the paths or addresses it is given."
     )

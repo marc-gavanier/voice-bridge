@@ -140,7 +140,7 @@ def targets_of(arguments: Sequence[Argument]) -> Targets | None:
     return next((TARGETS[code] for code in codes if code in TARGETS), None)
 
 
-def _input(targets: Targets | None) -> Mapping[str, Json]:
+def targets_input(targets: Targets | None) -> Mapping[str, Json]:
     if targets is None:
         return NO_INPUT
     limit: dict[str, Json] = {"maxItems": 1} if targets in SINGLE else {}
@@ -155,7 +155,7 @@ def launch_command(entry: DesktopEntry, path: str) -> Command:
         name="launch",
         title=f"Launch {entry.name}",
         description=entry.comment,
-        input_schema=_input(targets),
+        input_schema=targets_input(targets),
         action=DesktopLaunch(entry=path, targets=targets),
         hints=NO_HINTS,
     )

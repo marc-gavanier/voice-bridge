@@ -18,8 +18,11 @@ CHRONO = Tool(
     dbus_path=None,
     dbus_description=(),
     desktop=None,
+    launch=(),
 )
-GREP = Tool(alias="grep", command="grep", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+GREP = Tool(
+    alias="grep", command="grep", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None, launch=()
+)
 DECLARED = {"alias": "chrono", "command": None, "dbus": None, "mcp": {"args": ["mcp"], "command": "chrono"}}
 PARAMETERS = {"properties": {"at": {"type": "number"}}, "type": "object"}
 START = signature("start", {"type": "object", "properties": {"at": {"type": "number"}}})

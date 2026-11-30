@@ -16,6 +16,7 @@ CHRONO = Tool(
     dbus_path=None,
     dbus_description=(),
     desktop=None,
+    launch=(),
 )
 
 
@@ -42,10 +43,31 @@ def test_a_declaration_keeps_its_descriptions_and_its_desktop_entry() -> None:
         desktop="vlc",
         command=None,
         mcp=None,
+        launch=(),
     )
     assert declaration_of(vlc) == (
         '{"alias": "VLC", "dbus": "org.mpris.vlc", "dbus_description": ["/spec.xml"], "dbus_path": "/", '
         '"desktop": "vlc"}'
+    )
+
+
+def test_a_declaration_keeps_its_launch_command() -> None:
+    vlc = Tool(
+        alias="VLC",
+        dbus="org.mpris.vlc",
+        dbus_path=None,
+        dbus_description=(),
+        desktop=None,
+        command=None,
+        mcp=None,
+        launch=("cvlc", "--control", "dbus"),
+    )
+    assert declaration_of(vlc) == '{"alias": "VLC", "dbus": "org.mpris.vlc", "launch": ["cvlc", "--control", "dbus"]}'
+
+
+def test_a_declaration_kept_without_a_launch_command_is_the_same_declaration() -> None:
+    assert stored_declaration({"alias": "chrono", "launch": [], "mcp": {"args": ["serve"], "command": "chrono"}}) == (
+        declaration_of(CHRONO)
     )
 
 
@@ -71,7 +93,14 @@ def test_a_refused_tool_declared_another_way_stays_refused() -> None:
     assert (
         step_for(
             Tool(
-                alias="chrono", command="chrono", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None
+                alias="chrono",
+                command="chrono",
+                mcp=None,
+                dbus=None,
+                dbus_path=None,
+                dbus_description=(),
+                desktop=None,
+                launch=(),
             ),
             refusal(CHRONO),
             None,

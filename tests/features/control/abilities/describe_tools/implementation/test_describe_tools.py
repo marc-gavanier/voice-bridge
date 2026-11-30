@@ -17,7 +17,7 @@ from voice_bridge.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
 
-GH = Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+GH = Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None, launch=())
 PR = Command(
     name="pr",
     title="pr",

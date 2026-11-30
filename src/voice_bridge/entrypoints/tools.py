@@ -45,6 +45,7 @@ def _tool(declared: ToolSettings) -> Tool:
         dbus_path=declared.dbus_path,
         dbus_description=declared.dbus_description,
         desktop=declared.desktop,
+        launch=declared.launch,
     )
 
 

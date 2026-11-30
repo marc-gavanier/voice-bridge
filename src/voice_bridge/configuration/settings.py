@@ -951,6 +951,14 @@ class ToolSettings(Section):
             "command sheet."
         ),
     )
+    launch: tuple[Annotated[str, Field(min_length=1)], ...] = Field(
+        default=(),
+        description=(
+            'The program and arguments that launch the application, such as `["cvlc", "--control", "dbus"]`, '
+            "instead of its desktop entry: run without a shell, followed by the paths or addresses given, and told "
+            "the bridge's output in `PULSE_SINK`."
+        ),
+    )
 
     @model_validator(mode="after")
     def _a_tool_is_reached_some_way(self) -> Self:
@@ -976,6 +984,16 @@ class ToolSettings(Section):
     def _a_desktop_entry_launches_a_d_bus_application(self) -> Self:
         if self.desktop is not None and self.dbus is None:
             message = f"tool {self.alias!r} names a desktop entry without a dbus name"
+            raise ValueError(message)
+        return self
+
+    @model_validator(mode="after")
+    def _a_launch_command_launches_a_d_bus_application_one_way(self) -> Self:
+        if self.launch and self.dbus is None:
+            message = f"tool {self.alias!r} declares a launch command without a dbus name"
+            raise ValueError(message)
+        if self.launch and self.desktop is not None:
+            message = f"tool {self.alias!r} is launched either by its desktop entry or by its launch command, not both"
             raise ValueError(message)
         return self
 

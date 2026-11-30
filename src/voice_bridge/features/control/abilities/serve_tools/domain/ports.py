@@ -7,6 +7,7 @@ if TYPE_CHECKING:
         MethodCall,
         PropertyRead,
         PropertyWrite,
+        Start,
     )
 
 
@@ -31,3 +32,7 @@ class Bus(Protocol):
 
 class Launcher(Protocol):
     async def launch(self, launch: Launch, /) -> Outcome: ...
+
+
+class Starter(Protocol):
+    async def start(self, start: Start, /) -> Outcome: ...

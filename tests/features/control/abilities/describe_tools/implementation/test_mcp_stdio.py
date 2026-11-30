@@ -57,6 +57,7 @@ def server(directory: Path, body: str) -> Tool:
         dbus_path=None,
         dbus_description=(),
         desktop=None,
+        launch=(),
     )
 
 
@@ -108,6 +109,7 @@ async def test_a_missing_server_fails(tmp_path: Path) -> None:
         dbus_path=None,
         dbus_description=(),
         desktop=None,
+        launch=(),
     )
     attempt = await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(tool)
     assert attempt.outcome.startswith("server failed: ")
@@ -115,7 +117,9 @@ async def test_a_missing_server_fails(tmp_path: Path) -> None:
 
 async def test_a_tool_without_an_mcp_server_is_not_asked() -> None:
     assert await McpStdio(timeout=PATIENCE, errlog=sys.stderr).commands(
-        Tool(alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None)
+        Tool(
+            alias="gh", command="gh", mcp=None, dbus=None, dbus_path=None, dbus_description=(), desktop=None, launch=()
+        )
     ) == failed("mcp", "no MCP server declared")
 
 
