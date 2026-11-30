@@ -30,17 +30,17 @@ from voice_bridge.features.conversation.domain.turn_trace import (
 TICKETS = st.integers(min_value=0, max_value=5)
 MOMENTS = st.floats(min_value=0.0, max_value=100.0)
 ITEMS: st.SearchStrategy[Event | Command] = st.one_of(
-    st.builds(Asked, sentences=st.just(("Un.",))),
+    st.builds(Asked, sentences=st.just(("One.",))),
     st.builds(SpeechEnded, at=MOMENTS),
-    st.builds(Transcribed, text=st.just("Bonjour."), noise=st.booleans()),
+    st.builds(Transcribed, text=st.just("Hello."), noise=st.booleans()),
     st.builds(SoundDismissed),
-    st.builds(Synthesize, ticket=TICKETS, sentence=st.just("Un.")),
+    st.builds(Synthesize, ticket=TICKETS, sentence=st.just("One.")),
     st.builds(Voiced, ticket=TICKETS, pcm=st.just(b""), duration=st.floats(min_value=0.0, max_value=5.0), at=MOMENTS),
     st.builds(Synthesized, ticket=TICKETS, at=MOMENTS),
     st.builds(SynthesisFailed, ticket=TICKETS),
     st.builds(Play, pcm=st.just(b"")),
     st.builds(StopPlaying, heard_at=MOMENTS),
-    st.builds(Forward, text=st.just("Bonjour."), interrupted=st.booleans(), acknowledging=st.booleans()),
+    st.builds(Forward, text=st.just("Hello."), interrupted=st.booleans(), acknowledging=st.booleans()),
 )
 MOMENTS_OBSERVED = st.lists(st.tuples(MOMENTS, ITEMS), max_size=50)
 

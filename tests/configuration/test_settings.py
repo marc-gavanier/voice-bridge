@@ -1041,7 +1041,7 @@ def test_an_alias_that_is_not_a_spoken_name_is_refused(alias: str) -> None:
         _ = ToolSettings(alias=alias, command="vlc")
 
 
-@pytest.mark.parametrize("alias", ["VLC", "minuteur", "chrono-2", "lecteur de musique", "météo"])
+@pytest.mark.parametrize("alias", ["VLC", "timer", "chrono-2", "music player", "café"])
 def test_a_spoken_name_is_an_alias(alias: str) -> None:
     assert ToolSettings(alias=alias, command="vlc").alias == alias
 

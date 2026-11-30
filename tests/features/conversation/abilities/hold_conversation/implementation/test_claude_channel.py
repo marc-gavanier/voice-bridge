@@ -140,21 +140,21 @@ async def test_the_reply_tool_is_always_loaded() -> None:
 
 async def test_calling_reply_hands_the_text_to_the_conversation() -> None:
     async with connected() as connection:
-        _ = await connection.session.call_tool("reply", {"text": "Bonjour."})
+        _ = await connection.session.call_tool("reply", {"text": "Hello."})
         reply = await connection.replies.receive()
-    assert reply == AgentMessageChunk(text="Bonjour.", recording=None, closing=False)
+    assert reply == AgentMessageChunk(text="Hello.", recording=None, closing=False)
 
 
 async def test_a_working_flag_from_former_instructions_is_ignored() -> None:
     async with connected() as connection:
-        _ = await connection.session.call_tool("reply", {"text": "Je regarde.", "working": True})
+        _ = await connection.session.call_tool("reply", {"text": "Looking.", "working": True})
         reply = await connection.replies.receive()
-    assert reply == AgentMessageChunk(text="Je regarde.", recording=None, closing=False)
+    assert reply == AgentMessageChunk(text="Looking.", recording=None, closing=False)
 
 
 async def test_calling_reply_confirms_the_text_was_sent() -> None:
     async with connected() as connection:
-        result = await connection.session.call_tool("reply", {"text": "Bonjour."})
+        result = await connection.session.call_tool("reply", {"text": "Hello."})
     assert result.content == [types.TextContent(type="text", text="sent")]
 
 
@@ -189,10 +189,10 @@ async def test_the_play_tool_requires_a_path_and_takes_a_label_and_is_always_loa
 
 async def test_playing_a_file_hands_its_recording_and_label_to_the_conversation() -> None:
     async with connected() as connection:
-        _ = await connection.session.call_tool("play", {"path": "/clips/sample.wav", "label": "Écoute."})
+        _ = await connection.session.call_tool("play", {"path": "/clips/sample.wav", "label": "Listen."})
         reply = await connection.replies.receive()
     assert reply == AgentMessageChunk(
-        text="Écoute.", recording=Recording(name="sample.wav", path="/clips/sample.wav"), closing=False
+        text="Listen.", recording=Recording(name="sample.wav", path="/clips/sample.wav"), closing=False
     )
 
 
@@ -223,9 +223,9 @@ async def test_playing_a_refused_file_tells_claude_why() -> None:
 async def test_playing_a_refused_file_hands_nothing_to_the_conversation() -> None:
     async with connected() as connection:
         _ = await connection.session.call_tool("play", {"path": "/clips/notes.txt"})
-        _ = await connection.session.call_tool("reply", {"text": "Bonjour."})
+        _ = await connection.session.call_tool("reply", {"text": "Hello."})
         reply = await connection.replies.receive()
-    assert reply == AgentMessageChunk(text="Bonjour.", recording=None, closing=False)
+    assert reply == AgentMessageChunk(text="Hello.", recording=None, closing=False)
 
 
 async def test_a_refused_file_is_logged(caplog: pytest.LogCaptureFixture) -> None:
@@ -238,13 +238,13 @@ async def test_a_refused_file_is_logged(caplog: pytest.LogCaptureFixture) -> Non
 async def test_a_played_file_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
     async with connected() as connection:
-        _ = await connection.session.call_tool("play", {"path": "/clips/sample.wav", "label": "Écoute."})
-    assert "clip received from Claude: sample.wav, after 'Écoute.'" in caplog.text
+        _ = await connection.session.call_tool("play", {"path": "/clips/sample.wav", "label": "Listen."})
+    assert "clip received from Claude: sample.wav, after 'Listen.'" in caplog.text
 
 
 async def test_playing_without_a_path_is_an_error() -> None:
     async with connected() as connection:
-        result = await connection.session.call_tool("play", {"label": "Écoute."})
+        result = await connection.session.call_tool("play", {"label": "Listen."})
     assert result.is_error
 
 
@@ -292,14 +292,14 @@ async def test_the_end_session_tool_is_always_loaded() -> None:
 
 async def test_ending_the_session_hands_the_goodbye_to_the_conversation() -> None:
     async with connected() as connection:
-        _ = await connection.session.call_tool("end_session", {"text": "À demain."})
+        _ = await connection.session.call_tool("end_session", {"text": "See you tomorrow."})
         reply = await connection.replies.receive()
-    assert reply == AgentMessageChunk(text="À demain.", closing=True, recording=None)
+    assert reply == AgentMessageChunk(text="See you tomorrow.", closing=True, recording=None)
 
 
 async def test_ending_the_session_confirms_the_goodbye_will_be_said() -> None:
     async with connected() as connection:
-        result = await connection.session.call_tool("end_session", {"text": "À demain."})
+        result = await connection.session.call_tool("end_session", {"text": "See you tomorrow."})
     assert result.content == [types.TextContent(type="text", text="ending")]
 
 
@@ -317,33 +317,33 @@ async def test_calling_an_unknown_tool_is_an_error() -> None:
 
 async def test_a_reply_the_voice_cannot_say_is_an_error() -> None:
     async with connected(VOICELESS) as connection:
-        result = await connection.session.call_tool("reply", {"text": "Bonjour."})
+        result = await connection.session.call_tool("reply", {"text": "Hello."})
     assert result.is_error
 
 
 async def test_a_reply_the_voice_cannot_say_tells_claude_it_was_not_said() -> None:
     async with connected(VOICELESS) as connection:
-        result = await connection.session.call_tool("reply", {"text": "Bonjour."})
+        result = await connection.session.call_tool("reply", {"text": "Hello."})
     assert result.content == [types.TextContent(type="text", text=VOICE_UNAVAILABLE)]
 
 
 async def test_a_reply_the_voice_cannot_say_is_not_handed_to_the_conversation() -> None:
     async with connected(VOICELESS) as connection:
-        _ = await connection.session.call_tool("reply", {"text": "Bonjour."})
-        _ = await connection.session.call_tool("end_session", {"text": "Au revoir."})
+        _ = await connection.session.call_tool("reply", {"text": "Hello."})
+        _ = await connection.session.call_tool("end_session", {"text": "Goodbye."})
         handed = await connection.replies.receive()
-    assert handed == AgentMessageChunk(text="Au revoir.", closing=True, recording=None)
+    assert handed == AgentMessageChunk(text="Goodbye.", closing=True, recording=None)
 
 
 async def test_a_reply_the_voice_cannot_say_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     async with connected(VOICELESS) as connection:
-        _ = await connection.session.call_tool("reply", {"text": "Bonjour."})
-    assert "reply not said, the speech server does not answer: 'Bonjour.'" in caplog.text
+        _ = await connection.session.call_tool("reply", {"text": "Hello."})
+    assert "reply not said, the speech server does not answer: 'Hello.'" in caplog.text
 
 
 async def test_calling_reply_without_text_is_an_error() -> None:
     async with connected() as connection:
-        result = await connection.session.call_tool("reply", {"words": "Bonjour."})
+        result = await connection.session.call_tool("reply", {"words": "Hello."})
     assert result.is_error
 
 
@@ -359,8 +359,8 @@ async def notification(
 
 
 async def test_forwarding_sends_a_claude_channel_notification() -> None:
-    assert await notification("tu en es où", interrupted=False) == types.JSONRPCNotification(
-        jsonrpc="2.0", method="notifications/claude/channel", params={"content": "tu en es où", "meta": {}}
+    assert await notification("how far along are you", interrupted=False) == types.JSONRPCNotification(
+        jsonrpc="2.0", method="notifications/claude/channel", params={"content": "how far along are you", "meta": {}}
     )
 
 
@@ -373,10 +373,12 @@ async def test_forwarding_an_interruption_flags_it() -> None:
 
 
 async def test_forwarding_tells_the_acknowledgement_the_speaker_hears() -> None:
-    assert await notification("tu en es où", interrupted=False, acknowledgement="Voyons.") == types.JSONRPCNotification(
+    assert await notification(
+        "how far along are you", interrupted=False, acknowledgement="Let me see."
+    ) == types.JSONRPCNotification(
         jsonrpc="2.0",
         method="notifications/claude/channel",
-        params={"content": "tu en es où", "meta": {"acknowledgement": "Voyons."}},
+        params={"content": "how far along are you", "meta": {"acknowledgement": "Let me see."}},
     )
 
 
@@ -437,7 +439,7 @@ async def exchanged(*requests: Mapping[str, object]) -> list[types.JSONRPCMessag
     written = io.StringIO()
 
     async def converse(assistant: Assistant) -> None:
-        await assistant.prompt(Prompt(text="bonjour", interrupted=False, acknowledgement=None, failure=None))
+        await assistant.prompt(Prompt(text="hello", interrupted=False, acknowledgement=None, failure=None))
 
     async with replies_in, replies_out:
         await serve_over_stdio(
@@ -473,7 +475,7 @@ async def test_the_handshake_settles_on_a_protocol_with_channel_delivery() -> No
 
 async def test_the_conversation_is_forwarded_as_a_channel_notification() -> None:
     assert types.JSONRPCNotification(
-        jsonrpc="2.0", method="notifications/claude/channel", params={"content": "bonjour", "meta": {}}
+        jsonrpc="2.0", method="notifications/claude/channel", params={"content": "hello", "meta": {}}
     ) in await exchanged(HANDSHAKE)
 
 
@@ -481,11 +483,11 @@ async def test_prompting_claude_code_sends_a_channel_notification() -> None:
     sent, received = anyio.create_memory_object_stream[SessionMessage](1)
     async with sent, received:
         await ClaudeCode(write=sent, pid=None).prompt(
-            Prompt(text="tu en es où", interrupted=False, acknowledgement=None, failure=None)
+            Prompt(text="how far along are you", interrupted=False, acknowledgement=None, failure=None)
         )
         message = (await received.receive()).message
     assert message == types.JSONRPCNotification(
-        jsonrpc="2.0", method="notifications/claude/channel", params={"content": "tu en es où", "meta": {}}
+        jsonrpc="2.0", method="notifications/claude/channel", params={"content": "how far along are you", "meta": {}}
     )
 
 

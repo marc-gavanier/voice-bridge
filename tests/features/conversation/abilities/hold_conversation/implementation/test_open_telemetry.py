@@ -56,10 +56,10 @@ SPOKEN = FinishedTurn(
 )
 
 QUESTION = Forwarded(
-    text="Où en est-on ?",
+    text="Where are we?",
     interrupted=True,
     understood=Understood(route="question", ranking=(("question", 0.8), ("idea", 0.3)), fallback=None),
-    acknowledgement="Voyons.",
+    acknowledgement="Let me see.",
     voice_end=1.5,
     at=2.0,
 )
@@ -72,17 +72,17 @@ UNKNOWN = Forwarded(
     at=2.0,
 )
 UNROUTED_QUESTION = Forwarded(
-    text="Les nouveaux seuils sont-ils activés ?",
+    text="Are the new thresholds on?",
     interrupted=False,
     understood=Understood(route=None, ranking=(("question", 0.55),), fallback="neutral_question"),
-    acknowledgement="Je regarde.",
+    acknowledgement="Looking.",
     voice_end=1.5,
     at=2.0,
 )
-ACKNOWLEDGED = Acknowledged(sentence="Voyons.", words="Où en est-on ?", at=2.5)
+ACKNOWLEDGED = Acknowledged(sentence="Let me see.", words="Where are we?", at=2.5)
 PHRASED = AcknowledgementChosen(
-    words="Où en est-on ?",
-    sentence="Je t'écoute.",
+    words="Where are we?",
+    sentence="I am listening.",
     source="phrased",
     reason=None,
     phrasing=0.6,
@@ -91,7 +91,7 @@ PHRASED = AcknowledgementChosen(
     at=2.4,
 )
 LATE = AcknowledgementChosen(
-    words="Où en est-on ?",
+    words="Where are we?",
     sentence=None,
     source="routed",
     reason="late",
@@ -254,12 +254,12 @@ def test_a_forwarded_utterance_is_one_event_at_the_time_it_was_forwarded(exporte
 
 def test_a_forwarded_utterance_tells_what_was_said_understood_and_acknowledged(exported: Exported) -> None:
     assert attributes_of(exported, QUESTION) == {
-        "voice_bridge.utterance.text": "Où en est-on ?",
+        "voice_bridge.utterance.text": "Where are we?",
         "voice_bridge.utterance.interrupted": True,
         "voice_bridge.voice.end_time_unix_nano": round(1.5 * NANOSECONDS),
         "voice_bridge.route.name": "question",
         "voice_bridge.route.ranking": ({"route": "question", "score": 0.8}, {"route": "idea", "score": 0.3}),
-        "voice_bridge.acknowledgement.sentence": "Voyons.",
+        "voice_bridge.acknowledgement.sentence": "Let me see.",
     }
 
 
@@ -282,8 +282,8 @@ def test_an_acknowledgement_played_is_one_event_at_the_time_it_played(exported: 
 
 def test_an_acknowledgement_played_tells_its_sentence_and_the_words_it_answers(exported: Exported) -> None:
     assert attributes_of(exported, ACKNOWLEDGED) == {
-        "voice_bridge.acknowledgement.sentence": "Voyons.",
-        "voice_bridge.utterance.text": "Où en est-on ?",
+        "voice_bridge.acknowledgement.sentence": "Let me see.",
+        "voice_bridge.utterance.text": "Where are we?",
     }
 
 
@@ -293,10 +293,10 @@ def test_an_acknowledgement_chosen_is_one_event_at_the_time_it_was_chosen(export
 
 def test_an_acknowledgement_chosen_tells_its_source_and_how_long_each_step_took(exported: Exported) -> None:
     assert attributes_of(exported, PHRASED) == {
-        "voice_bridge.utterance.text": "Où en est-on ?",
+        "voice_bridge.utterance.text": "Where are we?",
         "voice_bridge.acknowledgement.source": "phrased",
         "voice_bridge.acknowledgement.wait.duration": 0.2,
-        "voice_bridge.acknowledgement.sentence": "Je t'écoute.",
+        "voice_bridge.acknowledgement.sentence": "I am listening.",
         "voice_bridge.acknowledgement.phrasing.duration": 0.6,
         "voice_bridge.acknowledgement.voicing.duration": 0.3,
     }
@@ -304,7 +304,7 @@ def test_an_acknowledgement_chosen_tells_its_source_and_how_long_each_step_took(
 
 def test_an_acknowledgement_left_to_the_router_tells_why_and_leaves_out_what_never_happened(exported: Exported) -> None:
     assert attributes_of(exported, LATE) == {
-        "voice_bridge.utterance.text": "Où en est-on ?",
+        "voice_bridge.utterance.text": "Where are we?",
         "voice_bridge.acknowledgement.source": "routed",
         "voice_bridge.acknowledgement.wait.duration": 0.5,
         "voice_bridge.acknowledgement.reason": "late",

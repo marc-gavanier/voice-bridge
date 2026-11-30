@@ -20,21 +20,21 @@ class Voice:
 
 
 async def test_a_new_sentence_is_voiced(tmp_path: Path) -> None:
-    assert await CachedVoice(voice=Voice(), directory=tmp_path, key="fr_female")("D'accord.") == SOUND
+    assert await CachedVoice(voice=Voice(), directory=tmp_path, key="fr_female")("All right.") == SOUND
 
 
 async def test_a_sentence_voiced_once_comes_from_the_cache(tmp_path: Path) -> None:
     voice = Voice()
-    _ = await CachedVoice(voice=voice, directory=tmp_path, key="fr_female")("D'accord.")
-    again = await CachedVoice(voice=voice, directory=tmp_path, key="fr_female")("D'accord.")
-    assert (again, voice.asked) == (SOUND, ["D'accord."])
+    _ = await CachedVoice(voice=voice, directory=tmp_path, key="fr_female")("All right.")
+    again = await CachedVoice(voice=voice, directory=tmp_path, key="fr_female")("All right.")
+    assert (again, voice.asked) == (SOUND, ["All right."])
 
 
 async def test_another_voice_does_not_reuse_the_cache(tmp_path: Path) -> None:
     voice = Voice()
-    _ = await CachedVoice(voice=voice, directory=tmp_path, key="fr_female")("D'accord.")
-    _ = await CachedVoice(voice=voice, directory=tmp_path, key="fr_male")("D'accord.")
-    assert voice.asked == ["D'accord.", "D'accord."]
+    _ = await CachedVoice(voice=voice, directory=tmp_path, key="fr_female")("All right.")
+    _ = await CachedVoice(voice=voice, directory=tmp_path, key="fr_male")("All right.")
+    assert voice.asked == ["All right.", "All right."]
 
 
 async def test_a_sentence_without_voice_is_not_cached(tmp_path: Path) -> None:
@@ -50,23 +50,23 @@ def clip_names(directory: Path) -> list[str]:
 
 
 async def cached_by_an_older_key(directory: Path) -> list[str]:
-    _ = await CachedVoice(voice=Voice(), directory=directory, key="older")("D'accord.")
+    _ = await CachedVoice(voice=Voice(), directory=directory, key="older")("All right.")
     return clip_names(directory)
 
 
 async def test_pruning_removes_the_clips_this_run_did_not_ask_for(tmp_path: Path) -> None:
     older = await cached_by_an_older_key(tmp_path)
     cached = CachedVoice(voice=Voice(), directory=tmp_path, key="fr_female")
-    _ = await cached("D'accord.")
+    _ = await cached("All right.")
     await cached.prune()
     assert set(older) & set(clip_names(tmp_path)) == set()
 
 
 async def test_pruning_keeps_the_clips_this_run_asked_for(tmp_path: Path) -> None:
-    _ = await CachedVoice(voice=Voice(), directory=tmp_path, key="fr_female")("D'accord.")
+    _ = await CachedVoice(voice=Voice(), directory=tmp_path, key="fr_female")("All right.")
     cached = CachedVoice(voice=Voice(), directory=tmp_path, key="fr_female")
-    _ = await cached("D'accord.")
-    _ = await cached("Je regarde.")
+    _ = await cached("All right.")
+    _ = await cached("Looking.")
     await cached.prune()
     assert len(clip_names(tmp_path)) == 2
 

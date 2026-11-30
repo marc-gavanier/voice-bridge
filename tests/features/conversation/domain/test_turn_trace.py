@@ -35,7 +35,7 @@ type Moment = tuple[float, Event | Command]
 type History = tuple[Trace, tuple[Report, ...]]
 
 LATER = 100.0
-FORWARD = Forward(text="Où en est-on ?", interrupted=False, acknowledging=True, pieces=1, failure=None)
+FORWARD = Forward(text="Where are we?", interrupted=False, acknowledging=True, pieces=1, failure=None)
 QUESTION = Understood(route="question", ranking=(("question", 0.8), ("idea", 0.4)), fallback=None)
 
 
@@ -70,7 +70,7 @@ def turn_starts(*moments: Moment) -> list[float]:
 
 
 def heard(
-    at: float = 3.0, ended: float = 2.0, closed: float | None = None, text: str = "Où en est-on ?"
+    at: float = 3.0, ended: float = 2.0, closed: float | None = None, text: str = "Where are we?"
 ) -> tuple[Moment, ...]:
     return (
         (ended if closed is None else closed, SpeechEnded(at=ended)),
@@ -78,7 +78,7 @@ def heard(
     )
 
 
-def answered(sentence: str = "Trois notes.", ready: float = 7.0, duration: float = 2.0) -> tuple[Moment, ...]:
+def answered(sentence: str = "Three notes.", ready: float = 7.0, duration: float = 2.0) -> tuple[Moment, ...]:
     return (
         (6.0, Asked(sentences=(sentence,), ending=False)),
         (6.0, Synthesize(ticket=0, sentence=sentence)),
@@ -124,7 +124,7 @@ def test_words_said_in_pieces_start_the_turn_at_the_end_of_the_first_voice() -> 
 
 def test_words_without_a_known_end_of_voice_are_transcribed_in_no_time() -> None:
     assert steps_of(
-        (3.0, plain_words("Bonjour.", at=LATER)),
+        (3.0, plain_words("Hello.", at=LATER)),
         (4.0, FORWARD),
     )[0] == Span(name="transcription", start=3.0, end=3.0, attributes=())
 
@@ -147,8 +147,8 @@ def test_only_the_first_reply_ends_the_wait_for_claude() -> None:
     assert step_names(
         *heard(),
         (4.0, FORWARD),
-        (6.0, Asked(sentences=("Je regarde.",), ending=False)),
-        (9.0, Asked(sentences=("Voilà.",), ending=False)),
+        (6.0, Asked(sentences=("Looking.",), ending=False)),
+        (9.0, Asked(sentences=("There it is.",), ending=False)),
     ) == ["end of turn", "transcription", "settle", "claude"]
 
 
@@ -162,7 +162,7 @@ def test_a_synthesis_lasts_from_its_order_to_its_voice() -> None:
 
 
 def test_a_synthesis_tells_its_rank_its_length_and_the_length_of_its_voice() -> None:
-    assert synthesis_of(*heard(), (4.0, FORWARD), *answered(sentence="Trois notes.", duration=2.0)).attributes == (
+    assert synthesis_of(*heard(), (4.0, FORWARD), *answered(sentence="Three notes.", duration=2.0)).attributes == (
         ("rank", 0),
         ("characters", 12),
         ("audio.duration", 2.0),
@@ -171,7 +171,7 @@ def test_a_synthesis_tells_its_rank_its_length_and_the_length_of_its_voice() -> 
 
 def test_a_failed_synthesis_is_kept_as_such() -> None:
     assert synthesis_of(
-        *heard(), (4.0, FORWARD), (6.0, Synthesize(ticket=0, sentence="Trois.")), (8.0, SynthesisFailed(ticket=0))
+        *heard(), (4.0, FORWARD), (6.0, Synthesize(ticket=0, sentence="Three.")), (8.0, SynthesisFailed(ticket=0))
     ) == Span(name="failed synthesis", start=6.0, end=8.0, attributes=(("rank", 0), ("characters", 6)))
 
 
@@ -191,8 +191,8 @@ def synthesis_ranks(*moments: Moment) -> list[object]:
 def test_each_sentence_of_a_turn_takes_the_next_rank() -> None:
     assert synthesis_ranks(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Un.")),
-        (6.5, Synthesize(ticket=1, sentence="Deux.")),
+        (6.0, Synthesize(ticket=0, sentence="One.")),
+        (6.5, Synthesize(ticket=1, sentence="Two.")),
         (7.0, Voiced(ticket=1, pcm=b"", duration=1.0, at=7.0)),
         (7.0, Synthesized(ticket=1, at=7.0)),
         (8.0, Voiced(ticket=0, pcm=b"", duration=1.0, at=8.0)),
@@ -207,11 +207,11 @@ def second_turn_ranks(*moments: Moment) -> list[object]:
 def test_the_ranks_start_again_with_each_turn() -> None:
     assert second_turn_ranks(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Un.")),
+        (6.0, Synthesize(ticket=0, sentence="One.")),
         (7.0, Voiced(ticket=0, pcm=b"", duration=1.0, at=7.0)),
         (7.0, Synthesized(ticket=0, at=7.0)),
         (14.0, FORWARD),
-        (16.0, Synthesize(ticket=1, sentence="Deux.")),
+        (16.0, Synthesize(ticket=1, sentence="Two.")),
         (17.0, Voiced(ticket=1, pcm=b"", duration=1.0, at=17.0)),
         (17.0, Synthesized(ticket=1, at=17.0)),
     ) == [0]
@@ -236,7 +236,7 @@ def test_a_sentence_plays_after_the_one_before_it() -> None:
         *heard(),
         (4.0, FORWARD),
         *answered(duration=2.0),
-        (7.5, Synthesize(ticket=1, sentence="Et une quatrième.")),
+        (7.5, Synthesize(ticket=1, sentence="And a fourth.")),
         (8.0, Voiced(ticket=1, pcm=b"", duration=1.0, at=8.0)),
         (8.0, Play(pcm=b"", clip=False)),
         (8.0, Synthesized(ticket=1, at=8.0)),
@@ -263,7 +263,7 @@ def test_a_turn_never_played_has_no_response() -> None:
 def test_words_without_a_known_end_of_voice_are_answered_from_their_forward() -> None:
     assert (
         turn_of(
-            (3.0, plain_words("Bonjour.", at=LATER)),
+            (3.0, plain_words("Hello.", at=LATER)),
             (4.0, FORWARD),
             *answered(ready=7.0),
         ).response
@@ -306,7 +306,7 @@ def test_an_interruption_drops_the_sentences_not_yet_playing() -> None:
         *heard(),
         (4.0, FORWARD),
         *answered(ready=7.0, duration=2.0),
-        (7.5, Synthesize(ticket=1, sentence="Et une quatrième.")),
+        (7.5, Synthesize(ticket=1, sentence="And a fourth.")),
         (8.0, Voiced(ticket=1, pcm=b"", duration=1.0, at=8.0)),
         (8.0, Play(pcm=b"", clip=False)),
         (8.0, Synthesized(ticket=1, at=8.0)),
@@ -333,7 +333,7 @@ def test_an_interruption_drops_the_syntheses_under_way() -> None:
         *heard(),
         (4.0, FORWARD),
         *answered(),
-        (7.5, Synthesize(ticket=1, sentence="Et une quatrième.")),
+        (7.5, Synthesize(ticket=1, sentence="And a fourth.")),
         (8.0, StopPlaying(heard_at=8.0)),
         (9.0, Voiced(ticket=1, pcm=b"", duration=1.0, at=9.0)),
         (9.0, Synthesized(ticket=1, at=9.0)),
@@ -414,7 +414,7 @@ def test_words_after_a_noise_are_transcribed_from_their_own_arrival() -> None:
     assert steps_of(
         (1.0, SpeechEnded(at=1.0)),
         (1.5, Transcribed(ordered=None, text="", at=LATER, noise=True, stops=False, answered=False, approving=False)),
-        (3.0, plain_words("Bonjour.", at=LATER)),
+        (3.0, plain_words("Hello.", at=LATER)),
         (4.0, FORWARD),
     )[0] == Span(name="transcription", start=3.0, end=3.0, attributes=())
 
@@ -422,7 +422,7 @@ def test_words_after_a_noise_are_transcribed_from_their_own_arrival() -> None:
 def test_a_second_piece_without_its_end_of_voice_is_transcribed_from_its_arrival() -> None:
     assert steps_of(
         *heard(ended=2.0, at=3.0),
-        (5.0, plain_words("Encore.", at=LATER)),
+        (5.0, plain_words("Again.", at=LATER)),
         (6.0, FORWARD),
     )[2] == Span(name="transcription", start=5.0, end=5.0, attributes=())
 
@@ -448,8 +448,8 @@ def test_a_forward_without_new_words_settles_at_once() -> None:
 def test_two_syntheses_under_way_each_end_their_own_step() -> None:
     assert step_names(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Un.")),
-        (6.5, Synthesize(ticket=1, sentence="Deux.")),
+        (6.0, Synthesize(ticket=0, sentence="One.")),
+        (6.5, Synthesize(ticket=1, sentence="Two.")),
         (7.0, Voiced(ticket=1, pcm=b"", duration=1.0, at=7.0)),
         (7.0, Synthesized(ticket=1, at=7.0)),
         (8.0, Voiced(ticket=0, pcm=b"", duration=1.0, at=8.0)),
@@ -460,7 +460,7 @@ def test_two_syntheses_under_way_each_end_their_own_step() -> None:
 def test_a_voice_already_received_is_not_a_second_step() -> None:
     assert step_names(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Un.")),
+        (6.0, Synthesize(ticket=0, sentence="One.")),
         (7.0, Voiced(ticket=0, pcm=b"", duration=1.0, at=7.0)),
         (7.0, Synthesized(ticket=0, at=7.0)),
         (8.0, Voiced(ticket=0, pcm=b"", duration=1.0, at=8.0)),
@@ -488,14 +488,14 @@ def traced(*moments: Moment) -> Trace:
 def test_a_forwarded_utterance_tells_what_was_said_and_understood() -> None:
     trace = traced(
         (2.0, SpeechEnded(at=1.5)),
-        (3.0, plain_words("Où en est-on ?", at=LATER)),
+        (3.0, plain_words("Where are we?", at=LATER)),
         (4.0, FORWARD),
     )
-    assert forwarded(trace, 4.0, FORWARD, QUESTION, "Voyons.") == Forwarded(
-        text="Où en est-on ?",
+    assert forwarded(trace, 4.0, FORWARD, QUESTION, "Let me see.") == Forwarded(
+        text="Where are we?",
         interrupted=False,
         understood=QUESTION,
-        acknowledgement="Voyons.",
+        acknowledgement="Let me see.",
         voice_end=1.5,
         at=4.0,
     )
@@ -517,7 +517,7 @@ def first_audio_of(*moments: Moment) -> Span:
 def test_the_first_audio_lasts_from_the_order_to_the_first_piece_of_voice() -> None:
     assert first_audio_of(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Trois.")),
+        (6.0, Synthesize(ticket=0, sentence="Three.")),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
         (6.5, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.5)),
     ) == Span(name="first audio", start=6.0, end=6.2, attributes=(("rank", 0), ("characters", 6)))
@@ -526,7 +526,7 @@ def test_the_first_audio_lasts_from_the_order_to_the_first_piece_of_voice() -> N
 def test_a_synthesis_lasts_until_its_whole_voice_has_arrived() -> None:
     synthesis = synthesis_of(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Trois.")),
+        (6.0, Synthesize(ticket=0, sentence="Three.")),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
         (6.5, Voiced(ticket=0, pcm=b"", duration=0.5, at=6.5)),
         (6.6, Synthesized(ticket=0, at=6.6)),
@@ -537,7 +537,7 @@ def test_a_synthesis_lasts_until_its_whole_voice_has_arrived() -> None:
 def test_a_synthesis_failed_partway_tells_how_much_voice_it_gave() -> None:
     assert synthesis_of(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Trois.")),
+        (6.0, Synthesize(ticket=0, sentence="Three.")),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
         (6.6, SynthesisFailed(ticket=0)),
     ).attributes == (("rank", 0), ("characters", 6), ("audio.duration", 1.0))
@@ -554,7 +554,7 @@ def playback_starts(*moments: Moment) -> list[float]:
 def test_the_pieces_of_one_voice_make_one_playback() -> None:
     assert playbacks_of(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Trois.")),
+        (6.0, Synthesize(ticket=0, sentence="Three.")),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
         (6.2, Play(pcm=b"", clip=False)),
         (6.5, Voiced(ticket=0, pcm=b"", duration=0.5, at=6.5)),
@@ -565,7 +565,7 @@ def test_the_pieces_of_one_voice_make_one_playback() -> None:
 def test_a_piece_arriving_after_the_voice_ran_out_extends_the_playback_from_its_arrival() -> None:
     assert playbacks_of(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Trois.")),
+        (6.0, Synthesize(ticket=0, sentence="Three.")),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
         (6.2, Play(pcm=b"", clip=False)),
         (8.0, Voiced(ticket=0, pcm=b"", duration=0.5, at=8.0)),
@@ -593,7 +593,7 @@ def test_a_play_without_any_voice_heard_starts_its_own_playback() -> None:
 def test_only_the_first_piece_of_a_voice_ends_its_first_audio() -> None:
     assert step_names(
         (4.0, FORWARD),
-        (6.0, Synthesize(ticket=0, sentence="Trois.")),
+        (6.0, Synthesize(ticket=0, sentence="Three.")),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
         (6.5, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.5)),
     ) == ["settle", "first audio"]
@@ -625,4 +625,6 @@ def test_a_forwarded_turn_starts_unanswered() -> None:
 
 
 def test_a_sentence_asked_for_starts_unheard() -> None:
-    assert turn_in_progress((4.0, FORWARD), (5.0, Synthesize(ticket=0, sentence="Bon."))).synthesizing[0].heard is False
+    assert (
+        turn_in_progress((4.0, FORWARD), (5.0, Synthesize(ticket=0, sentence="Well."))).synthesizing[0].heard is False
+    )

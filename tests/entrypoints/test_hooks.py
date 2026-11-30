@@ -21,7 +21,7 @@ from voice_bridge.features.conversation.abilities.hold_conversation.implementati
 )
 
 SCRIPTS = Path(sys.executable).parent
-PROMPT = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "Bonjour"}).encode()
+PROMPT = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "Hello"}).encode()
 AGENT_TOOL = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "agent_id": "a1"}).encode()
 LOAD_TASK_STOP = json.dumps(
     {"hook_event_name": "PreToolUse", "tool_name": "ToolSearch", "tool_input": {"query": "select:TaskStop"}}

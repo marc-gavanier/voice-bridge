@@ -57,7 +57,7 @@ def test_with_an_endpoint_the_telemetry_is_exported(monkeypatch: pytest.MonkeyPa
 
 def events_written_once_closed(directory: Path) -> str:
     chosen = chosen_telemetry(lambda: 0.0, directory, 30, {})
-    chosen.telemetry(Acknowledged(sentence="Voyons.", words="Tu en es où ?", at=0.0))
+    chosen.telemetry(Acknowledged(sentence="Let me see.", words="How far along are you?", at=0.0))
     chosen.close()
     return (directory / "logs.jsonl").read_text(encoding="utf-8")
 
@@ -66,7 +66,7 @@ def test_closing_the_telemetry_written_to_files_writes_what_it_holds(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     without_endpoint(monkeypatch)
-    assert "Voyons." in events_written_once_closed(tmp_path / "telemetry")
+    assert "Let me see." in events_written_once_closed(tmp_path / "telemetry")
 
 
 def test_closing_the_exported_telemetry_leaves_its_providers_running(

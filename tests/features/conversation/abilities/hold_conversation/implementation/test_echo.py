@@ -20,14 +20,14 @@ async def echoed(prompt: Prompt) -> SessionUpdate:
 
 async def test_the_echo_answers_a_prompt_with_its_own_words() -> None:
     assert await echoed(
-        Prompt(text="Bonjour.", acknowledgement="Voyons.", interrupted=False, failure=None)
-    ) == AgentMessageChunk(text="Bonjour.", recording=None, closing=False)
+        Prompt(text="Hello.", acknowledgement="Let me see.", interrupted=False, failure=None)
+    ) == AgentMessageChunk(text="Hello.", recording=None, closing=False)
 
 
 async def test_the_echo_logs_what_it_repeats(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
-    _ = await echoed(Prompt(text="Attends.", interrupted=True, acknowledgement="D'accord.", failure=None))
-    assert "repeating 'Attends.' after an interruption, acknowledged with \"D'accord.\"" in caplog.text
+    _ = await echoed(Prompt(text="Wait.", interrupted=True, acknowledgement="All right.", failure=None))
+    assert "repeating 'Wait.' after an interruption, acknowledged with 'All right.'" in caplog.text
 
 
 async def test_closing_the_echo_ends_nothing(caplog: pytest.LogCaptureFixture) -> None:

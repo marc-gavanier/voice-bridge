@@ -113,7 +113,7 @@ def answering_wav(request: httpx.Request) -> httpx.Response:
 
 SPEECH_REQUEST = {
     "model": "mistralai/Voxtral-4B-TTS-2603",
-    "input": "Bonjour.",
+    "input": "Hello.",
     "voice": "fr_female",
     "response_format": "wav",
 }
@@ -141,11 +141,11 @@ def healthy(request: httpx.Request) -> httpx.Response:
 
 
 async def test_synthesis_returns_the_audio_of_the_sentence() -> None:
-    assert await engine(httpx.MockTransport(answering_wav)).whole("Bonjour.") == SAMPLES
+    assert await engine(httpx.MockTransport(answering_wav)).whole("Hello.") == SAMPLES
 
 
 async def test_synthesis_applies_the_gain() -> None:
-    assert await engine(httpx.MockTransport(answering_wav), gain=2.0).whole("Bonjour.") != SAMPLES
+    assert await engine(httpx.MockTransport(answering_wav), gain=2.0).whole("Hello.") != SAMPLES
 
 
 def voice(whole: bytes | SynthesisFailed) -> bytes:
@@ -154,36 +154,36 @@ def voice(whole: bytes | SynthesisFailed) -> bytes:
 
 
 async def test_synthesis_asks_the_openai_compatible_speech_endpoint() -> None:
-    assert await engine(httpx.MockTransport(answering_only_the_speech_request)).whole("Bonjour.") == SAMPLES
+    assert await engine(httpx.MockTransport(answering_only_the_speech_request)).whole("Hello.") == SAMPLES
 
 
 async def test_synthesis_post_processes_the_audio_at_the_rate_of_the_server() -> None:
     processing = Processing()
-    _ = await engine(httpx.MockTransport(answering_at_24_khz), post_processing=processing).whole("Bonjour.")
+    _ = await engine(httpx.MockTransport(answering_at_24_khz), post_processing=processing).whole("Hello.")
     assert processing.asked == [24000]
 
 
 async def test_synthesis_resamples_the_post_processed_audio_to_the_rate_of_the_engine() -> None:
-    pcm = await engine(httpx.MockTransport(answering_at_24_khz), post_processing=halved()).whole("Bonjour.")
+    pcm = await engine(httpx.MockTransport(answering_at_24_khz), post_processing=halved()).whole("Hello.")
     assert len(voice(pcm)) == len(TENTH_OF_A_SECOND_AT_24_KHZ)
 
 
 async def test_a_server_error_is_a_synthesis_failure() -> None:
-    assert isinstance(await engine(httpx.MockTransport(failing)).whole("Bonjour."), SynthesisFailed)
+    assert isinstance(await engine(httpx.MockTransport(failing)).whole("Hello."), SynthesisFailed)
 
 
 async def test_a_synthesis_failure_names_its_sentence_and_the_error() -> None:
-    assert await engine(httpx.MockTransport(refusing)).whole("Bonjour.") == SynthesisFailed(
-        sentence="Bonjour.", reason=f"ConnectError: {REFUSED}"
+    assert await engine(httpx.MockTransport(refusing)).whole("Hello.") == SynthesisFailed(
+        sentence="Hello.", reason=f"ConnectError: {REFUSED}"
     )
 
 
 async def test_an_unreachable_server_is_a_synthesis_failure() -> None:
-    assert isinstance(await engine(httpx.MockTransport(refusing)).whole("Bonjour."), SynthesisFailed)
+    assert isinstance(await engine(httpx.MockTransport(refusing)).whole("Hello."), SynthesisFailed)
 
 
 async def test_synthesis_keeps_the_audio_the_post_processing_gives_back_at_its_end() -> None:
-    assert await engine(httpx.MockTransport(answering_wav), post_processing=tailed()).whole("Bonjour.") == SAMPLES * 2
+    assert await engine(httpx.MockTransport(answering_wav), post_processing=tailed()).whole("Hello.") == SAMPLES * 2
 
 
 async def pieces(*chunks: bytes) -> AsyncIterator[bytes]:
@@ -226,12 +226,12 @@ class Ear:
 
 async def heard_from(speech: OpenAICompatibleSpeech) -> list[bytes]:
     ear = Ear()
-    _ = await speech.stream("Bonjour.", ear)
+    _ = await speech.stream("Hello.", ear)
     return ear.heard
 
 
 async def streamed(speech: OpenAICompatibleSpeech) -> SynthesisFailed | None:
-    return await speech.stream("Bonjour.", Ear())
+    return await speech.stream("Hello.", Ear())
 
 
 async def test_a_streamed_voice_is_heard_piece_by_piece() -> None:
@@ -365,7 +365,7 @@ async def test_an_unreachable_server_gives_up_the_sentence_after_the_connect_tim
 async def test_an_unreachable_server_gives_up_the_whole_voice_after_the_connect_timeout() -> None:
     with unreachable() as url, anyio.fail_after(LONG_TIMEOUT):
         assert isinstance(
-            await waiting_long_for_the_first_audio(url, connect_timeout=SHORT_TIMEOUT).whole("Bonjour."),
+            await waiting_long_for_the_first_audio(url, connect_timeout=SHORT_TIMEOUT).whole("Hello."),
             SynthesisFailed,
         )
 
@@ -439,7 +439,7 @@ async def test_waiting_asks_the_health_again_until_the_server_is_ready() -> None
 
 async def test_the_openai_compatible_client_is_a_synthesis() -> None:
     synthesis: Synthesis = engine(httpx.MockTransport(answering_wav))
-    assert await synthesis.whole("Bonjour.") == SAMPLES
+    assert await synthesis.whole("Hello.") == SAMPLES
 
 
 ANSWERING = httpx.MockTransport(answering_wav)
@@ -500,7 +500,7 @@ async def test_the_engine_opened_from_its_setup_speaks_with_its_model_voice_and_
 async def test_the_engine_opened_from_its_setup_reaches_its_server_within_its_connect_timeout() -> None:
     with unreachable() as url, anyio.fail_after(LONG_TIMEOUT):
         async with openai_speech(setup_at(url), unchanged()) as speech:
-            assert isinstance(await speech.whole("Bonjour."), SynthesisFailed)
+            assert isinstance(await speech.whole("Hello."), SynthesisFailed)
 
 
 async def test_the_engine_opened_from_its_setup_asks_its_health_route() -> None:

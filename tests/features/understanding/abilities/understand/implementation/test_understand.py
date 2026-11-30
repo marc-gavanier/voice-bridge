@@ -38,22 +38,22 @@ def test_words_are_understood_from_their_scores() -> None:
 
 def test_words_are_scored_without_their_surrounding_spaces() -> None:
     scores = KeywordScores()
-    _ = understanding(scores)("  Oui.  ")
-    assert scores.asked == ["Oui."]
+    _ = understanding(scores)("  Yes.  ")
+    assert scores.asked == ["Yes."]
 
 
 def test_the_same_words_are_scored_once() -> None:
     scores = KeywordScores()
     understood = understanding(scores)
-    _ = understood("Oui.")
-    _ = understood("Oui.")
-    assert scores.asked == ["Oui."]
+    _ = understood("Yes.")
+    _ = understood("Yes.")
+    assert scores.asked == ["Yes."]
 
 
 def test_new_words_are_scored_again() -> None:
     understood = understanding(KeywordScores())
     _ = understood("Stop.")
-    assert understood("Oui.") == YES
+    assert understood("Yes.") == YES
 
 
 def test_words_close_to_no_route_are_understood_as_nothing() -> None:

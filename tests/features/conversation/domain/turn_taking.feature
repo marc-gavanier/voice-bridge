@@ -360,8 +360,8 @@ Feature: Turn taking
 
   Rule: A short word of approval said over the bridge does not cut it, any other word does
     A word shorter than the voice needed to cut the assistant off is known only once transcribed.
-    While the bridge talks, a word of approval from the list of the language, such as « oui », « hm » or
-    « d'accord », lets it go on; any other word cuts it then, and drops the rest of the reply as words do.
+    While the bridge talks, a word of approval from the list of the language, such as « yes », « hm » or
+    « all right », lets it go on; any other word cuts it then, and drops the rest of the reply as words do.
     A longer sentence cuts the voice as soon as it is detected, whatever it says. No word stops the hold
     music, which the mix lowers under every voice.
 

@@ -57,7 +57,7 @@ def action_of(tool: str, **tool_input: object) -> str:
 
 
 def test_a_prompt_submitted_makes_claude_busy() -> None:
-    assert news_at(hook("UserPromptSubmit", prompt="Bonjour")) == Busy()
+    assert news_at(hook("UserPromptSubmit", prompt="Hello")) == Busy()
 
 
 def test_a_stop_with_nothing_in_the_background_makes_claude_idle() -> None:
@@ -188,7 +188,7 @@ def test_a_search_of_file_names_is_told_by_its_pattern() -> None:
 
 
 def test_another_tool_is_told_by_its_name_alone() -> None:
-    assert action_of("mcp__voice__reply", text="Bonjour") == "mcp__voice__reply"
+    assert action_of("mcp__voice__reply", text="Hello") == "mcp__voice__reply"
 
 
 def test_a_detail_that_is_not_text_is_left_out() -> None:

@@ -35,7 +35,7 @@ def none_said(_text: str, /) -> bool:
 
 
 def said_by_the_bridge(text: str, /) -> bool:
-    return text == "Je regarde dans tes notes."
+    return text == "Looking in your notes."
 
 
 def transcription(words: str, own_words: OwnWords = none_said) -> Transcription:
@@ -47,7 +47,7 @@ def transcription_by(recognizer: SpeechRecognizer, own_words: OwnWords = none_sa
         recognizer=recognizer,
         rate=48000,
         language="fr",
-        hallucinations=Hallucinations(texts=frozenset({"merci"}), prefixes=()),
+        hallucinations=Hallucinations(texts=frozenset({"thank you"}), prefixes=()),
         own_words=own_words,
     )
 
@@ -75,11 +75,11 @@ async def reported(words: str) -> tuple[str, bool]:
 
 
 async def test_an_utterance_is_reported_as_its_text() -> None:
-    assert await reported("Tu en es où ?") == ("Tu en es où ?", False)
+    assert await reported("How far along are you?") == ("How far along are you?", False)
 
 
 async def test_a_hallucination_is_reported_as_noise() -> None:
-    assert await reported("Merci.") == ("Merci.", True)
+    assert await reported("Thank you.") == ("Thank you.", True)
 
 
 async def test_the_recognizer_hears_the_utterance_at_its_rate_in_the_language() -> None:
@@ -87,17 +87,20 @@ async def test_the_recognizer_hears_the_utterance_at_its_rate_in_the_language() 
 
 
 async def test_the_bridges_own_words_heard_back_are_reported_as_noise() -> None:
-    assert await reported_by(transcription("Je regarde dans tes notes.", said_by_the_bridge)) == (
-        "Je regarde dans tes notes.",
+    assert await reported_by(transcription("Looking in your notes.", said_by_the_bridge)) == (
+        "Looking in your notes.",
         True,
     )
 
 
 async def test_the_speakers_words_are_not_taken_for_the_bridges_own() -> None:
-    assert await reported_by(transcription("Tu en es où ?", said_by_the_bridge)) == ("Tu en es où ?", False)
+    assert await reported_by(transcription("How far along are you?", said_by_the_bridge)) == (
+        "How far along are you?",
+        False,
+    )
 
 
 async def test_the_bridges_own_words_heard_back_are_logged(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
-    _ = await reported_by(transcription("Je regarde dans tes notes.", said_by_the_bridge))
-    assert "dropped 'Je regarde dans tes notes.', the bridge's own words heard back" in caplog.text
+    _ = await reported_by(transcription("Looking in your notes.", said_by_the_bridge))
+    assert "dropped 'Looking in your notes.', the bridge's own words heard back" in caplog.text

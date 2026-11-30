@@ -127,7 +127,7 @@ class Clips:
         return self.question if words.endswith("?") else self.statement
 
 
-READY = Clips(question=("Voyons.", QUESTION_CLIP), statement=("D'accord.", STATEMENT_CLIP))
+READY = Clips(question=("Let me see.", QUESTION_CLIP), statement=("All right.", STATEMENT_CLIP))
 NOT_READY = Clips(question=None, statement=None)
 
 
@@ -343,24 +343,24 @@ async def talking(
 
 async def test_an_asked_sentence_is_played() -> None:
     async with talking() as talk:
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         played = await talk.played.receive()
     assert played == SOUND
 
 
 async def test_a_sentence_is_said_aloud_from_when_its_voice_plays() -> None:
     async with talking() as talk:
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         with anyio.fail_after(1):
             said = await talk.said.receive()
-    assert said == ("Bonjour.", 0.0)
+    assert said == ("Hello.", 0.0)
 
 
 async def test_the_acknowledgement_played_is_said_aloud() -> None:
     async with talking() as talk:
-        await talk.say.send(plain_words("Le dépôt est propre.", at=LATER))
+        await talk.say.send(plain_words("The repository is clean.", at=LATER))
         said = await talk.said.receive()
-    assert said == ("D'accord.", 0.0)
+    assert said == ("All right.", 0.0)
 
 
 async def test_the_announcement_played_is_said_aloud() -> None:
@@ -382,20 +382,20 @@ CLIP_DURATION = 0.01
 
 async def test_a_reply_after_an_acknowledgement_is_said_aloud_from_its_end() -> None:
     async with talking() as talk:
-        await talk.say.send(plain_words("Le dépôt est propre.", at=LATER))
+        await talk.say.send(plain_words("The repository is clean.", at=LATER))
         _ = await talk.said.receive()
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         said = await talk.said.receive()
-    assert said == ("Bonjour.", CLIP_DURATION)
+    assert said == ("Hello.", CLIP_DURATION)
 
 
 async def test_a_reply_after_an_announcement_is_said_aloud_from_its_end() -> None:
     async with talking() as talk:
         await talk.say.send(AgentsChanged(at_work=2))
         _ = await talk.said.receive()
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         said = await talk.said.receive()
-    assert said == ("Bonjour.", CLIP_DURATION)
+    assert said == ("Hello.", CLIP_DURATION)
 
 
 async def test_a_sentence_after_the_warning_that_the_voice_is_lost_is_said_aloud_from_its_end() -> None:
@@ -418,7 +418,7 @@ async def test_a_recording_is_played_as_its_file_is_read() -> None:
 async def test_a_recording_that_can_no_longer_be_read_is_skipped_for_the_next_sentence() -> None:
     async with talking() as talk:
         await talk.say.send(
-            Asked(sentences=(Recording(name="missing.wav", path="/clips/missing.wav"), "Après."), ending=False)
+            Asked(sentences=(Recording(name="missing.wav", path="/clips/missing.wav"), "After."), ending=False)
         )
         played = await talk.played.receive()
     assert played == SOUND
@@ -427,7 +427,7 @@ async def test_a_recording_that_can_no_longer_be_read_is_skipped_for_the_next_se
 async def test_a_recording_is_played_after_the_sentence_before_it() -> None:
     async with talking() as talk:
         await talk.say.send(
-            Asked(sentences=("Écoute.", Recording(name="sample.wav", path="/clips/sample.wav")), ending=False)
+            Asked(sentences=("Listen.", Recording(name="sample.wav", path="/clips/sample.wav")), ending=False)
         )
         played = (await talk.played.receive(), await talk.clips.receive())
     assert played == (SOUND, RECORDED)
@@ -463,34 +463,36 @@ async def test_a_lost_voice_without_a_warning_ready_is_logged(caplog: pytest.Log
 
 async def test_a_transcript_is_prompted_to_the_assistant() -> None:
     async with talking() as talk:
-        await talk.say.send(plain_words("Tu en es où ?", at=LATER))
+        await talk.say.send(plain_words("How far along are you?", at=LATER))
         forwarded = await talk.forwarded.receive()
-    assert forwarded == Prompt(text="Tu en es où ?", interrupted=False, acknowledgement="Voyons.", failure=None)
+    assert forwarded == Prompt(
+        text="How far along are you?", interrupted=False, acknowledgement="Let me see.", failure=None
+    )
 
 
 async def test_the_assistant_learns_the_acknowledgement_that_is_played_after_its_words() -> None:
     async with talking() as talk:
-        await talk.say.send(plain_words("Le dépôt est propre.", at=LATER))
+        await talk.say.send(plain_words("The repository is clean.", at=LATER))
         announced = (await talk.forwarded.receive()).acknowledgement
         played = await talk.played.receive()
-    assert (announced, played) == ("D'accord.", STATEMENT_CLIP)
+    assert (announced, played) == ("All right.", STATEMENT_CLIP)
 
 
 async def test_the_assistant_learns_nothing_when_no_clip_is_ready() -> None:
     async with talking(NOT_READY) as talk:
-        await talk.say.send(plain_words("Tu en es où ?", at=LATER))
+        await talk.say.send(plain_words("How far along are you?", at=LATER))
         forwarded = await talk.forwarded.receive()
-    assert forwarded == Prompt(text="Tu en es où ?", interrupted=False, acknowledgement=None, failure=None)
+    assert forwarded == Prompt(text="How far along are you?", interrupted=False, acknowledgement=None, failure=None)
 
 
 async def test_the_assistant_learns_nothing_for_words_that_will_not_be_acknowledged() -> None:
     async with talking() as talk:
-        await talk.say.send(plain_words("Le dépôt est propre.", at=LATER))
+        await talk.say.send(plain_words("The repository is clean.", at=LATER))
         _ = await talk.forwarded.receive()
         _ = await talk.played.receive()
-        await talk.say.send(plain_words("Et les logs.", at=LATER))
+        await talk.say.send(plain_words("And the logs.", at=LATER))
         forwarded = await talk.forwarded.receive()
-    assert forwarded == Prompt(text="Et les logs.", interrupted=False, acknowledgement=None, failure=None)
+    assert forwarded == Prompt(text="And the logs.", interrupted=False, acknowledgement=None, failure=None)
 
 
 def order(text: str) -> Transcribed:
@@ -523,26 +525,26 @@ async def test_an_order_that_failed_reaches_the_assistant_with_what_failed() -> 
 
 async def test_words_said_in_pieces_reach_the_assistant_as_one_prompt() -> None:
     async with talking() as talk:
-        talk.say.send_nowait(plain_words("Je voudrais...", at=LATER))
-        talk.say.send_nowait(plain_words("un ticket.", at=LATER))
+        talk.say.send_nowait(plain_words("I would like...", at=LATER))
+        talk.say.send_nowait(plain_words("a ticket.", at=LATER))
         forwarded = await talk.forwarded.receive()
     assert forwarded == Prompt(
-        text="Je voudrais... un ticket.", interrupted=False, acknowledgement="D'accord.", failure=None
+        text="I would like... a ticket.", interrupted=False, acknowledgement="All right.", failure=None
     )
 
 
 async def test_words_joined_from_pieces_are_logged(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
     async with talking() as talk:
-        talk.say.send_nowait(plain_words("Je voudrais...", at=LATER))
-        talk.say.send_nowait(plain_words("un ticket.", at=LATER))
+        talk.say.send_nowait(plain_words("I would like...", at=LATER))
+        talk.say.send_nowait(plain_words("a ticket.", at=LATER))
         _ = await talk.forwarded.receive()
     assert "joined 2 pieces said with pauses" in caplog.text
 
 
 async def test_an_interruption_stops_the_speaker() -> None:
     async with talking() as talk:
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         _ = await talk.played.receive()
         await talk.say.send(VoiceDetected(at=0.0))
         played = await talk.played.receive()
@@ -551,30 +553,30 @@ async def test_an_interruption_stops_the_speaker() -> None:
 
 async def test_a_question_is_acknowledged_with_a_question_clip() -> None:
     async with talking() as talk:
-        await talk.say.send(plain_words("Tu en es où ?", at=LATER))
+        await talk.say.send(plain_words("How far along are you?", at=LATER))
         played = await talk.played.receive()
     assert played == QUESTION_CLIP
 
 
 async def test_a_statement_is_acknowledged_with_a_statement_clip() -> None:
     async with talking() as talk:
-        await talk.say.send(plain_words("Le dépôt est propre.", at=LATER))
+        await talk.say.send(plain_words("The repository is clean.", at=LATER))
         played = await talk.played.receive()
     assert played == STATEMENT_CLIP
 
 
 async def test_nothing_is_played_before_the_clips_are_ready() -> None:
     async with talking(NOT_READY) as talk:
-        await talk.say.send(plain_words("Tu en es où ?", at=LATER))
+        await talk.say.send(plain_words("How far along are you?", at=LATER))
         await talk.say.send(SilenceLasted(ticket=0, at=0.0))
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         played = await talk.played.receive()
     assert played == SOUND
 
 
 async def test_claude_at_work_plays_the_hold_music_after_its_reply() -> None:
     async with talking() as talk:
-        await talk.say.send(Asked(sentences=("Je regarde.",), ending=False))
+        await talk.say.send(Asked(sentences=("Looking.",), ending=False))
         await talk.say.send(AssistantBusy(at=0.0))
         played = [await talk.played.receive(), await talk.played.receive()]
     assert played == [SOUND, MUSIC]
@@ -583,7 +585,7 @@ async def test_claude_at_work_plays_the_hold_music_after_its_reply() -> None:
 async def test_an_assistant_done_without_hold_music_stops_nothing(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
     async with talking(music=False) as talk:
-        await talk.say.send(Asked(sentences=("Je regarde.",), ending=False))
+        await talk.say.send(Asked(sentences=("Looking.",), ending=False))
         await talk.say.send(AssistantBusy(at=0.0))
         _ = await talk.played.receive()
         await anyio.sleep(SOUND_DURATION * 3)
@@ -594,7 +596,7 @@ async def test_an_assistant_done_without_hold_music_stops_nothing(caplog: pytest
 
 async def test_an_assistant_done_fades_the_hold_music_out() -> None:
     async with talking() as talk:
-        await talk.say.send(Asked(sentences=("Je regarde.",), ending=False))
+        await talk.say.send(Asked(sentences=("Looking.",), ending=False))
         await talk.say.send(AssistantBusy(at=0.0))
         _ = [await talk.played.receive(), await talk.played.receive()]
         await talk.say.send(AssistantIdle())
@@ -603,8 +605,8 @@ async def test_an_assistant_done_fades_the_hold_music_out() -> None:
 
 
 async def test_words_claude_code_never_answered_are_told_it_does_not_answer() -> None:
-    async with talking(NOT_READY, music=False, unanswered=("Claude Code ne répond pas.",)) as talk:
-        await talk.say.send(plain_words("Tu en es où ?", at=LATER))
+    async with talking(NOT_READY, music=False, unanswered=("Claude Code is not answering.",)) as talk:
+        await talk.say.send(plain_words("How far along are you?", at=LATER))
         await talk.say.send(SilenceLasted(ticket=0, at=0.0))
         played = await talk.played.receive()
     assert played == SOUND
@@ -628,7 +630,7 @@ async def test_the_announcement_is_logged(caplog: pytest.LogCaptureFixture) -> N
 async def test_an_announcement_not_ready_is_not_played() -> None:
     async with talking() as talk:
         await talk.say.send(AgentsChanged(at_work=3))
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         played = await talk.played.receive()
     assert played == SOUND
 
@@ -637,26 +639,26 @@ async def test_an_announcement_not_ready_is_logged(caplog: pytest.LogCaptureFixt
     caplog.set_level("INFO")
     async with talking() as talk:
         await talk.say.send(AgentsChanged(at_work=3))
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         _ = await talk.played.receive()
     assert "no announcement ready for 3 agents at work" in caplog.text
 
 
 async def test_without_hold_music_claude_at_work_stays_silent() -> None:
     async with talking(music=False) as talk:
-        await talk.say.send(Asked(sentences=("Je regarde.",), ending=False))
+        await talk.say.send(Asked(sentences=("Looking.",), ending=False))
         await talk.say.send(AssistantBusy(at=0.0))
         _ = await talk.played.receive()
         await anyio.sleep(SOUND_DURATION)
         await wait_all_tasks_blocked()
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         played = await talk.played.receive()
     assert played == SOUND
 
 
 async def test_a_goodbye_closes_the_session_once_its_voice_has_played() -> None:
     async with talking() as talk:
-        await talk.say.send(Asked(sentences=("À demain.",), ending=True))
+        await talk.say.send(Asked(sentences=("See you tomorrow.",), ending=True))
         played = await talk.played.receive()
         waited = await talk.left.receive()
     assert (played, waited >= SOUND_DURATION) == (SOUND, True)
@@ -665,10 +667,10 @@ async def test_a_goodbye_closes_the_session_once_its_voice_has_played() -> None:
 async def test_the_silence_already_kept_since_the_end_of_the_voice_is_not_waited_again() -> None:
     async with talking(settle=60.0) as talk:
         await talk.say.send(SpeechEnded(at=-60.0))
-        await talk.say.send(plain_words("Bonjour.", at=LATER))
+        await talk.say.send(plain_words("Hello.", at=LATER))
         with anyio.fail_after(1):
             forwarded = await talk.forwarded.receive()
-    assert forwarded.text == "Bonjour."
+    assert forwarded.text == "Hello."
 
 
 async def reported_after(*events: Event) -> list[Report]:
@@ -694,28 +696,33 @@ def finished_reports(reports: list[Report]) -> list[Report]:
 async def test_a_forwarded_utterance_is_reported_with_what_was_understood_and_its_acknowledgement() -> None:
     reports = await reported_after(
         SpeechEnded(at=0.0),
-        plain_words("Où en est-on ?", at=LATER),
+        plain_words("Where are we?", at=LATER),
     )
     assert forwarded_reports(reports)[0] == Forwarded(
-        text="Où en est-on ?", interrupted=False, understood=QUESTION, acknowledgement="Voyons.", voice_end=0.0, at=0.0
+        text="Where are we?",
+        interrupted=False,
+        understood=QUESTION,
+        acknowledgement="Let me see.",
+        voice_end=0.0,
+        at=0.0,
     )
 
 
 async def test_the_acknowledgement_played_is_reported_with_the_words_it_answers() -> None:
     reports = await reported_after(
         SpeechEnded(at=0.0),
-        plain_words("Où en est-on ?", at=LATER),
+        plain_words("Where are we?", at=LATER),
     )
-    assert forwarded_reports(reports)[1:] == [Acknowledged(sentence="Voyons.", words="Où en est-on ?", at=0.0)]
+    assert forwarded_reports(reports)[1:] == [Acknowledged(sentence="Let me see.", words="Where are we?", at=0.0)]
 
 
 async def test_an_utterance_without_a_clip_ready_is_reported_without_acknowledgement() -> None:
     async with talking(NOT_READY) as talk:
-        await talk.say.send(plain_words("Le dépôt est propre.", at=LATER))
+        await talk.say.send(plain_words("The repository is clean.", at=LATER))
         _ = await talk.forwarded.receive()
     assert forwarded_reports(talk.reports) == [
         Forwarded(
-            text="Le dépôt est propre.",
+            text="The repository is clean.",
             interrupted=False,
             understood=NOTHING,
             acknowledgement=None,
@@ -728,7 +735,7 @@ async def test_an_utterance_without_a_clip_ready_is_reported_without_acknowledge
 async def test_the_turn_under_way_is_reported_when_the_conversation_ends() -> None:
     reports = await reported_after(
         SpeechEnded(at=0.0),
-        plain_words("Bonjour.", at=LATER),
+        plain_words("Hello.", at=LATER),
         SilenceLasted(ticket=0, at=0.0),
     )
     assert finished_reports(reports) == [
@@ -748,21 +755,21 @@ async def test_the_turn_under_way_is_reported_when_the_conversation_ends() -> No
 
 async def test_each_piece_of_a_voice_is_played_as_it_arrives() -> None:
     async with talking(voices=Voices(voice=voiced_in_pieces)) as talk:
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         played = (await talk.played.receive(), await talk.played.receive())
-    assert played == (SOUND, b"Bonjour.")
+    assert played == (SOUND, b"Hello.")
 
 
 async def test_the_next_sentence_follows_the_whole_voice_of_the_one_before() -> None:
     async with talking(voices=Voices(voice=voiced_in_pieces)) as talk:
-        await talk.say.send(Asked(sentences=("Un.", "Deux."), ending=False))
+        await talk.say.send(Asked(sentences=("One.", "Two."), ending=False))
         played = (
             await talk.played.receive(),
             await talk.played.receive(),
             await talk.played.receive(),
             await talk.played.receive(),
         )
-    assert played == (SOUND, b"Un.", SOUND, b"Deux.")
+    assert played == (SOUND, b"One.", SOUND, b"Two.")
 
 
 async def test_a_voice_broken_after_a_piece_moves_on_to_the_next_sentence() -> None:
@@ -775,7 +782,7 @@ async def test_a_voice_broken_after_a_piece_moves_on_to_the_next_sentence() -> N
 async def test_an_interruption_cancels_the_voice_still_arriving(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
     async with talking(voices=Voices(voice=hanging_after_a_piece)) as talk:
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         _ = await talk.played.receive()
         await talk.say.send(VoiceDetected(at=0.0))
         _ = await talk.played.receive()
@@ -786,24 +793,24 @@ async def test_an_interruption_cancels_the_voice_still_arriving(caplog: pytest.L
 async def test_the_first_audio_of_a_sentence_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
     async with talking() as talk:
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         _ = await talk.played.receive()
         await wait_all_tasks_blocked()
-    assert "first audio in 0.00 s: 'Bonjour.'" in caplog.text
+    assert "first audio in 0.00 s: 'Hello.'" in caplog.text
 
 
 async def test_the_whole_voice_of_a_sentence_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
     async with talking() as talk:
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         _ = await talk.played.receive()
         await wait_all_tasks_blocked()
-    assert "voice in 0.00 s for 0.1 s of speech: 'Bonjour.'" in caplog.text
+    assert "voice in 0.00 s for 0.1 s of speech: 'Hello.'" in caplog.text
 
 
 async def test_a_cut_stops_what_the_bridge_plays() -> None:
     async with talking() as talk:
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         _ = await talk.played.receive()
         await talk.say.send(CutAsked(at=0.0))
         stopped = await talk.played.receive()
@@ -881,7 +888,7 @@ async def played_after_rebuilding(*rebuilt: bytes) -> bytes:
         for sound in rebuilt:
             await talk.rebuild.send(replace(talk.mouth, voice=voiced_with(sound)))
         await talk.say.send(Rebuilt())
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         return await talk.played.receive()
 
 
@@ -907,7 +914,7 @@ async def played_after_the_rebuilds_end() -> bytes:
     async with talking() as talk:
         await talk.rebuild.aclose()
         await talk.say.send(Rebuilt())
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
+        await talk.say.send(Asked(sentences=("Hello.",), ending=False))
         return await talk.played.receive()
 
 

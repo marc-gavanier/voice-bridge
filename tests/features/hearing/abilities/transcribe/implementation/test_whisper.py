@@ -49,16 +49,16 @@ TINY_REVISION = (FIXTURES / "whisper_tiny.revision").read_text(encoding="utf-8")
 
 
 async def test_the_text_of_every_segment_is_joined() -> None:
-    model = FakeModel(segments=(FakeSegment(" Bonjour", 0.1, -0.2), FakeSegment(" Marc. ", 0.05, -0.3)))
+    model = FakeModel(segments=(FakeSegment(" Hello", 0.1, -0.2), FakeSegment(" Marc. ", 0.05, -0.3)))
     transcript = await FasterWhisper(model).recognize(ONE_SECOND, rate=48000, language="fr")
-    assert transcript.text == "Bonjour Marc."
+    assert transcript.text == "Hello Marc."
 
 
 async def test_the_scores_of_each_segment_are_described() -> None:
-    model = FakeModel(segments=(FakeSegment(" Bonjour", 0.1, -0.2), FakeSegment(" Marc.", 0.05, -0.3)))
+    model = FakeModel(segments=(FakeSegment(" Hello", 0.1, -0.2), FakeSegment(" Marc.", 0.05, -0.3)))
     transcript = await FasterWhisper(model).recognize(ONE_SECOND, rate=48000, language="fr")
     assert transcript.scores == (
-        "« Bonjour » no speech 0.10, confidence -0.20 | « Marc. » no speech 0.05, confidence -0.30"
+        "« Hello » no speech 0.10, confidence -0.20 | « Marc. » no speech 0.05, confidence -0.30"
     )
 
 

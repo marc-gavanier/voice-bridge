@@ -2,10 +2,10 @@ import pytest
 
 from voice_bridge.features.hearing.domain.approval import approves
 
-APPROVALS = frozenset({"yes", "mm-hmm", "all right", "D'accord", "hm"})
+APPROVALS = frozenset({"yes", "mm-hmm", "all right", "That's it", "hm"})
 
 
-@pytest.mark.parametrize("text", ["Yes.", "yes", "Mm-hmm.", "All right!", "d'accord", "Yes, yes.", "Hm, all right."])
+@pytest.mark.parametrize("text", ["Yes.", "yes", "Mm-hmm.", "All right!", "that's it", "Yes, yes.", "Hm, all right."])
 def test_words_of_approval_alone_approve(text: str) -> None:
     assert approves(text, APPROVALS)
 
