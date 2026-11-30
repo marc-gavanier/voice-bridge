@@ -1,5 +1,6 @@
 import pytest
 
+from voice_bridge.features.speaking.abilities.announce.domain.ports import Voice
 from voice_bridge.features.speaking.abilities.announce.domain.wording import Wording
 from voice_bridge.features.speaking.abilities.announce.implementation.announce import (
     Announcements,
@@ -16,7 +17,8 @@ async def voiced(sentence: str) -> bytes | None:
 
 async def recorded() -> Announcements:
     announcements = Announcements(wording=WORDING)
-    await record_announcements(announcements, voiced)
+    voice: Voice = voiced
+    await record_announcements(announcements, voice)
     return announcements
 
 

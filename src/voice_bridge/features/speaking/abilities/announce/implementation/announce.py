@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from voice_bridge.features.speaking.abilities.announce.domain.wording import Wording, every_sentence, sentence_for
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from voice_bridge.features.speaking.abilities.announce.domain.ports import Voice
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ class Announcements:
         return None if pcm is None else (sentence, pcm)
 
 
-async def record_announcements(announcements: Announcements, voice: Callable[[str], Awaitable[bytes | None]]) -> None:
+async def record_announcements(announcements: Announcements, voice: Voice) -> None:
     clips: dict[str, bytes] = {}
     for sentence in every_sentence(announcements.wording):
         pcm = await voice(sentence)
