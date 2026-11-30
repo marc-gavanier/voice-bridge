@@ -3,7 +3,17 @@ from array import array
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, empty_mix, pull, queue, queued, stop
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules
+from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
+    Layer,
+    Mix,
+    empty_mix,
+    pull,
+    queue,
+    queued,
+    retuned,
+    stop,
+)
 
 SOUND = st.lists(st.integers(min_value=-32768, max_value=32767), max_size=12).map(
     lambda values: array("h", values).tobytes()
@@ -62,3 +72,21 @@ def test_the_tools_never_hold_more_than_their_bound(sounds: list[bytes], held: i
 @given(st.lists(st.tuples(LAYER, SOUND)), SOUND)
 def test_stopping_leaves_only_the_tools(sounds: list[tuple[Layer, bytes]], tools: bytes) -> None:
     assert queued(stop(queue(mix_of(sounds), Layer.TOOLS, tools))) == len(tools)
+
+
+RULES = st.builds(
+    DuckingRules,
+    lowered=st.floats(min_value=0.0, max_value=0.99),
+    drop=st.integers(min_value=1, max_value=100),
+    fade=st.integers(min_value=1, max_value=100),
+    quiet=st.integers(min_value=0, max_value=100),
+    rise=st.integers(min_value=1, max_value=100),
+)
+
+
+@given(st.lists(st.tuples(LAYER, SOUND)), RULES, HELD)
+def test_retuning_never_changes_what_is_queued(
+    sounds: list[tuple[Layer, bytes]], rules: DuckingRules, held: int
+) -> None:
+    mix = mix_of(sounds)
+    assert queued(retuned(mix, ducking=rules, held=held)) == queued(mix)

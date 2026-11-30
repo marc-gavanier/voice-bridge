@@ -4,7 +4,7 @@ from enum import Enum, auto
 from itertools import zip_longest
 from typing import TYPE_CHECKING, Final
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import FULL, Ducking, duck
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import FULL, Ducking, DuckingRules, duck
 from voice_bridge.features.speaking.abilities.mix.domain.ducking import heard as ducking_heard
 
 if TYPE_CHECKING:
@@ -146,3 +146,8 @@ def pull(mix: Mix, size: int) -> tuple[bytes, Mix]:
     return _summed(windows), replace(
         moved, layers={**mix.layers, **{layer: _after(sound, size) for layer, sound in playing.items()}}
     )
+
+
+def retuned(mix: Mix, *, ducking: DuckingRules, held: int) -> Mix:
+    tuned = None if mix.ducking is None else replace(mix.ducking, rules=ducking)
+    return replace(mix, ducking=tuned, held=held)

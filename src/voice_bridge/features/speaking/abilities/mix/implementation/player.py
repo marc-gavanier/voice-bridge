@@ -11,6 +11,7 @@ from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
     hear,
     pull,
     queue,
+    retuned,
     stop,
 )
 from voice_bridge.features.speaking.abilities.mix.domain.played import Played
@@ -18,6 +19,7 @@ from voice_bridge.features.speaking.abilities.mix.domain.played import Played
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules
     from voice_bridge.features.speaking.abilities.mix.domain.ports import Reference
 
 logger = logging.getLogger(__name__)
@@ -43,6 +45,9 @@ class Player:
 
     def hear(self, *, talking: bool) -> None:
         self.mix = hear(self.mix, talking=talking)
+
+    def retune(self, *, ducking: DuckingRules, held: int) -> None:
+        self.mix = retuned(self.mix, ducking=ducking, held=held)
 
     def __call__(self, size: int, /) -> bytes:
         pcm, self.mix = pull(self.mix, size)

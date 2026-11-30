@@ -9,6 +9,7 @@ from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
     pull,
     queue,
     queued,
+    retuned,
     stop,
 )
 
@@ -214,3 +215,37 @@ def test_the_level_is_kept_when_the_voice_is_stopped() -> None:
 def test_hearing_the_speaker_leaves_a_mix_without_ducking_unchanged() -> None:
     mix = mix_of((Layer.TOOLS, samples(1)))
     assert hear(mix, talking=True) == mix
+
+
+GENTLER = DuckingRules(lowered=0.2, drop=4, fade=50, quiet=10, rise=8)
+
+
+def heard_mix() -> Mix:
+    return hear(ducked_mix((Layer.TOOLS, samples(10, 20, 30, 40))), talking=True)
+
+
+def ducking_of(mix: Mix) -> Ducking:
+    assert mix.ducking is not None
+    return mix.ducking
+
+
+def test_a_retuned_mix_ducks_by_the_new_rules() -> None:
+    assert ducking_of(retuned(heard_mix(), ducking=GENTLER, held=8)).rules == GENTLER
+
+
+def test_a_retuned_mix_keeps_the_level_its_sound_has_reached() -> None:
+    mix = pull(heard_mix(), len(samples(1, 2)))[1]
+    assert ducking_of(retuned(mix, ducking=GENTLER, held=8)).level == ducking_of(mix).level
+
+
+def test_a_retuned_mix_holds_the_new_amount_of_the_tools_sound() -> None:
+    assert retuned(heard_mix(), ducking=GENTLER, held=8).held == 8
+
+
+def test_a_retuned_mix_keeps_its_sounds() -> None:
+    mix = heard_mix()
+    assert retuned(mix, ducking=GENTLER, held=8).layers == mix.layers
+
+
+def test_a_mix_without_ducking_stays_without_when_retuned() -> None:
+    assert retuned(mix_of((Layer.VOICE, samples(1))), ducking=GENTLER, held=8).ducking is None

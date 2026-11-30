@@ -139,3 +139,11 @@ def test_the_voice_over_the_tools_is_logged(caplog: pytest.LogCaptureFixture) ->
     player.play(Layer.TOOLS, samples(1))
     player.play(Layer.VOICE, samples(2))
     assert "playback starts" in caplog.text
+
+
+def test_a_retuned_player_mixes_by_the_new_rules() -> None:
+    rules = DuckingRules(lowered=0.2, drop=4, fade=50, quiet=10, rise=8)
+    started = DuckingRules(lowered=0.5, drop=2, fade=100, quiet=0, rise=2)
+    player = Player(clock=lambda: 0.0, mix=empty_mix(ducking=unducked(started), held=None))
+    player.retune(ducking=rules, held=FRAME)
+    assert player.mix == empty_mix(ducking=unducked(rules), held=FRAME)
