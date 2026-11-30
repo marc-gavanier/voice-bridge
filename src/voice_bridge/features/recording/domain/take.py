@@ -3,6 +3,9 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum
 from pathlib import PurePath
+from typing import Final
+
+SAMPLE_BYTES: Final = 2
 
 
 class Stream(Enum):
@@ -41,6 +44,19 @@ def extend(take: Take, sound: Sound) -> Take:
 
 def longest_gap(take: Take) -> float:
     return max((later.at - earlier.at for earlier, later in itertools.pairwise(take.sounds)), default=0.0)
+
+
+def _samples(seconds: float, rate: int) -> int:
+    return round(seconds * rate) * SAMPLE_BYTES
+
+
+def laid(take: Take, rate: int, jitter: float) -> bytes:
+    def placed(previous: tuple[int, bytes], sound: Sound) -> tuple[int, bytes]:
+        late = _samples(sound.at - take.start, rate) - previous[0]
+        piece = (bytes(late) if late > _samples(jitter, rate) else b"") + sound.pcm
+        return previous[0] + len(piece), piece
+
+    return b"".join(piece for _, piece in itertools.accumulate(take.sounds, placed, initial=(0, b"")))
 
 
 def is_over(take: Take, now: float, cut: Cut) -> bool:

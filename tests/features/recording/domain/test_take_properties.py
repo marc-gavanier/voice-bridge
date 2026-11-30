@@ -4,15 +4,17 @@ from functools import reduce
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.recording.domain.take import Cut, Sound, Stream, Take, advance, longest_gap
+from voice_bridge.features.recording.domain.take import Cut, Sound, Stream, Take, advance, laid, longest_gap
 
 CUT = Cut(silence=1.5, longest=6.0)
+RATE = 100
+JITTER = 0.05
 
 sounds = st.lists(
     st.builds(
         Sound,
         stream=st.sampled_from(Stream),
-        pcm=st.binary(min_size=2, max_size=4),
+        pcm=st.binary(min_size=1, max_size=4).map(lambda pcm: pcm * 2),
         at=st.floats(min_value=0.0, max_value=5.0),
     )
 )
@@ -67,3 +69,31 @@ def test_no_take_holds_a_silence_longer_than_the_cut(each: list[Sound]) -> None:
 @given(sounds)
 def test_no_take_lasts_longer_than_the_longest(each: list[Sound]) -> None:
     assert all(take.last - take.start <= CUT.longest for take in takes_of(each))
+
+
+def sample_bytes(seconds: float) -> int:
+    return round(seconds * RATE) * 2
+
+
+@given(sounds)
+def test_a_laid_take_holds_all_its_sounds(each: list[Sound]) -> None:
+    assert all(len(laid(take, RATE, JITTER)) >= sum(len(sound.pcm) for sound in take.sounds) for take in takes_of(each))
+
+
+@given(sounds)
+def test_a_laid_take_ends_with_its_last_sound(each: list[Sound]) -> None:
+    assert all(laid(take, RATE, JITTER).endswith(take.sounds[-1].pcm) for take in takes_of(each))
+
+
+@given(sounds)
+def test_a_laid_take_lasts_at_least_as_long_as_its_sounds_spread_over_time(each: list[Sound]) -> None:
+    assert all(
+        len(laid(take, RATE, JITTER))
+        >= sample_bytes(take.last - take.start) - sample_bytes(JITTER) + len(take.sounds[-1].pcm)
+        for take in takes_of(each)
+    )
+
+
+@given(sounds)
+def test_a_laid_take_is_made_of_whole_samples(each: list[Sound]) -> None:
+    assert all(len(laid(take, RATE, JITTER)) % 2 == 0 for take in takes_of(each))

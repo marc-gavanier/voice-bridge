@@ -1,4 +1,5 @@
 from datetime import datetime
+from functools import reduce
 from pathlib import PurePath
 
 import pytest
@@ -13,6 +14,7 @@ from voice_bridge.features.recording.domain.take import (
     extend,
     file_name,
     is_over,
+    laid,
     longest_gap,
 )
 
@@ -113,6 +115,38 @@ def test_a_long_pause_finishes_the_takes_of_every_stream() -> None:
     assert advance((take_started_at(1.0), begin(played(1.5))), None, now=5.0, cut=CUT) == (
         (),
         (take_started_at(1.0), begin(played(1.5))),
+    )
+
+
+def sound(at: float, pcm: bytes) -> Sound:
+    return Sound(stream=Stream.HEARD, pcm=pcm, at=at)
+
+
+def take_of(*sounds: Sound) -> Take:
+    return reduce(extend, sounds[1:], begin(sounds[0]))
+
+
+def test_sounds_that_follow_each_other_are_laid_end_to_end() -> None:
+    assert laid(take_of(sound(1.0, b"\x01\x00" * 100), sound(1.01, b"\x02\x00" * 100)), rate=10000, jitter=0.0) == (
+        b"\x01\x00" * 100 + b"\x02\x00" * 100
+    )
+
+
+def test_the_silence_between_two_sounds_is_laid_between_them() -> None:
+    assert laid(take_of(sound(1.0, b"\x01\x00" * 100), sound(1.5, b"\x02\x00" * 100)), rate=10000, jitter=0.01) == (
+        b"\x01\x00" * 100 + bytes(2 * 4900) + b"\x02\x00" * 100
+    )
+
+
+def test_a_sound_late_by_no_more_than_the_jitter_follows_the_previous_one() -> None:
+    assert laid(take_of(sound(1.0, b"\x01\x00" * 100), sound(1.02, b"\x02\x00" * 100)), rate=10000, jitter=0.01) == (
+        b"\x01\x00" * 100 + b"\x02\x00" * 100
+    )
+
+
+def test_sounds_that_arrive_together_are_laid_one_after_the_other() -> None:
+    assert laid(take_of(sound(1.0, b"\x01\x00" * 100), sound(1.0, b"\x02\x00" * 100)), rate=10000, jitter=0.0) == (
+        b"\x01\x00" * 100 + b"\x02\x00" * 100
     )
 
 

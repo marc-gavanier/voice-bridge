@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import anyio
 
-from voice_bridge.features.recording.domain.take import Take, file_name, longest_gap
+from voice_bridge.features.recording.domain.take import Take, file_name, laid, longest_gap
 from voice_bridge.libraries.audio.pcm import duration
 from voice_bridge.libraries.audio.wav import encode
 
@@ -18,10 +18,11 @@ logger = logging.getLogger(__name__)
 class WavFiles:
     directory: Path
     rate: int
+    jitter: float
 
     async def keep(self, take: Take, /) -> None:
         path = self.directory / file_name(take)
-        pcm = b"".join(sound.pcm for sound in take.sounds)
+        pcm = laid(take, self.rate, self.jitter)
         await anyio.Path(path.parent).mkdir(parents=True, exist_ok=True)
         _ = await anyio.Path(path).write_bytes(encode(pcm, rate=self.rate))
         logger.info(

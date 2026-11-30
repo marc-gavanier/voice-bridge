@@ -22,7 +22,7 @@ def take_started_at(at: float) -> Take:
 
 
 async def kept_in(directory: Path, take: Take) -> Path:
-    takes: Takes = WavFiles(directory=directory, rate=48000)
+    takes: Takes = WavFiles(directory=directory, rate=48000, jitter=0.06)
     await takes.keep(take)
     return directory / file_name(take)
 
@@ -30,6 +30,11 @@ async def kept_in(directory: Path, take: Take) -> Path:
 async def test_a_kept_take_is_a_wav_of_its_audio(tmp_path: Path) -> None:
     path = await kept_in(tmp_path, take_started_at(1.0))
     assert decode(await anyio.Path(path).read_bytes(), rate=48000) == TWENTY_MS
+
+
+async def test_a_kept_take_holds_the_silence_between_its_sounds(tmp_path: Path) -> None:
+    path = await kept_in(tmp_path, extend(take_started_at(1.0), heard(1.5)))
+    assert decode(await anyio.Path(path).read_bytes(), rate=48000) == TWENTY_MS + bytes(2 * 23040) + TWENTY_MS
 
 
 async def test_a_kept_take_is_filed_under_its_date_in_a_folder_made_for_it(tmp_path: Path) -> None:
@@ -42,4 +47,4 @@ async def test_a_kept_take_is_logged_with_its_length_and_longest_gap(
 ) -> None:
     caplog.set_level("INFO")
     path = await kept_in(tmp_path, extend(take_started_at(1.0), heard(1.25)))
-    assert f"kept {path.name}: 0.0 s, longest gap 250 ms" in caplog.text
+    assert f"kept {path.name}: 0.3 s, longest gap 250 ms" in caplog.text
