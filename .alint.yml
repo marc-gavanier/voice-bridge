@@ -53,3 +53,205 @@ rules:
       - "!tests/libraries/*"
       - "!tests/fixtures"
       - "!**/__pycache__"
+
+  - id: source-root
+    kind: dir_absent
+    level: error
+    message: "src holds only the voice_bridge package."
+    paths:
+      - "src/*"
+      - "!src/voice_bridge"
+
+  - id: no-file-at-the-root-of-src
+    kind: file_absent
+    level: error
+    message: "src holds only the voice_bridge package, no file."
+    paths: ["src/*"]
+
+  - id: folders-that-hold-only-folders
+    kind: dir_only_contains
+    level: error
+    message: "The package, a feature, the abilities, an ability and the libraries hold folders and their empty __init__.py only."
+    select: "src/voice_bridge{,/features,/features/*,/features/*/abilities,/features/*/abilities/*,/libraries}"
+    allow: ["__init__.py"]
+
+  - id: every-package-has-its-init
+    kind: for_each_dir
+    level: error
+    message: "Every folder of the code is a package with its __init__.py; only the languages hold data."
+    select:
+      - "src/voice_bridge"
+      - "src/voice_bridge/**"
+      - "!src/voice_bridge/configuration/languages"
+      - "!**/__pycache__"
+    require:
+      - kind: file_exists
+        paths: "{path}/__init__.py"
+
+  - id: an-init-stays-empty
+    kind: file_max_size
+    level: error
+    message: "An __init__.py stays empty: nothing is re-exported, entry points import each module directly (ADR-005)."
+    paths: ["src/**/__init__.py"]
+    max_bytes: 0
+
+  - id: no-empty-file
+    kind: no_empty_files
+    level: error
+    message: "An empty file has nothing to do in the repository; only an __init__.py is empty."
+    paths:
+      - "**"
+      - "!**/__init__.py"
+
+  - id: no-blank-file
+    kind: file_content_matches
+    level: error
+    message: "A file holding only whitespace has nothing to do in the repository."
+    paths:
+      - "**/*.{py,pyi,md,toml,yml,yaml,json,feature,sh}"
+      - "!**/__init__.py"
+    pattern: '\S'
+
+  - id: code-holds-python-only
+    kind: dir_only_contains
+    level: error
+    message: "The code holds Python only; the languages hold their TOML pack and their instructions in Markdown."
+    select: "src/voice_bridge/{configuration,entrypoints,features/*/domain,features/*/implementation,features/*/abilities/*/domain,features/*/abilities/*/implementation,libraries/*}"
+    allow: ["*.py"]
+
+  - id: a-language-holds-its-pack-and-instructions
+    kind: dir_only_contains
+    level: error
+    message: "languages holds, per language code, its TOML pack and its Markdown instructions."
+    select: "src/voice_bridge/configuration/languages"
+    allow: ["[a-z][a-z].toml", "[a-z][a-z].md"]
+
+  - id: a-language-has-both-files
+    kind: for_each_file
+    level: error
+    message: "Each language has both its pack and its instructions."
+    select: ["src/voice_bridge/configuration/languages/*.toml"]
+    require:
+      - kind: file_exists
+        paths: "{dir}/{stem}.md"
+
+  - id: python-file-names
+    kind: filename_regex
+    level: error
+    message: "A Python file is named in snake_case: lower-case words joined by single underscores."
+    paths:
+      - "src/**/*.py"
+      - "tests/**/*.py"
+      - "typings/**/*.pyi"
+    pattern: '^(__init__|[a-z][a-z0-9]*(_[a-z0-9]+)*)\.pyi?$'
+
+  - id: folder-names
+    kind: dir_absent
+    level: error
+    message: "A folder of the code, its tests or its stubs is named in snake_case: lower-case words joined by single underscores."
+    paths:
+      - "{src,tests,typings}/**/*[^a-z0-9_/]*"
+      - "{src,tests,typings}/**/_*"
+      - "{src,tests,typings}/**/*_"
+      - "{src,tests,typings}/**/*__*"
+      - "!**/__pycache__"
+
+  - id: tests-are-run
+    kind: file_absent
+    level: error
+    message: "A Python file of the tests is a test_<name>.py, which pytest runs, or a conftest.py."
+    paths:
+      - "tests/**/*.py"
+      - "!tests/**/test_*.py"
+      - "!tests/**/conftest.py"
+
+  - id: tests-stay-in-tests
+    kind: file_absent
+    level: error
+    message: "Tests, their configuration and their scenarios live under tests, never in the code."
+    paths:
+      - "src/**/test_*.py"
+      - "src/**/conftest.py"
+      - "src/**/*.feature"
+
+  - id: scenarios-beside-a-domain
+    kind: file_absent
+    level: error
+    message: "Gherkin scenarios state the rules of a domain, so they live in the tests of a domain."
+    paths:
+      - "**/*.feature"
+      - "!tests/features/*/domain/*.feature"
+      - "!tests/features/*/abilities/*/domain/*.feature"
+
+  - id: scenarios-are-run
+    kind: for_each_file
+    level: error
+    message: "Each <name>.feature is run by test_<name>_scenarios.py beside it."
+    select: ["tests/**/*.feature"]
+    require:
+      - kind: file_exists
+        paths: "{dir}/test_{stem}_scenarios.py"
+
+  - id: test-folders
+    kind: dir_only_contains
+    level: error
+    message: "A test folder holds tests, their conftest.py and their scenarios; data goes to tests/fixtures."
+    select: "{tests,tests/{architecture,configuration,entrypoints,features,libraries}{,/**}}"
+    allow: ["test_*.py", "conftest.py", "*.feature"]
+
+  - id: stubs-only-in-typings
+    kind: file_absent
+    level: error
+    message: "A stub of an untyped package lives in typings, where basedpyright looks for it."
+    paths:
+      - "**/*.pyi"
+      - "!typings/**/*.pyi"
+
+  - id: typings-hold-stubs
+    kind: dir_only_contains
+    level: error
+    message: "typings holds stubs only."
+    select: "typings/**"
+    allow: ["*.pyi"]
+
+  - id: a-shell-has-its-ports
+    kind: for_each_dir
+    level: error
+    message: "The shell of an ability, implementation/<ability>.py, states what it needs as ports in domain/ports.py (ADR-005)."
+    select: ["src/voice_bridge/features/*/abilities/*"]
+    require:
+      - kind: for_each_file
+        select: "{path}/implementation/{basename}.py"
+        require:
+          - kind: file_exists
+            paths: "{path}/domain/ports.py"
+
+  - id: decision-names
+    kind: filename_regex
+    level: error
+    message: "A decision is ADR-NNN-its-title-in-words.md."
+    paths: ["docs/decisions/*"]
+    pattern: '^ADR-[0-9]{3}(-[a-z0-9]+)+\.md$'
+
+  - id: docs-hold-decisions
+    kind: dir_absent
+    level: error
+    message: "docs holds the decisions only; generated documents are never committed (ADR-006)."
+    paths:
+      - "docs/*"
+      - "!docs/decisions"
+
+  - id: at-most-32-files
+    kind: max_files_per_directory
+    level: error
+    message: "Beyond 32 files in one folder, group them by subject or split the feature."
+    paths:
+      - "src/**"
+      - "tests/**"
+    max_files: 32
+
+  - id: no-case-conflicts
+    kind: no_case_conflicts
+    level: error
+    message: "Two paths never differ by case alone, which macOS and Windows do not tell apart."
+    paths: ["**"]
