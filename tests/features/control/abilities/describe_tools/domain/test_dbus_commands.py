@@ -82,6 +82,14 @@ def test_a_method_with_an_argument_json_cannot_carry_is_left_out() -> None:
     )
 
 
+def test_a_method_with_a_malformed_signature_is_left_out() -> None:
+    arguments = (Argument(name="pair", signature="ss"),)
+    assert (
+        dbus_commands(VLC, player(methods=(Method(name="Pass", arguments=arguments, returns=(), description=""),)))
+        == ()
+    )
+
+
 def test_a_readable_property_is_read_without_changing_anything() -> None:
     assert only(
         player(properties=(Property(name="PlaybackStatus", signature="s", access="read", description=""),))

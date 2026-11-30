@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
@@ -23,40 +24,50 @@ SIMPLE: Final[dict[str, Json]] = {
 UNSUPPORTED: Final = frozenset({"h"})
 
 
-class MalformedSignatureError(ValueError):
-    def __init__(self, signature: str) -> None:
-        super().__init__(f"not a single complete D-Bus type: {signature!r}")
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MalformedSignature:
+    signature: str
 
 
-def _dictionary(signature: str, start: int) -> tuple[Json | None, int]:
-    key, after_key = _parsed(signature, start)
-    value, after_value = _parsed(signature, after_key)
-    if signature[after_value : after_value + 1] != "}":
-        raise MalformedSignatureError(signature)
-    schema = None if key is None or value is None else {"type": "object", "additionalProperties": value}
-    return schema, after_value + 1
+type _Parsed = tuple[Json, int] | None
 
 
-def _array(signature: str, start: int) -> tuple[Json | None, int]:
+def _dictionary(signature: str, start: int) -> _Parsed:
+    key = _parsed(signature, start)
+    if key is None:
+        return None
+    value = _parsed(signature, key[1])
+    if value is None or signature[value[1] : value[1] + 1] != "}":
+        return None
+    schema = None if key[0] is None or value[0] is None else {"type": "object", "additionalProperties": value[0]}
+    return schema, value[1] + 1
+
+
+def _array(signature: str, start: int) -> _Parsed:
     if signature[start : start + 1] == "{":
         return _dictionary(signature, start + 1)
-    items, end = _parsed(signature, start)
-    return (None if items is None else {"type": "array", "items": items}), end
+    items = _parsed(signature, start)
+    if items is None:
+        return None
+    return (None if items[0] is None else {"type": "array", "items": items[0]}), items[1]
 
 
-def _structure(signature: str, start: int) -> tuple[Json | None, int]:
-    members: list[Json | None] = []
+def _structure(signature: str, start: int) -> _Parsed:
+    members: list[Json] = []
     index = start
     while signature[index : index + 1] != ")":
-        member, index = _parsed(signature, index)
-        members.append(member)
+        member = _parsed(signature, index)
+        if member is None:
+            return None
+        members.append(member[0])
+        index = member[1]
     if not members or None in members:
         return None, index + 1
     count = len(members)
     return {"type": "array", "prefixItems": members, "minItems": count, "maxItems": count}, index + 1
 
 
-def _parsed(signature: str, start: int) -> tuple[Json | None, int]:
+def _parsed(signature: str, start: int) -> _Parsed:
     code = signature[start : start + 1]
     if code in INTEGERS:
         lowest, highest = INTEGERS[code]
@@ -69,11 +80,11 @@ def _parsed(signature: str, start: int) -> tuple[Json | None, int]:
         return _array(signature, start + 1)
     if code == "(":
         return _structure(signature, start + 1)
-    raise MalformedSignatureError(signature)
+    return None
 
 
-def schema_of(signature: str) -> Json | None:
-    schema, end = _parsed(signature, 0)
-    if end != len(signature):
-        raise MalformedSignatureError(signature)
-    return schema
+def schema_of(signature: str) -> Json | MalformedSignature:
+    parsed = _parsed(signature, 0)
+    if parsed is None or parsed[1] != len(signature):
+        return MalformedSignature(signature=signature)
+    return parsed[0]

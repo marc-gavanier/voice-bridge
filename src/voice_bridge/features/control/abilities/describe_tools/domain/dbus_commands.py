@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 
-from voice_bridge.features.control.abilities.describe_tools.domain.dbus_signature import schema_of
+from voice_bridge.features.control.abilities.describe_tools.domain.dbus_signature import MalformedSignature, schema_of
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, Json
 from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
 
@@ -62,11 +62,19 @@ def _input(properties: Mapping[str, Json]) -> Mapping[str, Json]:
     }
 
 
+def _schema(signature: str) -> Json:
+    match schema_of(signature):
+        case MalformedSignature():
+            return None
+        case schema:
+            return schema
+
+
 def _method(place: _Place, method: Method) -> Command | None:
     properties = {
-        argument.name or f"arg{index}": schema_of(argument.signature) for index, argument in enumerate(method.arguments)
+        argument.name or f"arg{index}": _schema(argument.signature) for index, argument in enumerate(method.arguments)
     }
-    if None in properties.values() or any(schema_of(each) is None for each in method.returns):
+    if None in properties.values() or any(_schema(each) is None for each in method.returns):
         return None
     return Command(
         name=f"{place.interface}.{method.name}",
@@ -85,7 +93,7 @@ def _method(place: _Place, method: Method) -> Command | None:
 
 
 def _property(place: _Place, prop: Property) -> Iterator[Command]:
-    schema = schema_of(prop.signature)
+    schema = _schema(prop.signature)
     if schema is None:
         return
 

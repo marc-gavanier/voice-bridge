@@ -1,9 +1,7 @@
-import re
-
 import pytest
 
 from voice_bridge.features.control.abilities.describe_tools.domain.dbus_signature import (
-    MalformedSignatureError,
+    MalformedSignature,
     schema_of,
 )
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Json
@@ -69,7 +67,6 @@ def test_a_file_descriptor_anywhere_cannot_be_given_in_json(signature: str) -> N
     assert schema_of(signature) is None
 
 
-@pytest.mark.parametrize("signature", ["", "z", "ss", "a", "a{s", "a{sv", "a{svs}", "(s", "(sz)"])
+@pytest.mark.parametrize("signature", ["", "z", "ss", "a", "a{", "a{s", "a{sv", "a{svs}", "(s", "(sz)"])
 def test_a_malformed_or_multiple_signature_is_refused(signature: str) -> None:
-    with pytest.raises(MalformedSignatureError, match=re.escape(repr(signature))):
-        _ = schema_of(signature)
+    assert schema_of(signature) == MalformedSignature(signature=signature)
