@@ -50,7 +50,6 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Synthesized,
     TakeRebuilt,
     Tell,
-    ToolsSounded,
     Transcribed,
     Voiced,
     VoiceDetected,
@@ -88,6 +87,10 @@ class Turn:
     holds: tuple[int, ...] = ()
     answers: tuple[int, ...] = ()
     notifications: tuple[tuple[str, int], ...] = ()
+
+
+def kinds(commands: tuple[Command, ...]) -> tuple[type[Command], ...]:
+    return tuple(type(command) for command in commands)
 
 
 def acknowledgements(commands: tuple[Command, ...]) -> tuple[Acknowledge, ...]:
@@ -317,7 +320,7 @@ def the_speaker_makes_a_short_sound(turn: Turn) -> Turn:
 @given("the hold music plays", target_fixture="turn")
 def the_hold_music_plays() -> Turn:
     working = working_on("Where are we?")
-    return after(working, HoldLasted(ticket=working.holds[-1], at=SILENT_AT))
+    return after(working, HoldLasted(ticket=working.holds[-1]))
 
 
 @given(parsers.re(r"an agent started and (?P<count>\d+) (?:is|are) at work"), target_fixture="turn")
@@ -357,7 +360,7 @@ def the_speaker_cut_in(turn: Turn) -> Turn:
 
 @when("the wait goes on", target_fixture="turn")
 def the_wait_goes_on(turn: Turn) -> Turn:
-    return after(turn, HoldLasted(ticket=turn.holds[-1], at=SILENT_AT))
+    return after(turn, HoldLasted(ticket=turn.holds[-1]))
 
 
 @when(parsers.parse('the assistant\'s voice for "{sentence}" is ready'), target_fixture="turn")
@@ -499,7 +502,7 @@ def claudes_voice_stops(turn: Turn) -> None:
 
 @then("the assistant's voice plays")
 def claudes_voice_plays(turn: Turn) -> None:
-    assert Play(pcm=b"voice") in turn.commands
+    assert Play(pcm=b"voice", clip=False) in turn.commands
 
 
 @then("the assistant's voice does not play")
@@ -658,7 +661,7 @@ def the_hold_music_stops(turn: Turn) -> None:
 
 @then("the hold music stops before the assistant speaks")
 def the_hold_music_stops_before_claude_speaks(turn: Turn) -> None:
-    assert turn.commands[:2] == (StopHoldMusic(), Play(pcm=b"voice"))
+    assert kinds(turn.commands[:2]) == (StopHoldMusic, Play)
 
 
 def leaves(turn: Turn) -> tuple[Leave, ...]:
@@ -747,6 +750,11 @@ def the_recording_is_ready(turn: Turn, name: str) -> Turn:
     assert turn.state.synthesizing is not None
     assert turn.state.synthesizing.sentence == recording(name)
     return whole_voice(turn, ticket=synthesizing_ticket(turn), pcm=b"voice", duration=1.0, at=SILENT_AT)
+
+
+@then("the recording plays as a clip asked")
+def the_recording_plays_as_a_clip(turn: Turn) -> None:
+    assert Play(pcm=b"voice", clip=True) in turn.commands
 
 
 @then(parsers.parse('the assistant starts saying the recording "{name}"'))
@@ -840,21 +848,6 @@ def the_hold_music_does_not_start(turn: Turn) -> None:
 @then(parsers.parse("the bridge waits for the hold music for {seconds:f} s"))
 def the_bridge_waits_for_the_hold_music_for(turn: Turn, seconds: float) -> None:
     assert [command.after for command in turn.commands if isinstance(command, AwaitHold)] == [seconds]
-
-
-@given("a tool sounded", target_fixture="turn")
-def a_tool_sounded(turn: Turn) -> Turn:
-    return after(turn, ToolsSounded(at=SILENT_AT))
-
-
-@when("a tool sounds", target_fixture="turn")
-def a_tool_sounds(turn: Turn) -> Turn:
-    return after(turn, ToolsSounded(at=SILENT_AT))
-
-
-@when(parsers.parse("the wait goes on {seconds:f} s after the tool sounded"), target_fixture="turn")
-def the_wait_goes_on_after_the_tool(turn: Turn, seconds: float) -> Turn:
-    return after(turn, HoldLasted(ticket=turn.holds[-1], at=SILENT_AT + seconds))
 
 
 @given("a program cut the bridge off", target_fixture="turn")

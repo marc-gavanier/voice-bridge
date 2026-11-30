@@ -19,7 +19,7 @@ SOUND = st.lists(st.integers(min_value=-32768, max_value=32767), max_size=12).ma
     lambda values: array("h", values).tobytes()
 )
 FRAME = st.integers(min_value=1, max_value=6).map(lambda samples: samples * 2)
-LAYER = st.sampled_from([Layer.VOICE, Layer.MUSIC])
+LAYER = st.sampled_from([Layer.VOICE, Layer.CLIP])
 HELD = st.integers(min_value=0, max_value=24)
 
 
@@ -70,8 +70,8 @@ def test_the_tools_never_hold_more_than_their_bound(sounds: list[bytes], held: i
 
 
 @given(st.lists(st.tuples(LAYER, SOUND)), SOUND)
-def test_stopping_leaves_only_the_tools(sounds: list[tuple[Layer, bytes]], tools: bytes) -> None:
-    assert queued(stop(queue(mix_of(sounds), Layer.TOOLS, tools))) == len(tools)
+def test_stopping_the_turn_leaves_only_the_tools(sounds: list[tuple[Layer, bytes]], tools: bytes) -> None:
+    assert queued(stop(queue(mix_of(sounds), Layer.TOOLS, tools), Layer.VOICE)) == len(tools)
 
 
 RULES = st.builds(

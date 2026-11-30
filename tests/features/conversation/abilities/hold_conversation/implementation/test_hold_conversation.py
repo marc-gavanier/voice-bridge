@@ -23,6 +23,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     AgentsChanged,
     Asked,
     AssistantBusy,
+    AssistantIdle,
     CutAsked,
     Event,
     NotificationAsked,
@@ -227,6 +228,7 @@ class FakeAssistant:
 class Talk:
     say: MemoryObjectSendStream[Event]
     played: ObjectReceiveStream[bytes]
+    clips: ObjectReceiveStream[bytes]
     forwarded: ObjectReceiveStream[Prompt]
     left: ObjectReceiveStream[float]
     reports: list[Report]
@@ -248,6 +250,7 @@ async def talking(
 ) -> AsyncGenerator[Talk]:
     say, events = anyio.create_memory_object_stream[Event](100)
     played_in, played_out = anyio.create_memory_object_stream[bytes](100)
+    clips_in, clips_out = anyio.create_memory_object_stream[bytes](100)
     forwarded_in, forwarded_out = anyio.create_memory_object_stream[Prompt](100)
     left_in, left_out = anyio.create_memory_object_stream[float](100)
     said_in, said_out = anyio.create_memory_object_stream[tuple[str, float]](100)
@@ -262,6 +265,7 @@ async def talking(
         voice=voices.voice,
         recordings=recorded,
         speaker=StreamedSpeaker(played_in),
+        clip_speaker=StreamedSpeaker(clips_in),
         assistant=assistant,
         rate=48000,
         clock=lambda: 0.0,
@@ -287,6 +291,8 @@ async def talking(
         events,
         played_in,
         played_out,
+        clips_in,
+        clips_out,
         forwarded_in,
         forwarded_out,
         left_in,
@@ -305,6 +311,7 @@ async def talking(
         yield Talk(
             say=say,
             played=played_out,
+            clips=clips_out,
             forwarded=forwarded_out,
             left=left_out,
             reports=reports,
@@ -387,7 +394,7 @@ async def test_a_recording_is_played_as_its_file_is_read() -> None:
         await talk.say.send(
             Asked(sentences=(Recording(name="Silent sample.wav", path="/clips/Silent sample.wav"),), ending=False)
         )
-        played = await talk.played.receive()
+        played = await talk.clips.receive()
     assert played == RECORDED
 
 
@@ -405,7 +412,7 @@ async def test_a_recording_is_played_after_the_sentence_before_it() -> None:
         await talk.say.send(
             Asked(sentences=("Écoute.", Recording(name="sample.wav", path="/clips/sample.wav")), ending=False)
         )
-        played = (await talk.played.receive(), await talk.played.receive())
+        played = (await talk.played.receive(), await talk.clips.receive())
     assert played == (SOUND, RECORDED)
 
 
@@ -526,14 +533,26 @@ async def test_claude_at_work_plays_the_hold_music_after_its_reply() -> None:
     assert played == [SOUND, MUSIC]
 
 
-async def test_the_reply_stops_the_hold_music_before_it_plays() -> None:
+async def test_an_assistant_done_without_hold_music_stops_nothing(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    async with talking(music=False) as talk:
+        await talk.say.send(Asked(sentences=("Je regarde.",), ending=False))
+        await talk.say.send(AssistantBusy(at=0.0))
+        _ = await talk.played.receive()
+        await anyio.sleep(SOUND_DURATION * 3)
+        await talk.say.send(AssistantIdle())
+        await wait_all_tasks_blocked()
+    assert "hold music stopped" not in caplog.text
+
+
+async def test_an_assistant_done_fades_the_hold_music_out() -> None:
     async with talking() as talk:
         await talk.say.send(Asked(sentences=("Je regarde.",), ending=False))
         await talk.say.send(AssistantBusy(at=0.0))
         _ = [await talk.played.receive(), await talk.played.receive()]
-        await talk.say.send(Asked(sentences=("Bonjour.",), ending=False))
-        played = [await talk.played.receive(), await talk.played.receive(), await talk.played.receive()]
-    assert played == [b"", FADE, SOUND]
+        await talk.say.send(AssistantIdle())
+        played = await talk.played.receive()
+    assert played == FADE
 
 
 async def test_words_claude_code_never_answered_are_told_it_does_not_answer() -> None:

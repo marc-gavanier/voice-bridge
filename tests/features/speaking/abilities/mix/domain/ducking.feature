@@ -1,5 +1,5 @@
-Feature: Ducking the sound of the tools
-  The sound of the user's tools, such as a music player, plays under the conversation: it goes down whenever
+Feature: Ducking a sound below the voice
+  A sound below the voice, such as the user's tools, plays under the conversation: it goes down whenever
   someone speaks, the speaker or the bridge, so that every word is heard, and comes back once they are quiet.
   Here the sound drops to 0.3 in 0.2 s, then fades to nothing in 10 s, and comes back after 2 s of quiet,
   rising by its whole level in 1 s.

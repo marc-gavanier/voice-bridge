@@ -12,6 +12,7 @@ from voice_bridge.configuration.settings import (
     ClaudeCodeSettings,
     CommandSheetsSettings,
     CompletionSheetSettings,
+    DuckingSettings,
     EchoFilterSettings,
     FileSettings,
     FileSourceSettings,
@@ -910,22 +911,35 @@ def test_the_tools_sound_can_be_left_out(tmp_path: Path) -> None:
     assert tool_sound_of(tmp_path, 'adapter = "none"\n') == NoToolSoundSettings()
 
 
-def test_the_ducking_is_set_beside_the_adapter(tmp_path: Path) -> None:
-    assert tool_sound_of(tmp_path, 'adapter = "none"\nlowered = 0.5\n').lowered == 0.5
+def test_every_sound_below_the_voice_fades_to_nothing_in_five_seconds_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).ducking.fade == 5.0
 
 
-def test_the_tools_sound_fades_to_nothing_in_five_seconds_by_default() -> None:
-    assert NoToolSoundSettings().fade == 5.0
+def test_the_ducking_is_set_in_its_own_section(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[ducking]\nlowered = 0.5\n", encoding="utf-8")
+    assert load_settings(path).ducking.lowered == 0.5
+
+
+def test_a_lowered_level_of_one_is_refused() -> None:
+    with pytest.raises(ValidationError, match="lowered"):
+        _ = DuckingSettings(lowered=1.0)
+
+
+@pytest.mark.parametrize("key", ["lowered", "drop", "fade", "quiet", "rise"])
+def test_a_former_ducking_key_of_the_tools_sound_says_what_replaced_it(tmp_path: Path, key: str) -> None:
+    with pytest.raises(ValidationError, match=rf"tool_sound\.{key} moved to ducking\.{key}"):
+        _ = tool_sound_of(tmp_path, f'adapter = "none"\n{key} = 0.5\n')
 
 
 def test_a_lowered_level_above_full_stops_the_start() -> None:
     with pytest.raises(ValidationError):
-        _ = NoToolSoundSettings(lowered=1.5)
+        _ = DuckingSettings(lowered=1.5)
 
 
 def test_a_drop_of_no_time_stops_the_start() -> None:
     with pytest.raises(ValidationError):
-        _ = NoToolSoundSettings(drop=0.0)
+        _ = DuckingSettings(drop=0.0)
 
 
 def test_an_empty_name_for_the_output_stops_the_start() -> None:

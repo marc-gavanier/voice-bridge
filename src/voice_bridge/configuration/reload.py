@@ -128,16 +128,7 @@ def _end_of_turn(running: EndOfTurnSettings, loaded: EndOfTurnSettings) -> EndOf
 
 
 def _tool_sound(running: ToolSoundSettings, loaded: ToolSoundSettings) -> ToolSoundSettings:
-    return running.model_copy(
-        update={
-            "held": loaded.held,
-            "lowered": loaded.lowered,
-            "drop": loaded.drop,
-            "fade": loaded.fade,
-            "quiet": loaded.quiet,
-            "rise": loaded.rise,
-        }
-    )
+    return running.model_copy(update={"held": loaded.held})
 
 
 def _first_audio_timeout(running: OpenAISpeechSettings, loaded: OpenAISpeechSettings) -> float:
@@ -194,6 +185,7 @@ def tuned(running: Settings, loaded: Settings) -> Settings:
             "input_processing": _input_processing(running.input_processing, loaded.input_processing),
             "hold_music": _hold_music(running.hold_music, loaded.hold_music),
             "tool_sound": _tool_sound(running.tool_sound, loaded.tool_sound),
+            "ducking": loaded.ducking,
             "understanding": running.understanding.model_copy(update={"threshold": loaded.understanding.threshold}),
             "assistant": _assistant(running.assistant, loaded.assistant),
             "speech_synthesis": _speech_synthesis(running.speech_synthesis, loaded.speech_synthesis),

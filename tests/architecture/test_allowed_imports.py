@@ -20,7 +20,6 @@ DOMAIN_STANDARD_LIBRARY: Final = frozenset(
         "hashlib",
         "itertools",
         "json",
-        "math",
         "pathlib",
         "re",
         "typing",

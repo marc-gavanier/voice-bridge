@@ -22,9 +22,17 @@ class StoppedError(Exception):
 @dataclass
 class RecordedSpeaker:
     played: list[bytes] = field(default_factory=list)
+    stops: int = 0
+    held_back: list[int] = field(default_factory=list)
 
     def play(self, pcm: bytes) -> None:
         self.played.append(pcm)
+
+    def stop(self) -> None:
+        self.stops += 1
+
+    def queued(self) -> int:
+        return self.held_back.pop(0) if self.held_back else 0
 
 
 @dataclass
@@ -109,6 +117,34 @@ async def test_the_music_waits_a_chunk_of_time_between_chunks() -> None:
     with pytest.raises(StoppedError):
         await hold()
     assert clock.slept == [0.5, 0.5]
+
+
+async def test_the_music_waits_while_what_it_played_is_held_back() -> None:
+    speaker = RecordedSpeaker(held_back=[5, 5])
+    await played(eight_bytes_for(speaker), sleeps=3)
+    assert speaker.played == [pcm(1), pcm(2), pcm(3)]
+
+
+async def test_the_music_held_back_waits_a_chunk_of_time_at_a_time() -> None:
+    hold = eight_bytes_for(RecordedSpeaker(held_back=[5, 5]))
+    clock = Clock(sleeps=3)
+    hold.sleep = clock
+    with pytest.raises(StoppedError):
+        await hold()
+    assert clock.slept == [0.5, 0.5, 0.5]
+
+
+async def test_the_music_goes_on_once_what_it_played_is_heard() -> None:
+    speaker = RecordedSpeaker(held_back=[5, 4])
+    await played(eight_bytes_for(speaker), sleeps=3)
+    assert speaker.played == [pcm(1), pcm(2), pcm(3), pcm(4)]
+
+
+async def test_a_live_audio_held_back_drops_what_it_cannot_play() -> None:
+    speaker = RecordedSpeaker(held_back=[5])
+    source = Tracks(tracks=[frames(pcm(1, 2, 3, 4, 5, 6))], live=True)
+    await played(music(source, speaker), sleeps=2)
+    assert speaker.played == [pcm(1), pcm(2), pcm(4)]
 
 
 async def test_the_music_resumes_where_it_stopped() -> None:
@@ -204,6 +240,12 @@ async def test_fading_out_plays_the_next_of_the_music_down_to_silence() -> None:
     speaker = RecordedSpeaker()
     _ = await faded(loud_for(speaker, fade_out=2.0))
     assert samples_of(speaker.played[-1]) == [16384, 10922, 5461, 0]
+
+
+async def test_fading_out_first_drops_what_the_music_had_queued() -> None:
+    speaker = RecordedSpeaker()
+    _ = await faded(loud_for(speaker, fade_out=2.0))
+    assert speaker.stops == 1
 
 
 async def test_without_a_fade_out_stopping_plays_nothing_more() -> None:

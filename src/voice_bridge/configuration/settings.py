@@ -562,6 +562,12 @@ class PipeWireSettings(Section):
     latency: str = Field(default="20ms", description="The latency the program asks of PipeWire.")
 
 
+REMOVED_TOOL_SOUND_KEYS: dict[str, str] = {
+    key: f"tool_sound.{key} moved to ducking.{key}, which every sound below the voice shares"
+    for key in ("lowered", "drop", "fade", "quiet", "rise")
+}
+
+
 class ToolSoundSection(Section):
     held: PositiveFloat = Field(
         default=0.2,
@@ -570,12 +576,25 @@ class ToolSoundSection(Section):
             "never drifts late."
         ),
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _removed_keys_say_what_replaced_them(cls, data: object) -> object:
+        return _refused_if_removed(data, REMOVED_TOOL_SOUND_KEYS)
+
+
+class DuckingSettings(Section):
     lowered: Annotated[float, Field(ge=0.0, lt=1.0)] = Field(
-        default=0.3, description="The level, from 0 to below 1, that sound drops to as soon as someone speaks."
+        default=0.3,
+        description=(
+            "The level, from 0 to below 1, that a sound drops to as soon as a sound of a higher priority "
+            "plays or you speak."
+        ),
     )
     drop: PositiveFloat = Field(default=0.15, description="The seconds the drop takes.")
     fade: PositiveFloat = Field(
-        default=5.0, description="The seconds it then takes to fade from that level to nothing while someone speaks."
+        default=5.0,
+        description="The seconds it then takes to fade from that level to nothing while the higher sound lasts.",
     )
     quiet: NonNegativeFloat = Field(default=2.0, description="The seconds of quiet before it comes back.")
     rise: PositiveFloat = Field(default=1.5, description="The seconds it takes to rise from nothing to its full level.")
@@ -1188,6 +1207,14 @@ class Settings(BaseSettings):
     tool_sound: ToolSoundSettings = Field(
         default=PipeWireToolSoundSettings(),
         description=("What brings the sound of your own programs into the call: `pipewire`, the default, or `none`."),
+        json_schema_extra=_without_default,
+    )
+    ducking: DuckingSettings = Field(
+        default=DuckingSettings(),
+        description=(
+            "How every sound below the voice goes down while a sound of a higher priority plays or you "
+            "speak, and comes back up: a clip asked, the sound of your programs and the hold music."
+        ),
         json_schema_extra=_without_default,
     )
     local_control: LocalControlSettings = Field(

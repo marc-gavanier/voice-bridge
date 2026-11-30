@@ -1,9 +1,7 @@
-import math
 from dataclasses import dataclass, replace
 from typing import Final, assert_never
 
 ANNOUNCED_FROM: Final = 2
-TOOLS_QUIET_AFTER: Final = 1.0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -79,7 +77,6 @@ class SilenceLasted:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HoldLasted:
     ticket: int
-    at: float
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -105,11 +102,6 @@ class AgentsChanged:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Interjected:
     duration: float
-    at: float
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ToolsSounded:
     at: float
 
 
@@ -170,7 +162,6 @@ type Event = (
     | AssistantIdle
     | AgentsChanged
     | Interjected
-    | ToolsSounded
     | CutAsked
     | NotificationAsked
     | NotificationVoiced
@@ -195,6 +186,7 @@ class CancelSynthesis:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Play:
     pcm: bytes
+    clip: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -408,7 +400,6 @@ class Conversation:
     unanswered: tuple[Said, ...]
     unanswered_after: float
     interjected_until: float
-    tools_sounded_at: float
     notifications: tuple[Notification | VoicedNotification, ...]
     next_notification: int
     rebuilt: bool
@@ -446,7 +437,6 @@ def new_conversation(
         unanswered=unanswered,
         unanswered_after=unanswered_after,
         interjected_until=0.0,
-        tools_sounded_at=-math.inf,
         notifications=(),
         next_notification=0,
         rebuilt=False,
@@ -498,18 +488,14 @@ def _await_hold_after_voice(state: Conversation, commands: tuple[Command, ...], 
     return _await_hold(state, commands, after=_heard_until(state, at) - at)
 
 
-def _tools_quiet_at(state: Conversation) -> float:
-    return state.tools_sounded_at + TOOLS_QUIET_AFTER
-
-
-def _hold(state: Conversation, ticket: int, at: float) -> Step:
+def _hold(state: Conversation, ticket: int) -> Step:
     if state.awaiting_hold != ticket:
         return state, ()
     waited = replace(state, awaiting_hold=None)
     if state.holding:
         return waited, ()
-    if state.hearing or state.utterances or _tools_quiet_at(state) > at:
-        return _await_hold(waited, (), after=max(0.0, _tools_quiet_at(state) - at))
+    if state.hearing or state.utterances:
+        return _await_hold(waited, (), after=0.0)
     return replace(waited, holding=True), (StartHoldMusic(),)
 
 
@@ -535,9 +521,7 @@ def _is_quiet(state: Conversation) -> bool:
 def _announce_agents(state: Conversation, commands: tuple[Command, ...]) -> Step:
     if state.announcing is None or not _is_quiet(state):
         return state, commands
-    announced, music = _stop_holding(replace(state, announcing=None), commands=())
-    said = (*commands, *music, state.announcing)
-    return _await_hold(announced, said, after=0.0) if music else (announced, said)
+    return replace(state, announcing=None), (*commands, state.announcing)
 
 
 def _voiced(state: Conversation) -> tuple[VoicedNotification, ...]:
@@ -549,7 +533,7 @@ def _notify(state: Conversation, commands: tuple[Command, ...]) -> Step:
     if not ready or not _is_quiet(state):
         return state, commands
     left = tuple(each for each in state.notifications if not isinstance(each, VoicedNotification))
-    notified, music = _stop_holding(replace(state, notifications=left), commands=())
+    notified = replace(state, notifications=left)
     said = tuple(
         command
         for each in ready
@@ -558,7 +542,7 @@ def _notify(state: Conversation, commands: tuple[Command, ...]) -> Step:
             Tell(news=NotificationSaid(kind=each.kind)),
         )
     )
-    return _await_hold(notified, (*commands, *music, *said), after=0.0) if music else (notified, (*commands, *said))
+    return notified, (*commands, *said)
 
 
 def _announce(state: Conversation, commands: tuple[Command, ...]) -> Step:
@@ -587,7 +571,7 @@ def _start_playing(state: Conversation, synthesis: Synthesis, event: Voiced) -> 
     started = replace(synthesis, ends_at=last_end + event.duration)
     playing = replace(state, synthesizing=started, playing=still_playing, reply_heard=True)
     spoken = (Spoken(sentence=synthesis.sentence, at=last_end),) if isinstance(synthesis.sentence, str) else ()
-    return _stop_holding(playing, (Play(pcm=event.pcm), *spoken))
+    return playing, (Play(pcm=event.pcm, clip=isinstance(synthesis.sentence, Recording)), *spoken)
 
 
 def _play(state: Conversation, event: Voiced) -> Step:
@@ -598,7 +582,7 @@ def _play(state: Conversation, event: Voiced) -> Step:
     if synthesis.ends_at is None:
         return _start_playing(voiced, synthesis, event)
     longer = replace(synthesis, ends_at=max(event.at, synthesis.ends_at) + event.duration)
-    return replace(voiced, synthesizing=longer), (Play(pcm=event.pcm),)
+    return replace(voiced, synthesizing=longer), (Play(pcm=event.pcm, clip=isinstance(synthesis.sentence, Recording)),)
 
 
 def _played(state: Conversation, synthesis: Synthesis) -> tuple[Scheduled, ...]:
@@ -635,7 +619,7 @@ def _skip(state: Conversation, ticket: int) -> Step:
     if skipped.ending:
         until = max((scheduled.ends_at for scheduled in skipped.playing), default=0.0)
         return skipped, (*commands, Leave(until=until))
-    return _stop_holding(skipped, commands)
+    return skipped, commands
 
 
 def _fail(state: Conversation, ticket: int) -> Step:
@@ -648,7 +632,7 @@ def _fail(state: Conversation, ticket: int) -> Step:
 
 def _interrupt(state: Conversation, at: float) -> Step:
     if not _cuts_reply(state, at):
-        return _stop_holding(replace(state, hearing=True, awaiting_hold=None), commands=())
+        return replace(state, hearing=True, awaiting_hold=None), ()
     unfinished = tuple(scheduled.sentence for scheduled in state.playing if scheduled.plays_at(at))
     stopped = (*unfinished, *unspoken(state))
     silenced = replace(
@@ -710,15 +694,8 @@ def _cut(state: Conversation, event: Transcribed) -> Step:
     return replace(state, interjected_until=event.at), (StopPlaying(heard_at=event.at),)
 
 
-def _cut_all(state: Conversation, event: Transcribed) -> Step:
-    cut, commands = _cut(state, event)
-    if event.approving:
-        return cut, commands
-    return _stop_holding(cut, commands)
-
-
 def _hear(state: Conversation, event: Transcribed) -> Step:
-    cut, commands = _cut_all(state, event)
+    cut, commands = _cut(state, event)
     heard = replace(
         _transcribed(cut),
         heard=(*cut.heard, event.text),
@@ -810,8 +787,8 @@ def _on_wait(state: Conversation, event: SilenceLasted | HoldLasted | AnswerLast
     match event:
         case SilenceLasted(ticket=ticket, at=at):
             return _forward(state, ticket, at)
-        case HoldLasted(ticket=ticket, at=at):
-            return _hold(state, ticket, at)
+        case HoldLasted(ticket=ticket):
+            return _hold(state, ticket)
         case AnswerLasted(ticket=ticket):
             return _unanswered(state, ticket)
         case _:
@@ -844,12 +821,6 @@ def _interject(state: Conversation, event: Interjected) -> Step:
     return _await_hold(interjected, (), after=interjected.interjected_until - event.at)
 
 
-def _give_way(state: Conversation) -> Step:
-    if not state.holding:
-        return state, ()
-    return _await_hold(*_stop_holding(state, commands=()), after=TOOLS_QUIET_AFTER)
-
-
 def _reconfigure(state: Conversation, event: Reconfigured) -> Step:
     return replace(
         state,
@@ -859,14 +830,12 @@ def _reconfigure(state: Conversation, event: Reconfigured) -> Step:
     ), ()
 
 
-def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | ToolsSounded | Reconfigured | Rebuilt) -> Step:
+def _on_bridge(state: Conversation, event: AgentsChanged | Interjected | Reconfigured | Rebuilt) -> Step:
     match event:
         case AgentsChanged():
             return _on_agents(state, event)
         case Interjected():
             return _interject(state, event)
-        case ToolsSounded(at=at):
-            return _give_way(replace(state, tools_sounded_at=at))
         case Reconfigured():
             return _reconfigure(state, event)
         case Rebuilt():
@@ -948,7 +917,7 @@ def _step(state: Conversation, event: Event) -> Step:
             return _on_wait(state, event)
         case AssistantBusy() | AssistantIdle():
             return _on_activity(state, event)
-        case AgentsChanged() | Interjected() | ToolsSounded() | Reconfigured() | Rebuilt():
+        case AgentsChanged() | Interjected() | Reconfigured() | Rebuilt():
             return _on_bridge(state, event)
         case CutAsked() | NotificationAsked() | NotificationVoiced() | NotificationUnvoiced() | NotificationExpired():
             return _on_program(state, event)

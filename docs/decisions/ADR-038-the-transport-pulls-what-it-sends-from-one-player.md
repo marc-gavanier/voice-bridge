@@ -1,7 +1,7 @@
 # ADR-038 — The transport pulls what it sends from one player
 
 **Date**: 2026-11-16
-**Status**: accepted, details the audio output of [ADR-035](ADR-035-every-brick-of-the-voice-chain-is-swappable-behind-a-port.md); amended by [ADR-046](ADR-046-the-sound-of-the-users-tools-comes-back-through-an-output-the-bridge-creates-and-goes-down-under-every-voice.md) for a third, live layer, its ducking, and what stopping drops; amended by [ADR-053](ADR-053-the-audio-heard-and-played-is-kept-by-a-sink-the-settings-plug-in.md): the recording listens to the reference, and the recorder that gave a silent `Outgoing` is gone
+**Status**: accepted, details the audio output of [ADR-035](ADR-035-every-brick-of-the-voice-chain-is-swappable-behind-a-port.md); amended by [ADR-046](ADR-046-the-sound-of-the-users-tools-comes-back-through-an-output-the-bridge-creates-and-goes-down-under-every-voice.md) for a third, live layer, its ducking, and what stopping drops; amended by [ADR-053](ADR-053-the-audio-heard-and-played-is-kept-by-a-sink-the-settings-plug-in.md): the recording listens to the reference, and the recorder that gave a silent `Outgoing` is gone; amended by [ADR-065](ADR-065-every-sound-below-the-voice-goes-down-by-its-priority-in-the-mix-and-pauses-at-nothing.md) for a layer per priority, ducking below the voice, a pause at nothing, and what stopping drops
 
 ## Context
 

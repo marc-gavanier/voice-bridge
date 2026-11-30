@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 import anyio
 
@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     from voice_bridge.features.speaking.domain.ports import AudioSource
 
 logger = logging.getLogger(__name__)
+
+HELD_BACK: Final = 2
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -93,6 +95,7 @@ class HoldMusic:
             self.speaker.play(pcm)
 
     def fade(self) -> None:
+        self.speaker.stop()
         if self.fade_out > 0:
             self._play(ramp(self._split(self._size(self.fade_out)), 1.0, 0.0))
         if self.playing is not None and self.playing.audio.live:
@@ -104,4 +107,11 @@ class HoldMusic:
         self._play(await self._take(self.chunk))
         while piece := await self._take(self.chunk):
             self.speaker.play(piece)
+            await self._paced()
+
+    async def _paced(self) -> None:
+        await self.sleep(self.chunk)
+        while self.speaker.queued() > HELD_BACK * self._size(self.chunk):
+            if self.playing is not None and self.playing.audio.live:
+                _ = await self._take(self.chunk)
             await self.sleep(self.chunk)

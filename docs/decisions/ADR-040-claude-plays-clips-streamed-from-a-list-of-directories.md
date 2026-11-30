@@ -1,7 +1,7 @@
 # ADR-040 — Claude plays clips streamed from a list of directories
 
 **Date**: 2026-11-18
-**Status**: accepted, partly supersedes [ADR-021](ADR-021-claude-plays-audio-files-from-one-directory.md) for the directory, the limits and when a clip is decoded, and replaces the bound that `clips.longest` gave the player's queue in [ADR-038](ADR-038-the-transport-pulls-what-it-sends-from-one-player.md)
+**Status**: accepted, partly supersedes [ADR-021](ADR-021-claude-plays-audio-files-from-one-directory.md) for the directory, the limits and when a clip is decoded, and replaces the bound that `clips.longest` gave the player's queue in [ADR-038](ADR-038-the-transport-pulls-what-it-sends-from-one-player.md); amended by [ADR-065](ADR-065-every-sound-below-the-voice-goes-down-by-its-priority-in-the-mix-and-pauses-at-nothing.md): a clip plays on a layer of its own, above the tools' sound and the hold music
 
 ## Context
 

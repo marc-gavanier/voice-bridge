@@ -88,6 +88,7 @@ class Mouth:
     voice: Voice
     recordings: Recordings
     speaker: Speaker
+    clip_speaker: Speaker
     assistant: Assistant
     rate: int
     clock: Callable[[], float]
@@ -224,9 +225,9 @@ async def _await_silence(mouth: Mouth, emit: ObjectSendStream[Event], order: Awa
     await emit.send(SilenceLasted(ticket=order.ticket, at=mouth.clock()))
 
 
-async def _await_hold(mouth: Mouth, emit: ObjectSendStream[Event], order: AwaitHold) -> None:
+async def _await_hold(emit: ObjectSendStream[Event], order: AwaitHold) -> None:
     await anyio.sleep(order.after)
-    await emit.send(HoldLasted(ticket=order.ticket, at=mouth.clock()))
+    await emit.send(HoldLasted(ticket=order.ticket))
 
 
 async def _await_answer(emit: ObjectSendStream[Event], order: AwaitAnswer) -> None:
@@ -273,7 +274,6 @@ def _stop_music(mouth: Mouth, shell: _Shell) -> None:
     for scope in shell.scopes:
         scope.cancel()
     shell.scopes.clear()
-    mouth.speaker.stop()
     mouth.hold_music.fade()
     logger.info("hold music stopped")
 
@@ -287,7 +287,7 @@ async def _later(
         case AwaitSilence():
             await _await_silence(mouth, emit, command)
         case AwaitHold():
-            await _await_hold(mouth, emit, command)
+            await _await_hold(emit, command)
         case AwaitAnswer():
             await _await_answer(emit, command)
         case AwaitExpiry():
@@ -312,6 +312,8 @@ def _voice(
             _start_synthesis(mouth, emit, tasks, shell, command)
         case CancelSynthesis():
             _cancel_synthesis(shell, command)
+        case Play(pcm=pcm, clip=True):
+            mouth.clip_speaker.play(pcm)
         case Play(pcm=pcm):
             mouth.speaker.play(pcm)
         case Spoken(sentence=sentence, at=at):

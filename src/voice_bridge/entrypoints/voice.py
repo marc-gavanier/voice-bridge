@@ -46,7 +46,6 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     SoundDismissed,
     SpeechEnded,
     SpeechStarted,
-    ToolsSounded,
     Transcribed,
     VoiceDetected,
 )
@@ -87,7 +86,7 @@ from voice_bridge.features.speaking.abilities.announce.implementation.announce i
     record_announcements,
 )
 from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules, unducked
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules
 from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, Mix, empty_mix
 from voice_bridge.features.speaking.abilities.mix.implementation.player import Channel, Player
 from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file import ClipStream
@@ -130,6 +129,7 @@ if TYPE_CHECKING:
     from voice_bridge.configuration.language import LanguagePack
     from voice_bridge.configuration.settings import (
         AudioSourceSettings,
+        DuckingSettings,
         LocalControlSettings,
         Settings,
         SmartTurnSettings,
@@ -377,7 +377,7 @@ def _samples(seconds: float, rate: int) -> int:
     return max(1, round(seconds * rate))
 
 
-def _ducking(settings: ToolSoundSettings, rate: int) -> DuckingRules:
+def _ducking(settings: DuckingSettings, rate: int) -> DuckingRules:
     return DuckingRules(
         lowered=settings.lowered,
         drop=_samples(settings.drop, rate),
@@ -391,8 +391,8 @@ def _held(settings: ToolSoundSettings, rate: int) -> int:
     return _samples(settings.held, rate) * SAMPLE_BYTES
 
 
-def _mix(settings: ToolSoundSettings, rate: int) -> Mix:
-    return empty_mix(ducking=unducked(_ducking(settings, rate)), held=_held(settings, rate))
+def _mix(settings: Settings, rate: int) -> Mix:
+    return empty_mix(ducking=_ducking(settings.ducking, rate), held=_held(settings.tool_sound, rate))
 
 
 def _tool_capture(settings: ToolSoundSettings, rate: int) -> PipeWireCapture | None:
@@ -412,15 +412,10 @@ def _tool_capture(settings: ToolSoundSettings, rate: int) -> PipeWireCapture | N
             assert_never(settings)
 
 
-async def _relay_tools(
-    settings: ToolSoundSettings, rate: int, speaker: Channel, events: MemoryObjectSendStream[Event]
-) -> None:
-    def sounded(at: float) -> None:
-        events.send_nowait(ToolsSounded(at=at))
-
+async def _relay_tools(settings: ToolSoundSettings, rate: int, speaker: Channel) -> None:
     capture = _tool_capture(settings, rate)
     if capture is not None:
-        await relay_tools(capture, speaker, sounded, anyio.current_time)
+        await relay_tools(capture, speaker)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -799,7 +794,7 @@ async def _retune(tunable: _Tunable, settings: Settings) -> Settings:
     taken = await _rebuild(tunable, tunable.running.settings, settings)
     tunable.running.settings = taken
     tunable.kit.player.retune(
-        ducking=_ducking(taken.tool_sound, tunable.kit.rate), held=_held(taken.tool_sound, tunable.kit.rate)
+        ducking=_ducking(taken.ducking, tunable.kit.rate), held=_held(taken.tool_sound, tunable.kit.rate)
     )
     tunable.kit.understanding.reroute(_routes(taken, tunable.kit.language))
     tunable.kit.input_processing.retune(taken.input_processing)
@@ -875,6 +870,7 @@ def _base_mouth(settings: Settings, side: AssistantSide, kit: _Kit) -> Mouth:
         voice=partial(voice_streamed, parts.engine),
         recordings=parts.recordings,
         speaker=kit.player.channel(Layer.VOICE),
+        clip_speaker=kit.player.channel(Layer.CLIP),
         assistant=_FollowingStops(
             assistant=side.assistant,
             understanding=understanding,
@@ -919,7 +915,7 @@ async def converse(
     player = Player(
         clock=anyio.current_time,
         reference=input_processing.played(recording.played),
-        mix=_mix(settings.tool_sound, transport.rate),
+        mix=_mix(settings, transport.rate),
     )
     hold_music = _hold_music(settings, transport.rate, player.channel(Layer.MUSIC))
     understanding = await anyio.to_thread.run_sync(_understanding, settings, language)
@@ -995,7 +991,7 @@ async def converse(
             _stalls_told(telemetry),
         )
         _ = tasks.start_soon(recording.keep)
-        _ = tasks.start_soon(_relay_tools, settings.tool_sound, transport.rate, player.channel(Layer.TOOLS), events_in)
+        _ = tasks.start_soon(_relay_tools, settings.tool_sound, transport.rate, player.channel(Layer.TOOLS))
         _ = tasks.start_soon(
             listen,
             _ears(settings, transport.rate),

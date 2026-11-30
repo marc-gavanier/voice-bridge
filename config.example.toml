@@ -81,14 +81,16 @@ jitter = 0.06
 
 [tool_sound]
 adapter = "pipewire"
+
+[tool_sound.pipewire]
+sink = "voice-bridge"
+
+[ducking]
 lowered = 0.3
 drop = 0.15
 fade = 5.0
 quiet = 2.0
 rise = 1.5
-
-[tool_sound.pipewire]
-sink = "voice-bridge"
 
 [local_control]
 adapter = "dbus"

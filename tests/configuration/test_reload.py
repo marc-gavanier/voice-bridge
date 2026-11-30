@@ -181,20 +181,17 @@ def test_a_new_echo_filter_adapter_is_applied_with_its_rules() -> None:
     )
 
 
-def test_the_ducking_of_the_tools_sound_is_applied() -> None:
-    reload = changed("", "[tool_sound]\nheld = 0.3\nlowered = 0.2\ndrop = 0.2\nfade = 8.0\nquiet = 1.0\nrise = 1.0")
-    assert reload.applied == (
-        "tool_sound.drop",
-        "tool_sound.fade",
-        "tool_sound.held",
-        "tool_sound.lowered",
-        "tool_sound.quiet",
-        "tool_sound.rise",
-    )
+def test_the_ducking_is_applied() -> None:
+    reload = changed("", "[ducking]\nlowered = 0.2\ndrop = 0.2\nfade = 8.0\nquiet = 1.0\nrise = 1.0")
+    assert reload.applied == ("ducking.drop", "ducking.fade", "ducking.lowered", "ducking.quiet", "ducking.rise")
 
 
-def test_the_ducking_of_the_tools_sound_is_applied_when_it_changes_adapter() -> None:
-    assert changed("", NO_TOOL_SOUND + "lowered = 0.2").applied == ("tool_sound.lowered",)
+def test_the_sound_held_of_the_tools_is_applied() -> None:
+    assert changed("", "[tool_sound]\nheld = 0.3").applied == ("tool_sound.held",)
+
+
+def test_the_sound_held_of_the_tools_is_applied_when_it_changes_adapter() -> None:
+    assert changed("", NO_TOOL_SOUND + "held = 0.3").applied == ("tool_sound.held",)
 
 
 LIVEKIT: Final = """

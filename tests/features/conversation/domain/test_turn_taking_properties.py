@@ -46,7 +46,6 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Synthesized,
     TakeRebuilt,
     Tell,
-    ToolsSounded,
     Transcribed,
     Voiced,
     VoiceDetected,
@@ -78,11 +77,10 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(SpeechStarted, at=MOMENTS),
     st.builds(SpeechEnded, at=MOMENTS),
     st.builds(SilenceLasted, ticket=TICKETS, at=MOMENTS),
-    st.builds(HoldLasted, ticket=TICKETS, at=MOMENTS),
+    st.builds(HoldLasted, ticket=TICKETS),
     st.builds(AnswerLasted, ticket=TICKETS),
     st.builds(AgentsChanged, at_work=st.integers(min_value=0, max_value=8)),
     st.builds(Interjected, duration=st.floats(min_value=0.0, max_value=5.0), at=MOMENTS),
-    st.builds(ToolsSounded, at=MOMENTS),
     st.builds(CutAsked, at=MOMENTS),
     st.builds(
         NotificationAsked,
@@ -204,7 +202,7 @@ def test_no_announcement_is_made_while_the_speaker_is_heard(events: list[Event])
 
 
 def replayed(event: Event, cancelled: frozenset[int], commands: tuple[Command, ...]) -> list[int]:
-    if isinstance(event, Voiced) and event.ticket in cancelled and Play(pcm=event.pcm) in commands:
+    if isinstance(event, Voiced) and event.ticket in cancelled and Play(pcm=event.pcm, clip=False) in commands:
         return [event.ticket]
     return []
 

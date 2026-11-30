@@ -272,9 +272,10 @@ Feature: Turn taking
 
   Rule: A short word of approval said over the bridge does not cut it, any other word does
     A word shorter than the voice needed to cut the assistant off is known only once transcribed.
-    While the bridge talks or plays its hold music, a word of approval from the list of the language,
-    such as « oui », « hm » or « d'accord », lets it go on; any other word cuts it then, and drops the
-    rest of the reply as words do. A longer sentence cuts the voice as soon as it is detected, whatever it says.
+    While the bridge talks, a word of approval from the list of the language, such as « oui », « hm » or
+    « d'accord », lets it go on; any other word cuts it then, and drops the rest of the reply as words do.
+    A longer sentence cuts the voice as soon as it is detected, whatever it says. No word stops the hold
+    music, which the mix lowers under every voice.
 
     Scenario: A word of approval said over the assistant's voice does not cut it
       Given the assistant is silent
@@ -304,10 +305,10 @@ Feature: Turn taking
       When the speaker stays silent
       Then the assistant hears "No." as an interruption
 
-    Scenario: Another short word said over the hold music stops it
+    Scenario: Another short word said over the hold music leaves it to the mix
       Given the hold music plays
       When the speaker says "No." over the voice
-      Then the hold music stops
+      Then the hold music is not stopped again
 
     Scenario: A short word said over a reply the speaker has not heard does not cut it
       Given the assistant is silent
@@ -317,7 +318,7 @@ Feature: Turn taking
 
   Rule: Speaking cuts what plays even after a first short word
     A first short word is transcribed while the bridge still plays: the voice detected after it
-    still cuts the assistant's voice and the hold music.
+    still cuts the assistant's voice. The hold music only goes down under it, in the mix.
 
     Scenario: Speaking after a word of approval cuts the assistant's voice
       Given the assistant is silent
@@ -326,11 +327,11 @@ Feature: Turn taking
       When the speaker starts talking
       Then the assistant's voice stops
 
-    Scenario: Speaking after a word of approval stops the hold music
+    Scenario: Speaking after a word of approval leaves the hold music to the mix
       Given the hold music plays
       And the speaker approved with "Yes."
       When the speaker starts talking
-      Then the hold music stops
+      Then the hold music is not stopped again
 
     Scenario: Words of approval followed by a voice that cut the reply reach the assistant as an interruption
       Given the assistant is replying "Let me look at your notes." then "I found three of them."
@@ -506,7 +507,9 @@ Feature: Turn taking
     in the background do not, so the music plays exactly while the board shows an agent at work.
     Words that the acknowledgement fully answers, such as "Can you hear me?", give the assistant
     nothing to do: they bring no music, unless they were said in pieces, over the assistant's voice,
-    or while the assistant was already at work.
+    or while the assistant was already at work. Once it plays, the music is never stopped for a voice,
+    a clip or the sound of the user's tools: the mix lowers it under every sound of a higher priority
+    and brings it back up. It stops only once the assistant is done, or on a cut.
 
     Scenario: Words given to the assistant bring the hold music after a wait
       Given the assistant is silent
@@ -610,30 +613,22 @@ Feature: Turn taking
       When the assistant starts working on its own
       Then nothing happens
 
-    Scenario: The first sentence of the reply stops the hold music
+    Scenario: The first sentence of the reply leaves the hold music to the mix
       Given the hold music plays
       And the assistant replied "Good."
       When the assistant's voice for "Good." is ready
-      Then the hold music stops before the assistant speaks
+      Then the hold music is not stopped again
 
-    Scenario: A reply that cannot be voiced stops the hold music
+    Scenario: A reply that cannot be voiced leaves the hold music playing
       Given the hold music plays
       And the assistant replied "Good."
       When the assistant's voice for "Good." fails
-      Then the hold music stops
+      Then the hold music is not stopped again
 
-    Scenario: Speaking stops the hold music
+    Scenario: Speaking leaves the hold music to the mix
       Given the hold music plays
       When the speaker starts talking
-      Then the hold music stops
-
-    Scenario: Words said while waiting bring the music back after a new wait
-      Given the hold music plays
-      And the speaker cut in
-      And the speaker said "And the logs too."
-      And the speaker stayed silent
-      When the wait goes on
-      Then the hold music starts
+      Then the hold music is not stopped again
 
     Scenario: Speaking over a reply drops the wait for the hold music after it
       Given the assistant is working on "Where are we?"
@@ -667,43 +662,6 @@ Feature: Turn taking
       And the speaker stayed silent
       When the wait goes on
       Then the hold music does not start
-
-  Rule: The hold music gives way to the sound of the user's tools
-    A tool of the user, such as a music player, may play into the call. The hold music does not play
-    over it: it falls when a tool starts to sound, and waits until the tools have been quiet a while.
-
-    Scenario: A tool that starts to sound stops the hold music
-      Given the hold music plays
-      When a tool sounds
-      Then the hold music stops
-
-    Scenario: The hold music stopped for a tool comes back once the tools are quiet
-      Given the hold music plays
-      When a tool sounds
-      Then the bridge waits for the hold music for 1.0 s
-
-    Scenario: A tool that sounds while no hold music plays changes nothing
-      Given the assistant is working on "Where are we?"
-      When a tool sounds
-      Then nothing happens
-
-    Scenario: The hold music does not start while a tool sounds
-      Given the assistant is working on "Where are we?"
-      And a tool sounded
-      When the wait goes on
-      Then the hold music does not start
-
-    Scenario: The hold music waits for the tools to be quiet
-      Given the assistant is working on "Where are we?"
-      And a tool sounded
-      When the wait goes on
-      Then the bridge waits for the hold music for 1.0 s
-
-    Scenario: The hold music starts once the tools have been quiet for a second
-      Given the assistant is working on "Where are we?"
-      And a tool sounded
-      When the wait goes on 1.0 s after the tool sounded
-      Then the hold music starts
 
   Rule: The bridge says that the assistant does not answer when it never has
     The assistant may wait on its screen, before its first turn, for a confirmation nobody can
@@ -768,8 +726,8 @@ Feature: Turn taking
 
   Rule: A recording the assistant plays takes its turn like a sentence of its reply
     The assistant can have the bridge play an audio file to the speaker. It is heard after what it
-    still has to say, stops the hold music as a sentence does, and speaking over it cuts it
-    like the assistant's voice.
+    still has to say, plays as a clip asked, above the sound of the user's tools and the hold music,
+    and speaking over it cuts it like the assistant's voice.
 
     Scenario: A recording played while the assistant is silent is made ready at once
       Given the assistant is silent
@@ -782,11 +740,23 @@ Feature: Turn taking
       When the assistant plays the recording "sample.wav"
       Then the assistant still has to say "Here it is." and "Listen." before the recording "sample.wav"
 
-    Scenario: A ready recording stops the hold music before it plays
+    Scenario: A ready recording plays as a clip asked
+      Given the assistant is silent
+      And the assistant played the recording "sample.wav"
+      When the recording "sample.wav" is ready
+      Then the recording plays as a clip asked
+
+    Scenario: The assistant's voice does not play as a clip
+      Given the assistant is silent
+      And the assistant replied "Here it is."
+      When the assistant's voice for "Here it is." is ready
+      Then the assistant's voice plays
+
+    Scenario: A ready recording leaves the hold music to the mix
       Given the hold music plays
       And the assistant played the recording "sample.wav"
       When the recording "sample.wav" is ready
-      Then the hold music stops before the assistant speaks
+      Then the hold music is not stopped again
 
     Scenario: Speaking over a recording stops it
       Given the assistant is playing the recording "sample.wav"
@@ -914,15 +884,10 @@ Feature: Turn taking
       When the speaker only makes a noise
       Then nothing happens
 
-    Scenario: The announcement stops the hold music before it plays
+    Scenario: The announcement leaves the hold music to the mix
       Given the hold music plays
       When an agent starts and 2 are at work
-      Then the hold music stops before the announcement
-
-    Scenario: The hold music comes back after the announcement
-      Given the hold music plays
-      When an agent starts and 2 are at work
-      Then the bridge waits for the hold music from now on
+      Then the hold music is not stopped again
 
     Scenario: An announcement after the assistant's reply leaves the hold music to the end of its voice
       Given the assistant is working on "Where are we?"
@@ -931,11 +896,11 @@ Feature: Turn taking
       When the assistant's voice for "Good." is ready
       Then the hold music waits for the end of that voice
 
-    Scenario: The hold music stopped by an announcement is not stopped again
+    Scenario: An assistant done after an announcement stops the hold music
       Given the hold music plays
       And an agent started and 2 are at work
       When the assistant is done
-      Then the hold music is not stopped again
+      Then the hold music stops
 
     Scenario: An agent changing during the goodbye is not announced
       Given the assistant is silent
@@ -950,7 +915,7 @@ Feature: Turn taking
     and never by the program: the speaker's voice and the assistant's first, then the notifications,
     then the hold music and the sound of the user's tools. A notification is voiced at once, never plays
     over a voice, and is said at the first pause, once nobody speaks and the assistant has nothing left
-    to say; the hold music gives way to it. One that finds no pause before the delay set for its kind
+    to say; the hold music goes down under it, in the mix. One that finds no pause before the delay set for its kind
     is never said. The assistant is told, from fixed sentences, the kind of each notification said or
     never said, never its words.
 
@@ -1017,17 +982,11 @@ Feature: Turn taking
       When the voice of the notification "Your tea is ready." is ready
       Then the bridge says no notification
 
-    Scenario: The hold music stops before a notification
+    Scenario: A notification leaves the hold music to the mix
       Given the hold music plays
       And a program asked to say "Your tea is ready." as a timer
       When the voice of the notification "Your tea is ready." is ready
-      Then the hold music stops before the notification
-
-    Scenario: The hold music comes back after a notification
-      Given the hold music plays
-      And a program asked to say "Your tea is ready." as a timer
-      When the voice of the notification "Your tea is ready." is ready
-      Then the bridge waits for the hold music from now on
+      Then the hold music is not stopped again
 
     Scenario: A notification while the assistant works brings no new wait for the hold music
       Given the assistant is working on "Where are we?"

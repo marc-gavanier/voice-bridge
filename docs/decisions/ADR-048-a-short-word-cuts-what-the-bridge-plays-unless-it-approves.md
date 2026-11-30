@@ -1,7 +1,7 @@
 # ADR-048 — A short word cuts what the bridge plays unless it approves, and the hold music yields to the speaker and to the tools
 
 **Date**: 2026-11-29
-**Status**: proposed, amends [ADR-046](ADR-046-the-sound-of-the-users-tools-comes-back-through-an-output-the-bridge-creates-and-goes-down-under-every-voice.md) for the hold music over the tools' sound
+**Status**: proposed, amends [ADR-046](ADR-046-the-sound-of-the-users-tools-comes-back-through-an-output-the-bridge-creates-and-goes-down-under-every-voice.md) for the hold music over the tools' sound; amended by [ADR-065](ADR-065-every-sound-below-the-voice-goes-down-by-its-priority-in-the-mix-and-pauses-at-nothing.md): the hold music goes down in the mix under the tools' sound, the voices and the clips, rather than being stopped
 
 ## Context
 

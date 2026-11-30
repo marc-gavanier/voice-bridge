@@ -1,7 +1,7 @@
 # ADR-058 — The user's programs drive the bridge on the session bus, and the bridge sets the priority of what is heard
 
 **Date**: 2026-11-30
-**Status**: accepted, amended by [ADR-062](ADR-062-a-stop-lets-taskstop-be-loaded-and-a-stopped-agent-hand-back.md): after a cut, `ToolSearch` and `SubagentHandback` run too; amended by [ADR-063](ADR-063-a-stop-spares-the-tools-of-the-users-applications.md): so do the tools of the user's accepted applications
+**Status**: accepted, amended by [ADR-062](ADR-062-a-stop-lets-taskstop-be-loaded-and-a-stopped-agent-hand-back.md): after a cut, `ToolSearch` and `SubagentHandback` run too; amended by [ADR-063](ADR-063-a-stop-spares-the-tools-of-the-users-applications.md): so do the tools of the user's accepted applications; amended by [ADR-065](ADR-065-every-sound-below-the-voice-goes-down-by-its-priority-in-the-mix-and-pauses-at-nothing.md): the low priorities go down by one rule in the mix, below a clip asked
 
 ## Context
 

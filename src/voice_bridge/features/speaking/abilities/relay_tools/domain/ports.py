@@ -10,7 +10,3 @@ class Capture(Protocol):
 
 class Speaker(Protocol):
     def play(self, pcm: bytes) -> None: ...
-
-
-class Sounded(Protocol):
-    def __call__(self, at: float, /) -> None: ...

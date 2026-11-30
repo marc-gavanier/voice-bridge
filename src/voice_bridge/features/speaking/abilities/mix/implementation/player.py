@@ -3,12 +3,14 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
-    LIVE,
+    BUSES,
+    Flow,
     Layer,
     Mix,
     ahead,
     empty_mix,
     hear,
+    left,
     pull,
     queue,
     retuned,
@@ -36,12 +38,15 @@ class Player:
     mix: Mix = field(default_factory=lambda: empty_mix(ducking=None, held=None))
 
     def play(self, layer: Layer, pcm: bytes) -> None:
-        if layer not in LIVE and not ahead(self.mix):
+        if BUSES[layer].flow is Flow.IN_TURN and not ahead(self.mix):
             logger.info("playback starts")
         self.mix = queue(self.mix, layer, pcm)
 
-    def stop(self) -> None:
-        self.mix = stop(self.mix)
+    def stop(self, layer: Layer) -> None:
+        self.mix = stop(self.mix, layer)
+
+    def queued(self, layer: Layer) -> int:
+        return left(self.mix, layer)
 
     def hear(self, *, talking: bool) -> None:
         self.mix = hear(self.mix, talking=talking)
@@ -68,4 +73,7 @@ class Channel:
         self.player.play(self.layer, pcm)
 
     def stop(self) -> None:
-        self.player.stop()
+        self.player.stop(self.layer)
+
+    def queued(self) -> int:
+        return self.player.queued(self.layer)

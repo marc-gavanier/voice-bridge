@@ -1,10 +1,10 @@
-import math
 from functools import reduce
 
 from voice_bridge.features.conversation.domain.turn_taking import (
     AnswerLasted,
     Asked,
     AssistantBusy,
+    AssistantIdle,
     AwaitAnswer,
     AwaitHold,
     AwaitSilence,
@@ -88,7 +88,7 @@ def test_asking_starts_synthesizing_the_first_sentence() -> None:
 
 
 def test_the_first_piece_of_a_voice_is_played() -> None:
-    assert Play(pcm=SOUND) in last_commands(
+    assert Play(pcm=SOUND, clip=False) in last_commands(
         Asked(sentences=(FIRST,), ending=False), Voiced(ticket=0, pcm=SOUND, duration=1.0, at=10.0)
     )
 
@@ -389,7 +389,7 @@ def announced(*events: Event) -> tuple[Event, ...]:
 def test_the_hold_music_is_stopped_only_once() -> None:
     assert StopHoldMusic() not in last_commands(
         *announced(
-            HoldLasted(ticket=0, at=LATER),
+            HoldLasted(ticket=0),
             Asked(sentences=(FIRST,), ending=False),
             *voice(ticket=1, pcm=SOUND, duration=1.0, at=10.0),
             Asked(sentences=(SECOND,), ending=False),
@@ -399,7 +399,7 @@ def test_the_hold_music_is_stopped_only_once() -> None:
 
 
 def test_the_hold_music_starts_only_once_for_a_wait() -> None:
-    assert last_commands(*announced(HoldLasted(ticket=0, at=LATER), HoldLasted(ticket=0, at=LATER))) == ()
+    assert last_commands(*announced(HoldLasted(ticket=0), HoldLasted(ticket=0))) == ()
 
 
 def test_words_forwarded_while_claude_works_bring_the_hold_music_back_at_once() -> None:
@@ -412,7 +412,7 @@ def test_words_forwarded_while_claude_works_bring_the_hold_music_back_at_once() 
 
 
 def test_the_speaker_talking_after_the_announcement_cancels_the_coming_hold_music() -> None:
-    assert last_commands(*announced(VoiceDetected(at=2.0), HoldLasted(ticket=0, at=LATER))) == ()
+    assert last_commands(*announced(VoiceDetected(at=2.0), HoldLasted(ticket=0))) == ()
 
 
 def test_words_before_the_goodbye_is_voiced_keep_the_session_going() -> None:
@@ -480,9 +480,10 @@ def test_stopping_the_hold_music_leaves_it_off() -> None:
     assert (
         state_after(
             *announced(
-                HoldLasted(ticket=0, at=LATER),
+                HoldLasted(ticket=0),
                 Asked(sentences=(FIRST,), ending=False),
                 *voice(ticket=1, pcm=SOUND, duration=1.0, at=10.0),
+                AssistantIdle(),
             )
         ).holding
         is False
@@ -565,7 +566,7 @@ def ends_of_playing(*events: Event) -> list[float]:
 
 def test_a_later_piece_of_a_voice_is_played_too() -> None:
     assert last_commands(Asked(sentences=(FIRST,), ending=False), piece(0, at=10.0), piece(0, at=10.5)) == (
-        Play(pcm=SOUND),
+        Play(pcm=SOUND, clip=False),
     )
 
 
@@ -648,7 +649,7 @@ def test_a_later_piece_plays_while_words_of_approval_heard_over_it_are_transcrib
         piece(0, at=0.0),
         Transcribed(text="Oui.", at=LATER, approving=True, noise=False, stops=False, answered=False),
         piece(0, at=0.5),
-    ) == (Play(pcm=SOUND),)
+    ) == (Play(pcm=SOUND, clip=False),)
 
 
 def test_a_goodbye_failing_partway_leaves_once_what_was_voiced_has_played() -> None:
@@ -780,7 +781,6 @@ def test_a_conversation_starts_silent_idle_and_with_the_rules_it_is_given() -> N
         unanswered=("Claude ne répond pas.",),
         unanswered_after=10.0,
         interjected_until=0.0,
-        tools_sounded_at=-math.inf,
         notifications=(),
         next_notification=0,
         rebuilt=False,

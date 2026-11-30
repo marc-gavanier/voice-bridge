@@ -83,7 +83,7 @@ def answered(sentence: str = "Trois notes.", ready: float = 7.0, duration: float
         (6.0, Asked(sentences=(sentence,), ending=False)),
         (6.0, Synthesize(ticket=0, sentence=sentence)),
         (ready, Voiced(ticket=0, pcm=b"", duration=duration, at=ready)),
-        (ready, Play(pcm=b"")),
+        (ready, Play(pcm=b"", clip=False)),
         (ready, Synthesized(ticket=0, at=ready)),
     )
 
@@ -238,7 +238,7 @@ def test_a_sentence_plays_after_the_one_before_it() -> None:
         *answered(duration=2.0),
         (7.5, Synthesize(ticket=1, sentence="Et une quatrième.")),
         (8.0, Voiced(ticket=1, pcm=b"", duration=1.0, at=8.0)),
-        (8.0, Play(pcm=b"")),
+        (8.0, Play(pcm=b"", clip=False)),
         (8.0, Synthesized(ticket=1, at=8.0)),
     )
 
@@ -305,7 +305,7 @@ def test_an_interruption_drops_the_sentences_not_yet_playing() -> None:
         *answered(ready=7.0, duration=2.0),
         (7.5, Synthesize(ticket=1, sentence="Et une quatrième.")),
         (8.0, Voiced(ticket=1, pcm=b"", duration=1.0, at=8.0)),
-        (8.0, Play(pcm=b"")),
+        (8.0, Play(pcm=b"", clip=False)),
         (8.0, Synthesized(ticket=1, at=8.0)),
         (8.5, StopPlaying(heard_at=8.5)),
     ) == [
@@ -463,10 +463,10 @@ def test_a_sentence_due_to_start_as_the_voice_is_cut_never_plays() -> None:
     assert step_names(
         (4.0, FORWARD),
         (7.0, Voiced(ticket=0, pcm=b"", duration=2.0, at=7.0)),
-        (7.0, Play(pcm=b"")),
+        (7.0, Play(pcm=b"", clip=False)),
         (7.0, Synthesized(ticket=0, at=7.0)),
         (8.0, Voiced(ticket=1, pcm=b"", duration=1.0, at=8.0)),
-        (8.0, Play(pcm=b"")),
+        (8.0, Play(pcm=b"", clip=False)),
         (8.0, Synthesized(ticket=1, at=8.0)),
         (9.0, StopPlaying(heard_at=9.0)),
     ) == ["settle", "playback"]
@@ -547,9 +547,9 @@ def test_the_pieces_of_one_voice_make_one_playback() -> None:
         (4.0, FORWARD),
         (6.0, Synthesize(ticket=0, sentence="Trois.")),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
-        (6.2, Play(pcm=b"")),
+        (6.2, Play(pcm=b"", clip=False)),
         (6.5, Voiced(ticket=0, pcm=b"", duration=0.5, at=6.5)),
-        (6.5, Play(pcm=b"")),
+        (6.5, Play(pcm=b"", clip=False)),
     ) == [Span(name="playback", start=6.2, end=7.7, attributes=())]
 
 
@@ -558,9 +558,9 @@ def test_a_piece_arriving_after_the_voice_ran_out_extends_the_playback_from_its_
         (4.0, FORWARD),
         (6.0, Synthesize(ticket=0, sentence="Trois.")),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
-        (6.2, Play(pcm=b"")),
+        (6.2, Play(pcm=b"", clip=False)),
         (8.0, Voiced(ticket=0, pcm=b"", duration=0.5, at=8.0)),
-        (8.0, Play(pcm=b"")),
+        (8.0, Play(pcm=b"", clip=False)),
     ) == [Span(name="playback", start=6.2, end=8.5, attributes=())]
 
 
@@ -568,14 +568,17 @@ def test_the_voice_of_the_next_sentence_makes_its_own_playback() -> None:
     assert playback_starts(
         (4.0, FORWARD),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
-        (6.2, Play(pcm=b"")),
+        (6.2, Play(pcm=b"", clip=False)),
         (6.5, Voiced(ticket=1, pcm=b"", duration=0.5, at=6.5)),
-        (6.5, Play(pcm=b"")),
+        (6.5, Play(pcm=b"", clip=False)),
     ) == [6.2, 7.2]
 
 
 def test_a_play_without_any_voice_heard_starts_its_own_playback() -> None:
-    assert playback_starts((4.0, FORWARD), (6.2, Play(pcm=b"")), (6.5, Play(pcm=b""))) == [6.2, 6.5]
+    assert playback_starts((4.0, FORWARD), (6.2, Play(pcm=b"", clip=False)), (6.5, Play(pcm=b"", clip=False))) == [
+        6.2,
+        6.5,
+    ]
 
 
 def test_only_the_first_piece_of_a_voice_ends_its_first_audio() -> None:
@@ -591,11 +594,11 @@ def test_the_pieces_of_the_second_sentence_extend_its_own_playback() -> None:
     assert playbacks_of(
         (4.0, FORWARD),
         (6.2, Voiced(ticket=0, pcm=b"", duration=1.0, at=6.2)),
-        (6.2, Play(pcm=b"")),
+        (6.2, Play(pcm=b"", clip=False)),
         (6.5, Voiced(ticket=1, pcm=b"", duration=0.5, at=6.5)),
-        (6.5, Play(pcm=b"")),
+        (6.5, Play(pcm=b"", clip=False)),
         (6.6, Voiced(ticket=1, pcm=b"", duration=0.5, at=6.6)),
-        (6.6, Play(pcm=b"")),
+        (6.6, Play(pcm=b"", clip=False)),
     ) == [
         Span(name="playback", start=6.2, end=7.2, attributes=()),
         Span(name="playback", start=7.2, end=8.2, attributes=()),

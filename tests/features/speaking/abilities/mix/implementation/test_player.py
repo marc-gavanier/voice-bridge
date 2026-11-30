@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules, unducked
+from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules
 from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, empty_mix
 from voice_bridge.features.speaking.abilities.mix.domain.played import Played
 from voice_bridge.features.speaking.abilities.mix.domain.ports import Reference
@@ -49,14 +49,13 @@ def test_the_player_mixes_the_layers() -> None:
     player.play(Layer.MUSIC, samples(1, 2))
     player.play(Layer.VOICE, samples(3, 4))
     player.play(Layer.MUSIC, samples(10, 20))
-    assert pulled(player, 2) == [samples(1, 2), samples(13, 24)]
+    assert pulled(player, 2) == [samples(4, 6), samples(10, 20)]
 
 
-def test_stopping_drops_the_voice_and_the_music() -> None:
+def test_stopping_a_layer_drops_it() -> None:
     player = Player(clock=lambda: 0.0)
-    player.play(Layer.VOICE, samples(1, 2))
     player.play(Layer.MUSIC, samples(3, 4))
-    player.stop()
+    player.stop(Layer.MUSIC)
     assert player(FRAME) == b""
 
 
@@ -82,15 +81,21 @@ def test_a_player_without_a_reference_plays_all_the_same() -> None:
 
 def test_a_channel_plays_on_its_layer() -> None:
     player = Player(clock=lambda: 0.0)
-    player.channel(Layer.MUSIC).play(samples(1, 2))
+    player.channel(Layer.CLIP).play(samples(1, 2))
     player.channel(Layer.VOICE).play(samples(3, 4))
-    player.channel(Layer.MUSIC).play(samples(5, 6))
-    assert pulled(player, 2) == [samples(1, 2), samples(8, 10)]
+    assert pulled(player, 2) == [samples(1, 2), samples(3, 4)]
 
 
-def test_a_channel_stops_the_whole_player() -> None:
+def test_a_channel_stops_its_own_layer_only() -> None:
     player = Player(clock=lambda: 0.0)
-    player.play(Layer.MUSIC, samples(1, 2))
+    player.play(Layer.VOICE, samples(1, 2))
+    player.channel(Layer.MUSIC).stop()
+    assert player(FRAME) == samples(1, 2)
+
+
+def test_the_voice_s_channel_stops_the_clip_in_turn_too() -> None:
+    player = Player(clock=lambda: 0.0)
+    player.play(Layer.CLIP, samples(1, 2))
     player.channel(Layer.VOICE).stop()
     assert player(FRAME) == b""
 
@@ -120,7 +125,7 @@ def test_stopping_keeps_the_sound_of_the_tools() -> None:
 def test_the_speaker_s_voice_lowers_the_tools() -> None:
     player = Player(
         clock=lambda: 0.0,
-        mix=empty_mix(ducking=unducked(DuckingRules(lowered=0.5, drop=2, fade=100, quiet=0, rise=2)), held=None),
+        mix=empty_mix(ducking=DuckingRules(lowered=0.5, drop=2, fade=100, quiet=0, rise=2), held=None),
     )
     player.play(Layer.TOOLS, samples(100, 100))
     player.hear(talking=True)
@@ -130,6 +135,12 @@ def test_the_speaker_s_voice_lowers_the_tools() -> None:
 def test_the_sound_of_the_tools_is_not_logged(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level("INFO")
     Player(clock=lambda: 0.0).play(Layer.TOOLS, samples(1))
+    assert caplog.text == ""
+
+
+def test_the_hold_music_is_not_logged_as_playback(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    Player(clock=lambda: 0.0).play(Layer.MUSIC, samples(1))
     assert caplog.text == ""
 
 
@@ -144,6 +155,17 @@ def test_the_voice_over_the_tools_is_logged(caplog: pytest.LogCaptureFixture) ->
 def test_a_retuned_player_mixes_by_the_new_rules() -> None:
     rules = DuckingRules(lowered=0.2, drop=4, fade=50, quiet=10, rise=8)
     started = DuckingRules(lowered=0.5, drop=2, fade=100, quiet=0, rise=2)
-    player = Player(clock=lambda: 0.0, mix=empty_mix(ducking=unducked(started), held=None))
+    player = Player(clock=lambda: 0.0, mix=empty_mix(ducking=started, held=None))
     player.retune(ducking=rules, held=FRAME)
-    assert player.mix == empty_mix(ducking=unducked(rules), held=FRAME)
+    assert player.mix == empty_mix(ducking=rules, held=FRAME)
+
+
+def test_a_channel_tells_what_its_layer_still_has_to_play() -> None:
+    player = Player(clock=lambda: 0.0)
+    player.play(Layer.MUSIC, samples(1, 2, 3))
+    _ = player(FRAME)
+    assert player.channel(Layer.MUSIC).queued() == len(samples(3))
+
+
+def test_a_channel_of_a_layer_never_played_has_nothing_to_play() -> None:
+    assert Player(clock=lambda: 0.0).channel(Layer.CLIP).queued() == 0
