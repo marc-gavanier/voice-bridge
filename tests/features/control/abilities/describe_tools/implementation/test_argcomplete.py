@@ -6,8 +6,9 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Argv, failed
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import failed
 from voice_bridge.features.control.abilities.describe_tools.implementation.argcomplete import Argcomplete
+from voice_bridge.features.control.domain.action import Argv
 from voice_bridge.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio

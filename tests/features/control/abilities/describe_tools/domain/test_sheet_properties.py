@@ -3,13 +3,13 @@ from hypothesis import strategies as st
 
 from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
     MCP_TOOL_NAME,
-    Argv,
     Attempt,
     Command,
     failed,
     listed,
     sheet_of,
 )
+from voice_bridge.features.control.domain.action import Argv
 
 
 def command(name: str) -> Command:

@@ -8,13 +8,8 @@ from voice_bridge.features.control.abilities.describe_tools.domain.dbus_commands
     Property,
     dbus_commands,
 )
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
-    NO_INPUT,
-    Command,
-    DbusMethod,
-    DbusProperty,
-    Hints,
-)
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_INPUT, Command, Hints
+from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
 
 VLC: Final = "org.mpris.MediaPlayer2.vlc"
 PATH: Final = "/org/mpris/MediaPlayer2"

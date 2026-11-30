@@ -4,21 +4,12 @@ from typing import cast
 
 import mcp_types
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
-    Argv,
-    Command,
-    DbusMethod,
-    DbusProperty,
-    Hints,
-    McpTool,
-    Sheet,
-    failed,
-    listed,
-)
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, Sheet, failed, listed
 from voice_bridge.features.control.abilities.describe_tools.implementation.sheet_directory import (
     SheetDirectory,
     sheet_document,
 )
+from voice_bridge.features.control.domain.action import Argv, DbusMethod, DbusProperty, McpTool
 
 PAUSE = Command(
     name="org.mpris.MediaPlayer2.Player.Pause",

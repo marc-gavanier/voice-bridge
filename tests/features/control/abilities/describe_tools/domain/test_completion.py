@@ -14,7 +14,8 @@ from voice_bridge.features.control.abilities.describe_tools.domain.completion im
     python_interpreter,
     speaks_cobra,
 )
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Argv, Command
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command
+from voice_bridge.features.control.domain.action import Argv
 
 GH_ROOT = (
     "alias\tCreate command shortcuts\n"

@@ -1,7 +1,10 @@
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Final, Literal
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from voice_bridge.features.control.domain.action import Action
 
 type Json = bool | int | float | str | Sequence[Json] | Mapping[str, Json] | None
 
@@ -15,38 +18,6 @@ class Hints:
     destructive: bool | None = None
     idempotent: bool | None = None
     open_world: bool | None = None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Argv:
-    argv: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class McpTool:
-    name: str
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class DbusMethod:
-    destination: str
-    path: str
-    interface: str
-    member: str
-    signature: str
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class DbusProperty:
-    destination: str
-    path: str
-    interface: str
-    property: str
-    signature: str
-    operation: Literal["get", "set"]
-
-
-type Action = Argv | McpTool | DbusMethod | DbusProperty
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

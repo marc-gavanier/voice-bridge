@@ -2,13 +2,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 
 from voice_bridge.features.control.abilities.describe_tools.domain.dbus_signature import schema_of
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
-    Command,
-    DbusMethod,
-    DbusProperty,
-    Hints,
-    Json,
-)
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Command, Hints, Json
+from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence

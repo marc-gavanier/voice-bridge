@@ -9,14 +9,8 @@ from mcp import Client
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.shared.exceptions import MCPError
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
-    Attempt,
-    Command,
-    Hints,
-    McpTool,
-    failed,
-    listed,
-)
+from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Attempt, Command, Hints, failed, listed
+from voice_bridge.features.control.domain.action import McpTool
 
 if TYPE_CHECKING:
     from typing import TextIO
