@@ -823,6 +823,11 @@ class RouterAcknowledgementSettings(Section):
     )
 
 
+REMOVED_ACKNOWLEDGEMENT_KEYS: dict[str, str] = {
+    "most_words": "acknowledgement.most_words is gone: a written sentence is said whatever its length (ADR-072)",
+}
+
+
 class ClaudeCodeAcknowledgementSettings(Section):
     adapter: Literal["claude_code"] = Field(
         default="claude_code",
@@ -840,7 +845,6 @@ class ClaudeCodeAcknowledgementSettings(Section):
             "at most."
         ),
     )
-    most_words: PositiveInt = Field(default=6, description="The most words a written sentence may hold.")
     routed: tuple[str, ...] = Field(
         default=("stop", "end"),
         description="The routes whose words always get the router's sentence, never a written one.",
@@ -850,6 +854,11 @@ class ClaudeCodeAcknowledgementSettings(Section):
         description="The Claude Code adapter's settings.",
         json_schema_extra=_without_default,
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _removed_keys_say_what_replaced_them(cls, data: object) -> object:
+        return _refused_if_removed(data, REMOVED_ACKNOWLEDGEMENT_KEYS)
 
 
 def _acknowledgement_adapter(value: object) -> object:

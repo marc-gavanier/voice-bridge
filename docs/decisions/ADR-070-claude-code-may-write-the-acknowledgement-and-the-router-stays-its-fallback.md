@@ -1,7 +1,7 @@
 # ADR-070 — Claude Code may write the acknowledgement, and the router stays its fallback
 
 **Date**: 2026-11-30
-**Status**: accepted, as a trial; leaves [ADR-010](ADR-010-semantic-routing-chooses-the-acknowledgement-and-detects-a-stop.md) and [ADR-026](ADR-026-words-the-acknowledgement-answers-bring-no-hold-music.md) as they are: the router still detects a stop, chooses the hold music and stays the default
+**Status**: accepted, as a trial; leaves [ADR-010](ADR-010-semantic-routing-chooses-the-acknowledgement-and-detects-a-stop.md) and [ADR-026](ADR-026-words-the-acknowledgement-answers-bring-no-hold-music.md) as they are: the router still detects a stop, chooses the hold music and stays the default; amended by [ADR-072](ADR-072-the-written-acknowledgement-is-refused-only-for-what-the-voice-cannot-say-and-a-few-forbidden-words.md): no refusal for the length or for several sentences, fewer French forbidden patterns and a softer prompt
 
 ## Context
 

@@ -229,7 +229,7 @@ def test_french_words_that_say_more_do_not_approve(words: str) -> None:
 def french_phrase(phrase: str) -> str | PhraseRefused:
     phrasing = language_pack("fr").phrasing
     assert phrasing is not None
-    return checked(phrase, PhraseRules(most_words=6, forbidden=phrasing.forbidden), last=None)
+    return checked(phrase, PhraseRules(forbidden=phrasing.forbidden), last=None)
 
 
 @pytest.mark.parametrize(
@@ -244,9 +244,17 @@ def french_phrase(phrase: str) -> str | PhraseRefused:
         "Bien reçu.",
         "D'accord, vas-y.",
         "Pas de souci, je reste là.",
+        "Je m'en occupe.",
+        "Bien reçu, je regarde ça.",
+        "Je n'ai pas dit ça, désolé.",
+        "Pardon, je ralentis.",
+        "Bien compris, je garde celle-ci.",
+        "Très bien, j'ai saisi ta question sur la configuration du pont.",
     ],
 )
-def test_french_says_a_written_acknowledgement_that_promises_nothing(phrase: str) -> None:
+def test_french_says_a_written_acknowledgement_in_the_first_person_or_with_an_apology_whatever_its_length(
+    phrase: str,
+) -> None:
     assert french_phrase(phrase) == phrase
 
 
@@ -254,13 +262,8 @@ def test_french_says_a_written_acknowledgement_that_promises_nothing(phrase: str
     "phrase",
     [
         "Bien reçu, je transmets.",
-        "Je m'en occupe.",
-        "Bien reçu, je regarde ça.",
         "D'accord, j'arrête.",
         "C'est noté, on part sur le 44 !",
-        "Je n'ai pas dit ça, désolé.",
-        "Pardon, je ralentis.",
-        "Bien compris, je garde celle-ci.",
         "Compris, je vérifie tout de suite.",
         "À bientôt !",
         "Je suis ton assistant.",
@@ -276,3 +279,16 @@ def test_french_tells_the_model_to_promise_nothing() -> None:
     phrasing = language_pack("fr").phrasing
     assert phrasing is not None
     assert "ne promets aucune action" in phrasing.prompt
+
+
+def test_french_asks_the_model_for_a_short_sentence_without_a_hard_limit() -> None:
+    phrasing = language_pack("fr").phrasing
+    assert phrasing is not None
+    assert "une phrase courte, une dizaine de mots au plus en général" in phrasing.prompt
+
+
+@pytest.mark.parametrize("words", ["flou", "je regarde", "je m'en occupe", "je vérifie", "un à cinq mots"])
+def test_french_gives_the_model_no_words_to_copy(words: str) -> None:
+    phrasing = language_pack("fr").phrasing
+    assert phrasing is not None
+    assert words not in phrasing.prompt

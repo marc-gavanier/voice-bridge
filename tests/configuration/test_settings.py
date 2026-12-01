@@ -864,6 +864,11 @@ def test_an_acknowledgement_model_read_as_an_option_stops_the_start() -> None:
         _ = ClaudeCodePhrasingSettings(model="--dangerously-skip-permissions")
 
 
+def test_the_removed_word_limit_of_the_acknowledgement_says_it_is_gone(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match=r"acknowledgement\.most_words is gone: a written sentence"):
+        _ = acknowledgement_of(tmp_path, 'adapter = "claude_code"\nmost_words = 6\n')
+
+
 def test_an_unknown_acknowledgement_adapter_stops_the_start(tmp_path: Path) -> None:
     with pytest.raises(ValidationError, match="ollama"):
         _ = acknowledgement_of(tmp_path, 'adapter = "ollama"\n')

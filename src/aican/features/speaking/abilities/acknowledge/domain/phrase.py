@@ -9,12 +9,10 @@ AROUND: Final = (
     "\N{NO-BREAK SPACE}\N{NARROW NO-BREAK SPACE}"
 )
 MARKUP: Final = re.compile(r"[*_`#<>\[\]{}|\n\r]")
-INNER_END: Final = re.compile(r"[.!?\N{HORIZONTAL ELLIPSIS}](?=.*\w)")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PhraseRules:
-    most_words: int
     forbidden: tuple[str, ...]
 
 
@@ -41,13 +39,10 @@ def _forbidden(phrase: str, rules: PhraseRules) -> str | None:
     return next((match.group(0) for match in found if match is not None), None)
 
 
-def _reason(phrase: str, rules: PhraseRules, last: str | None, matched: str | None) -> str | None:
-    words = phrase.split()
+def _reason(phrase: str, last: str | None, matched: str | None) -> str | None:
     failures = (
-        (not words, "empty"),
+        (not phrase.split(), "empty"),
         (MARKUP.search(phrase) is not None, "markup"),
-        (INNER_END.search(phrase) is not None, "several sentences"),
-        (len(words) > rules.most_words, "too long"),
         (matched is not None, "forbidden"),
         (last is not None and phrase.casefold() == last.casefold(), "repeated"),
     )
@@ -57,7 +52,7 @@ def _reason(phrase: str, rules: PhraseRules, last: str | None, matched: str | No
 def checked(text: str, rules: PhraseRules, *, last: str | None) -> str | PhraseRefused:
     phrase = text.strip(AROUND)
     matched = _forbidden(phrase, rules)
-    reason = _reason(phrase, rules, last, matched)
+    reason = _reason(phrase, last, matched)
     if reason is None:
         return phrase
     return PhraseRefused(reason=reason, phrase=phrase, matched=matched)

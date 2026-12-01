@@ -114,7 +114,7 @@ async def _phrase(
             phrased = Phrased(
                 phrase=phrase,
                 voice=wiring.voice,
-                rules=PhraseRules(most_words=settings.most_words, forbidden=wording.forbidden),
+                rules=PhraseRules(forbidden=wording.forbidden),
                 routed=_routed(wiring, settings.routed),
                 wait=settings.wait,
                 clock=anyio.current_time,

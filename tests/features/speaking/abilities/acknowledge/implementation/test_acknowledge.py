@@ -97,7 +97,7 @@ async def test_a_sentence_without_voice_is_left_out() -> None:
     assert (await recorded()).pools[2] == {"Alright.": SOUND}
 
 
-RULES = PhraseRules(most_words=4, forbidden=(r"\bI will\b",))
+RULES = PhraseRules(forbidden=(r"\bI will\b",))
 ROUTED = "Stop now."
 PATIENT = 5.0
 
@@ -204,7 +204,7 @@ async def test_a_phrase_too_late_is_told_as_late() -> None:
 async def test_a_refused_phrase_gives_way_to_the_router_and_tells_why() -> None:
     async with phrasing(Writer({"Where are we?": "I will check where we are."})) as (phrased, told):
         assert await phrased_clips(phrased, await recorded())("Where are we?") == ("Let me see.", SOUND)
-    assert told[0].reason == "too long"
+    assert told[0].reason == "forbidden"
 
 
 @pytest.mark.anyio

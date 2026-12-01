@@ -5,7 +5,7 @@ from aican.features.speaking.abilities.acknowledge.domain.phrase import PhraseRe
 
 scenarios("phrase.feature")
 
-RULES = PhraseRules(most_words=5, forbidden=(r"\bI will\b", r"\bassistant\b"))
+RULES = PhraseRules(forbidden=(r"\bI will\b", r"\bassistant\b"))
 
 
 def unescaped(text: str) -> str:
