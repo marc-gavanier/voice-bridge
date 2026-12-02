@@ -1,6 +1,5 @@
-from enum import Enum, auto
 from functools import partial
-from typing import TYPE_CHECKING, assert_never
+from typing import TYPE_CHECKING
 
 from aican.features.transport.abilities.carry.implementation.mumble import Mumble, holds_certificate
 from aican.features.transport.abilities.carry.implementation.mumble_connection import Access, stay_connected
@@ -12,31 +11,19 @@ if TYPE_CHECKING:
     from aican.features.transport.abilities.carry.domain.ports import Transport
 
 
-class Role(Enum):
-    BRIDGE = auto()
-    REHEARSAL = auto()
-
-
-def mumble_access(settings: MumbleSettings, role: Role) -> Access:
-    match role:
-        case Role.BRIDGE:
-            username = settings.username
-        case Role.REHEARSAL:
-            username = "rehearsal"
-        case _:
-            assert_never(role)
+def mumble_access(settings: MumbleSettings) -> Access:
     return Access(
         host=settings.host,
         port=settings.port,
-        username=username,
+        username=settings.username,
         password=settings.password.get_secret_value(),
         server_certificate=settings.server_certificate,
     )
 
 
-def build_transport(settings: TransportSettings, role: Role, clock: Callable[[], float]) -> Transport:
+def build_transport(settings: TransportSettings, clock: Callable[[], float]) -> Transport:
     return Mumble(
-        connection=partial(stay_connected, mumble_access(settings.mumble, role)),
+        connection=partial(stay_connected, mumble_access(settings.mumble)),
         listened=holds_certificate(settings.mumble.speaker_certificate_hash),
         clock=clock,
     )

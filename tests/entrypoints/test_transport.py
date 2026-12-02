@@ -4,7 +4,7 @@ from pydantic import SecretStr
 from pymumble_rev import User
 
 from aican.configuration.settings import MumbleSettings, MumbleTransportSettings
-from aican.entrypoints.transport import Role, build_transport, mumble_access
+from aican.entrypoints.transport import build_transport, mumble_access
 from aican.features.transport.abilities.carry.domain.ports import Transport
 from aican.features.transport.abilities.carry.implementation.mumble import Mumble
 from aican.features.transport.abilities.carry.implementation.mumble_connection import Access
@@ -28,22 +28,22 @@ def unmoving() -> float:
     return 0.0
 
 
-def mumble_for(role: Role) -> Mumble:
-    transport: Transport = build_transport(MumbleTransportSettings(mumble=MUMBLE), role, unmoving)
+def mumble_for() -> Mumble:
+    transport: Transport = build_transport(MumbleTransportSettings(mumble=MUMBLE), unmoving)
     assert isinstance(transport, Mumble)
     return transport
 
 
 def test_mumble_carries_the_voice_when_the_settings_choose_it() -> None:
-    assert mumble_for(Role.BRIDGE).rate == 48000
+    assert mumble_for().rate == 48000
 
 
 def test_the_transport_keeps_the_time_of_the_clock_it_is_given() -> None:
-    assert mumble_for(Role.BRIDGE).clock is unmoving
+    assert mumble_for().clock is unmoving
 
 
 def test_the_bridge_reaches_the_mumble_server_of_the_settings() -> None:
-    assert mumble_access(MUMBLE, Role.BRIDGE) == Access(
+    assert mumble_access(MUMBLE) == Access(
         host="voice.example.org",
         port=64739,
         username="claude",
@@ -52,17 +52,9 @@ def test_the_bridge_reaches_the_mumble_server_of_the_settings() -> None:
     )
 
 
-def test_the_rehearsal_joins_under_a_name_of_its_own() -> None:
-    assert mumble_access(MUMBLE, Role.REHEARSAL).username == "rehearsal"
-
-
 def test_the_bridge_listens_to_the_speakers_certificate() -> None:
-    assert mumble_for(Role.BRIDGE).listened(SPEAKER)
+    assert mumble_for().listened(SPEAKER)
 
 
 def test_the_bridge_ignores_another_certificate_under_the_speakers_name() -> None:
-    assert not mumble_for(Role.BRIDGE).listened(STRANGER)
-
-
-def test_the_rehearsal_listens_to_the_speakers_certificate() -> None:
-    assert mumble_for(Role.REHEARSAL).listened(SPEAKER)
+    assert not mumble_for().listened(STRANGER)

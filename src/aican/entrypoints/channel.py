@@ -20,7 +20,7 @@ from aican.entrypoints.hangup import reload_on
 from aican.entrypoints.logs import configure_logging, run_logged
 from aican.entrypoints.reload import PID_FILE
 from aican.entrypoints.telemetry import report_errors
-from aican.entrypoints.transport import Role, build_transport
+from aican.entrypoints.transport import build_transport
 from aican.entrypoints.voice import AssistantSide, Retune, audio_source, converse
 from aican.features.conversation.abilities.hold_conversation.domain.assistant import SessionUpdate
 from aican.features.conversation.abilities.hold_conversation.implementation.claude_activity import (
@@ -143,7 +143,7 @@ async def _retune_all(
 async def serve(settings: Settings, language: LanguagePack, reloading: _Reloading) -> None:
     updates_in, updates_out = anyio.create_memory_object_stream[SessionUpdate](math.inf)
     board = WorkBoard(clock=now)
-    transport = build_transport(settings.transport, Role.BRIDGE, anyio.current_time)
+    transport = build_transport(settings.transport, anyio.current_time)
     serving = _Serving(settings=settings)
 
     def health() -> str:
