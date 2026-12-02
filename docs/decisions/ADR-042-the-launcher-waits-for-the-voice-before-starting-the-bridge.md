@@ -1,7 +1,7 @@
 # ADR-042 — The launcher waits for the voice before starting the bridge
 
 **Date**: 2026-11-18
-**Status**: accepted
+**Status**: accepted; the launcher's wait is superseded by [ADR-074](ADR-074-claude-code-starts-at-once-and-the-bridge-takes-nothing-heard-until-the-voice-is-ready.md): Claude Code starts at once and the bridge takes nothing heard until the voice is ready, while the unit's readiness, the warning and the check of the `reply` tool stay
 
 ## Context
 

@@ -70,7 +70,7 @@ Your own programs, such as a timer that rings or a task that ends, can cut the b
 
 Speaking while Claude talks cuts its voice: the bridge pauses the reply, and closes the stream of the sentence still arriving, so the server stops voicing it. If what interrupted was only noise, the reply resumes; if you said something, the rest of the reply is dropped and your words reach Claude marked as an interruption. A reply you have not heard a sound of yet is not cut: it waits for the end of your words and plays after them. A word as short as « stop » holds less voice than `voice_activity.barge_in`, so it does not cut Claude off as you say it: once transcribed and understood as a stop, it cuts the voice itself and drops the rest of the reply. Any other short word does the same once transcribed, about 0.7 s after you stop speaking, the end of turn and Whisper's time, and up to `end_of_turn.smart_turn.unfinished_silence` later when Smart Turn judges it unfinished, such as « ou alors… »; it also stops an acknowledgement or announcement still playing, while the hold music only goes down under your voice. A word of approval, one or several of the list `approvals` of the language's TOML file in [`languages/`](src/aican/configuration/languages), such as « oui », « hm » or « d'accord », cuts nothing: it reaches Claude like any words, and the next sentence of the reply waits for it. A voice detected after a first short word still cuts what plays. Your voice alone never cuts an acknowledgement or an announcement, since its own echo without headphones would: your words do, once transcribed; the reply that follows them waits for their end ([ADR-048](docs/decisions/ADR-048-a-short-word-cuts-what-the-bridge-plays-unless-it-approves.md)). Claude's work in progress goes on either way.
 
-Saying the session is over, in your own words, ends it: Claude calls the `end_session` tool with a goodbye, asking you to confirm when in doubt; the bridge says the goodbye after any reply still to come, then sends SIGTERM to Claude Code, whose process ID `claude-voice.sh` passes as `AICAN_ASSISTANT__CLAUDE_CODE__CLAUDE_PID`, and the bridge ends with it. Speaking over the goodbye keeps the session going. `claude-voice.sh --continue` resumes the conversation later ([ADR-011](docs/decisions/ADR-011-a-goodbye-ends-claude-code-with-sigterm.md)).
+Saying the session is over, in your own words, ends it: Claude calls the `end_session` tool with a goodbye, asking you to confirm when in doubt; the bridge says the goodbye after any reply still to come, then sends SIGTERM to the process ID `claude-voice.sh` passes as `AICAN_ASSISTANT__CLAUDE_CODE__CLAUDE_PID`, its own, and the launcher passes it on to Claude Code; the bridge ends with it. Speaking over the goodbye keeps the session going. `claude-voice.sh --continue` resumes the conversation later ([ADR-011](docs/decisions/ADR-011-a-goodbye-ends-claude-code-with-sigterm.md)).
 
 ```mermaid
 sequenceDiagram
@@ -79,6 +79,12 @@ sequenceDiagram
     participant claude as Claude Code
     participant voxtral as Voxtral
 
+    opt Voxtral still loads when the session starts
+        bridge->>you: the voice is starting, recorded at an earlier start, then the startup music
+        Note over bridge: what you say is dropped:<br/>nothing reaches Claude, no order runs
+        voxtral-->>bridge: health answers
+        bridge->>you: ready to start, then the greeting, in the voice
+    end
     you->>bridge: speak
     Note over bridge: Silero hears voice,<br/>Smart Turn after a short pause,<br/>or 0.8 s of silence, ends the sentence
     bridge->>bridge: Whisper transcribes
@@ -681,10 +687,10 @@ From the folder you want Claude Code to work in:
 ~/path/to/aican/scripts/claude-voice.sh
 ```
 
-The launcher first asks in the terminal about each declared tool neither accepted nor refused, as [Authorize your tools](#authorize-your-tools) says. It then starts Voxtral when it is not running and waits until it is ready, about two minutes, longer the first time while the model downloads: the console says so, and Claude Code, and with it the bridge, starts only once Voxtral's health answers. If Voxtral is not ready within ten minutes, the launcher stops and points to `scripts/voxtral.sh logs` ([ADR-042](docs/decisions/ADR-042-the-launcher-waits-for-the-voice-before-starting-the-bridge.md)). It then starts Claude Code with the `voice` channel, the MCP servers of the accepted tools and the hooks, which `aican-claude-settings` registers with the socket, stop flag, language and log file read from the config at launch, along with the models of `assistant.claude_code.model` and `assistant.claude_code.subagent_model` when they are set, and the allow rules of the accepted tools: the hooks never read the config themselves, so that editing it under a running session cannot break them, and a change of these settings reaches them at the next launch. Arguments go to Claude Code, so `--resume <session>` works.
+The launcher first asks in the terminal about each declared tool neither accepted nor refused, as [Authorize your tools](#authorize-your-tools) says. It then starts Voxtral in the background when its health does not answer, which takes about two minutes, longer the first time while the model downloads, and starts Claude Code at once, so that the confirmation below comes within seconds ([ADR-074](docs/decisions/ADR-074-claude-code-starts-at-once-and-the-bridge-takes-nothing-heard-until-the-voice-is-ready.md)). Until Voxtral answers, the bridge takes nothing it hears: it plays the notice that the voice is starting, « Lancement du synthétiseur vocal en cours. », recorded at an earlier start, then the music of `hold_music.startup_source` if set; once Voxtral answers, it says « Prêt à démarrer. » and greets you. A first start, or a new voice, has no recording yet: only the startup music plays. A Voxtral at the address of another machine is neither started nor stopped. The launcher starts Claude Code with the `voice` channel, the MCP servers of the accepted tools and the hooks, which `aican-claude-settings` registers with the socket, stop flag, language and log file read from the config at launch, along with the models of `assistant.claude_code.model` and `assistant.claude_code.subagent_model` when they are set, and the allow rules of the accepted tools: the hooks never read the config themselves, so that editing it under a running session cannot break them, and a change of these settings reaches them at the next launch. Arguments go to Claude Code, so `--resume <session>` works.
 
 1. **Accept the warning.** Claude Code shows a full-screen warning about development channels at every start: choose *I am using this for local development*. Below the banner, `Channels (experimental) messages from server:voice` confirms the channel is registered.
-2. **Connect from the phone.** Once Whisper is loaded and Voxtral answers, you hear the greeting, one of the presence acknowledgements such as « Je suis là. », and the bridge's user appears in the channel.
+2. **Connect from the phone.** Once Whisper is loaded, the bridge's user appears in the channel; once Voxtral answers, you hear « Prêt à démarrer. » if it was loading, then the greeting, one of the presence acknowledgements such as « Je suis là. ». What you say before is dropped: say it again after the greeting.
 3. **Optionally, turn on Remote Control** with `/remote-control`. The voice does not need it, but it lets you see the session and answer permission prompts from the Claude app; without it, Claude waits silently when it needs a permission.
 
 While it runs:
@@ -693,13 +699,9 @@ While it runs:
 - Keep the machine awake; a laptop closing its lid goes to sleep.
 - Run one voice session at a time: two bridges with the same name on the server push each other off.
 
-To stop, leave Claude Code with `/exit`, then free the GPU from Voxtral:
+To stop, leave Claude Code with `/exit`, or say goodbye. The launcher runs Claude Code as a child and stops Voxtral when it exits, whoever started it, so that the GPU is free again; the next session loads it again ([ADR-074](docs/decisions/ADR-074-claude-code-starts-at-once-and-the-bridge-takes-nothing-heard-until-the-voice-is-ready.md)).
 
-```bash
-scripts/voxtral.sh stop
-```
-
-`scripts/voxtral.sh` also takes `start`, `status` and `logs`; it runs Voxtral with [vLLM](https://docs.vllm.ai) as a systemd user unit, which is active only once Voxtral's health answers, so `start` returns when the voice is ready, or fails after ten minutes.
+`scripts/voxtral.sh` takes `start`, `stop`, `status` and `logs`; it runs Voxtral with [vLLM](https://docs.vllm.ai) as a systemd user unit, which is active only once Voxtral's health answers, so `start` returns when the voice is ready, or fails after ten minutes, and `start --no-block`, which the launcher uses, returns at once.
 
 ## Diagnose
 
@@ -713,8 +715,9 @@ tail -f ~/.local/state/aican/log/aican.log
 
 | Symptom | Where to look |
 |---|---|
-| No greeting | `scripts/voxtral.sh status`, then the log |
-| The launcher waits for Voxtral, then stops | `scripts/voxtral.sh logs`: the unit failed or its health did not answer within ten minutes |
+| No greeting | `scripts/voxtral.sh status`, then the log: `the speech server is loading` without `the speech server is ready` means Voxtral never answered; `scripts/voxtral.sh logs` tells whether the unit failed or its health did not answer within ten minutes |
+| What you said at the start got no answer | `dropped while the voice is not ready` in the log: the bridge takes nothing until Voxtral answers |
+| Silence instead of the notice that the voice is starting | `no recorded notice says that the voice is starting` in the log: a first start, or a new voice, has no recording of it yet; it is recorded once the voice is ready |
 | The bridge says it has lost its voice | `the voice is lost` in the log: the speech server stopped answering during the session, often because Voxtral restarted. The sentences asked meanwhile are lost, and Claude's next replies are refused with `not said` until Voxtral's health answers again; `scripts/voxtral.sh status` tells whether it is coming back |
 | The wrong acknowledgement, or a stop missed or wrongly taken | Lines `understood '…' as <route> (<score>)`: add the sentence to the right route's examples in the language's TOML file in [`languages/`](src/aican/configuration/languages), or adjust `understanding.threshold` and the thresholds of the stop, presence and end routes |
 | Claude's tools are refused after a stop | `stop asked` and `stop lifted` in the log: any sentence that does not ask to stop lifts it |
@@ -918,6 +921,7 @@ Only the pull request's branch is force-pushed, with `--force-with-lease` so tha
 - Voice reaches the bridge over TCP only, the one transport pymumble-rev implements, so a lossy mobile link can delay it.
 - Channels are a Claude Code research preview: the bridge serves them on the MCP handshake protocol, since Claude Code does not deliver channel messages on the 2026-07-28 protocol.
 - A speech server that restarts during a session loses the sentences asked while it was down: the bridge warns once and refuses Claude's new replies until it answers, but it does not keep them to say later ([ADR-042](docs/decisions/ADR-042-the-launcher-waits-for-the-voice-before-starting-the-bridge.md)).
+- What you say while Voxtral loads is dropped, not kept for Claude; a Voxtral that never becomes ready leaves the startup music playing, and only the log and `scripts/voxtral.sh logs` say why. The end of a session stops the local Voxtral even when another session or a rehearsal still uses it ([ADR-074](docs/decisions/ADR-074-claude-code-starts-at-once-and-the-bridge-takes-nothing-heard-until-the-voice-is-ready.md)).
 - Command sheets are drawn up but not used yet: the bridge does not run direct orders, and a sheet comes only from MCP, D-Bus, cobra or argcomplete; OpenAPI, click, clap, other completions, man pages and `--help` are not read.
 - An accepted tool with only a `command` is allowed to Claude's agents, but nothing tells Claude it exists. A new version is noticed only when its program's own file, its linked descriptions or its desktop entry change.
 - A D-Bus tool exposes only the methods and properties of its descriptions, not its signals, and an argument of type variant takes only a boolean, a number or a text. Its commands keep their D-Bus names, which Claude Code prefixes with `mcp__tool-<alias>__`: the longest of MPRIS, `org.mpris.MediaPlayer2.Player.PlaybackStatus.Get`, gives 63 characters, and an interface with much longer names may outgrow what a client accepts. The desktop entry is looked up by its file name only, not through the subfolders of `applications`.
