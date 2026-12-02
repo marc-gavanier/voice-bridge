@@ -41,7 +41,6 @@ dependencies = [
 
 [project.scripts]
 aican-channel = "aican.entrypoints.channel:main"
-aican-rehearsal = "aican.entrypoints.rehearsal:main"
 aican-tool-hook = "aican.entrypoints.tool_hook:main"
 aican-activity-hook = "aican.entrypoints.activity_hook:main"
 aican-claude-settings = "aican.entrypoints.claude_settings:main"
@@ -164,7 +163,6 @@ omit = [
     "*/aican/entrypoints/channel.py",
     "*/aican/entrypoints/claude_settings.py",
     "*/aican/entrypoints/logs.py",
-    "*/aican/entrypoints/rehearsal.py",
     "*/aican/entrypoints/tool_hook.py",
     "*/aican/entrypoints/voice.py",
     "*/aican/features/transport/abilities/carry/implementation/mumble_connection.py",

@@ -287,7 +287,7 @@ A wait already under way, such as the settle after your words, keeps the length 
 - `hang_after`, at once;
 - `[acknowledgement]`, at once: the router answers until the new Claude Code sessions are warm.
 
-Every other setting that changed is named in the log as needing a restart, and keeps its running value until then: `language`, which Claude Code receives once in the channel's instructions; the speech server's `url`, `timeout` and `connect_timeout`; `clips.source`, listed to Claude once in the `play` tool's description; `log_file`, given to the hooks in Claude Code's settings; a `first_audio_timeout` above the running `timeout`; the models of Whisper, Silero, Smart Turn and the understanding; Mumble and PipeWire. So does a whole section whose `adapter` changed, except `settle`, `tool_sound.held` and `reference_delay` and `jitter` of `[input_processing]`, which every adapter of their section shares, and `[echo_filter]`. A key set by a `AICAN_*` variable wins over the file at every reload, and the log names the variable when the file changes it. The rehearsal does not reload: started from a terminal, it ends with it on `SIGHUP`.
+Every other setting that changed is named in the log as needing a restart, and keeps its running value until then: `language`, which Claude Code receives once in the channel's instructions; the speech server's `url`, `timeout` and `connect_timeout`; `clips.source`, listed to Claude once in the `play` tool's description; `log_file`, given to the hooks in Claude Code's settings; a `first_audio_timeout` above the running `timeout`; the models of Whisper, Silero, Smart Turn and the understanding; Mumble and PipeWire. So does a whole section whose `adapter` changed, except `settle`, `tool_sound.held` and `reference_delay` and `jitter` of `[input_processing]`, which every adapter of their section shares, and `[echo_filter]`. A key set by a `AICAN_*` variable wins over the file at every reload, and the log names the variable when the file changes it.
 
 ### Authorize your tools
 
@@ -633,7 +633,7 @@ OTEL_LOGS_EXPORTER=none
 
 An error nobody expected stops the bridge, and is first written to the log with its traceback, as `stopped on an unexpected error`, so it reaches every handler of `[logging]`. With the `sentry` extra installed and `SENTRY_DSN` set, the [Sentry SDK](https://docs.sentry.io/platforms/python/) also sends every line logged at `ERROR` or above, with its traceback, as a Sentry event; `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` are read as usual.
 
-A crash outside Python, in Whisper's CTranslate2, ONNX Runtime or the CUDA driver, raises no exception: [`faulthandler`](https://docs.python.org/3/library/faulthandler.html) writes the stack of every thread to `aican.crash`, next to the log, and the next start logs it at `ERROR` as `the previous run crashed outside Python`, so it reaches the log's handlers and Sentry too; the rehearsal has its own `.crash` file.
+A crash outside Python, in Whisper's CTranslate2, ONNX Runtime or the CUDA driver, raises no exception: [`faulthandler`](https://docs.python.org/3/library/faulthandler.html) writes the stack of every thread to `aican.crash`, next to the log, and the next start logs it at `ERROR` as `the previous run crashed outside Python`, so it reaches the log's handlers and Sentry too.
 
 A bridge frozen without crashing is caught too: a task re-arms `faulthandler.dump_traceback_later` several times per `hang_after`, so a loop that stops turning for longer gets the stack of every thread written to the `.crash` file without being stopped, and logged at `WARNING` as `the bridge was blocked for over … s` once it resumes.
 
@@ -708,8 +708,6 @@ The log tells every step of a turn, timestamped to the millisecond: what was hea
 ```bash
 tail -f ~/.local/state/aican/log/aican.log
 ```
-
-`scripts/with-cuda.sh uv run aican-rehearsal` tests the voice path without Claude: it joins the server as `rehearsal` and repeats everything you say, through hearing, transcription, synthesis and interruptions, without a Claude Code session.
 
 | Symptom | Where to look |
 |---|---|
@@ -835,7 +833,7 @@ src/aican/
     rotation/      files rotated daily into gzip copies, kept a number of days (logging's TimedRotatingFileHandler)
     pid_file/      a PID file held with flock while its process runs, which tells a running process from a stale file
   configuration/   settings (pydantic-settings), languages, default instructions, and what a reloaded file changes
-  entrypoints/     aican-channel, aican-rehearsal, aican-tool-hook, aican-activity-hook, aican-claude-settings, aican-authorize, aican-sheets, aican-serve-tool, aican-reload
+  entrypoints/     aican-channel, aican-tool-hook, aican-activity-hook, aican-claude-settings, aican-authorize, aican-sheets, aican-serve-tool, aican-reload
 ```
 
 Each feature holds code shared by its abilities, and each ability is a vertical slice:
