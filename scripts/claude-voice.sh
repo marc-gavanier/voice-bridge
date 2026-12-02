@@ -3,13 +3,13 @@ set -euo pipefail
 project="$(cd "$(dirname "$0")/.." && pwd)"
 uv run --project "$project" --frozen --quiet aican-authorize
 voxtral="${AICAN_SPEECH_SYNTHESIS__OPENAI__URL:-http://127.0.0.1:8123}"
-if ! curl --silent --fail --max-time 2 "$voxtral/health" >/dev/null; then
-  echo "Waiting for Voxtral to be ready, it takes about two minutes; the voice session starts right after." >&2
-  if ! "$project/scripts/voxtral.sh" start; then
-    echo "Voxtral did not become ready, the voice session does not start: see $project/scripts/voxtral.sh logs" >&2
-    exit 1
+this_machine='^https?://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?(/.*)?$'
+if [[ "$voxtral" =~ $this_machine ]]; then
+  trap '"$project/scripts/voxtral.sh" stop' EXIT
+  if ! curl --silent --fail --max-time 2 "$voxtral/health" >/dev/null; then
+    echo "Voxtral is starting in the background, it takes about two minutes; the bridge says when the voice is ready." >&2
+    "$project/scripts/voxtral.sh" start --no-block
   fi
-  echo "Voxtral is ready." >&2
 fi
 environment_file="${XDG_CONFIG_HOME:-$HOME/.config}/aican/environment"
 environment='{}'
@@ -45,4 +45,16 @@ jq --null-input --arg project "$project" --arg pid "$$" --argjson environment "$
     }' >"$config"
 settings="${XDG_RUNTIME_DIR:-/tmp}/aican-settings.json"
 uv run --project "$project" --frozen --quiet aican-claude-settings --project "$project" >"$settings"
-exec claude --mcp-config "$config" --settings "$settings" --allowedTools mcp__voice__reply mcp__voice__end_session mcp__voice__board mcp__voice__play --dangerously-load-development-channels server:voice "$@"
+env --default-signal=INT,QUIT claude --mcp-config "$config" --settings "$settings" --allowedTools mcp__voice__reply mcp__voice__end_session mcp__voice__board mcp__voice__play --dangerously-load-development-channels server:voice "$@" <&0 &
+claude_pid=$!
+trap 'kill -INT "$claude_pid" 2>/dev/null || true' INT
+trap 'kill -TERM "$claude_pid" 2>/dev/null || true' TERM
+trap 'kill -HUP "$claude_pid" 2>/dev/null || true' HUP
+status=0
+while true; do
+  wait "$claude_pid" && status=0 || status=$?
+  if ! kill -0 "$claude_pid" 2>/dev/null; then
+    break
+  fi
+done
+exit "$status"
