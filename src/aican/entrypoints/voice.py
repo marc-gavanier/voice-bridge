@@ -790,7 +790,7 @@ def _engine_of(engine: OpenAICompatibleSpeech, settings: Settings, language: Lan
         model=synthesis.openai.model,
         voice=synthesis.openai.voice or language.voice,
         gain=synthesis.gain,
-        post_processing=FfmpegEffects(speed=settings.post_processing.speed),
+        post_processing=FfmpegEffects(speed=settings.post_processing.speed, compression=None),
         health=synthesis.openai.health,
         first_audio_timeout=synthesis.openai.first_audio_timeout,
     )
@@ -1136,7 +1136,8 @@ async def converse(
         rebuilds_out,
         _closed_at_the_end(telemetry),
         openai_speech(
-            _speech_setup(settings, language, transport.rate), FfmpegEffects(speed=settings.post_processing.speed)
+            _speech_setup(settings, language, transport.rate),
+            FfmpegEffects(speed=settings.post_processing.speed, compression=None),
         ) as engine,
         anyio.create_task_group() as tasks,
     ):
