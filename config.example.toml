@@ -65,6 +65,14 @@ first_audio_timeout = 10.0
 adapter = "ffmpeg"
 speed = 1.0
 
+[post_processing.compressor]
+enabled = false
+threshold = -20.0
+ratio = 3.0
+attack = 10.0
+release = 150.0
+makeup = 4.0
+
 [clips.source]
 adapter = "folder"
 

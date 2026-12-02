@@ -15,6 +15,7 @@ from aican.configuration.settings import (
     ClaudeCodeSettings,
     CommandSheetsSettings,
     CompletionSheetSettings,
+    CompressorSettings,
     DuckingSettings,
     EchoFilterSettings,
     FileSettings,
@@ -320,6 +321,55 @@ def test_the_extreme_speeds_are_accepted() -> None:
 
 def test_the_voice_is_post_processed_with_ffmpeg_by_default(config_file: Path) -> None:
     assert load_settings(config_file).post_processing.adapter == "ffmpeg"
+
+
+def test_the_voice_is_not_compressed_by_default(config_file: Path) -> None:
+    assert not load_settings(config_file).post_processing.compressor.enabled
+
+
+def test_the_compressor_starts_from_settings_made_for_speech() -> None:
+    assert CompressorSettings() == CompressorSettings(
+        enabled=False, threshold=-20.0, ratio=3.0, attack=10.0, release=150.0, makeup=4.0
+    )
+
+
+def test_the_compressor_comes_from_the_config_file(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + "[post_processing.compressor]\nenabled = true\nthreshold = -24.0\n", encoding="utf-8")
+    compressor = load_settings(path).post_processing.compressor
+    assert (compressor.enabled, compressor.threshold) == (True, -24.0)
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        ("threshold", -60.01),
+        ("threshold", 0.01),
+        ("ratio", 0.99),
+        ("ratio", 20.01),
+        ("attack", 0.0),
+        ("attack", 2000.01),
+        ("release", 0.0),
+        ("release", 9000.01),
+        ("makeup", -0.01),
+        ("makeup", 36.01),
+    ],
+)
+def test_a_compressor_setting_ffmpeg_would_refuse_stops_the_start(setting: str, value: float) -> None:
+    with pytest.raises(ValidationError, match=setting):
+        _ = CompressorSettings.model_validate({setting: value})
+
+
+def lowest_compressor() -> CompressorSettings:
+    return CompressorSettings(threshold=-60.0, ratio=1.0, attack=0.01, release=0.01, makeup=0.0)
+
+
+def highest_compressor() -> CompressorSettings:
+    return CompressorSettings(threshold=0.0, ratio=20.0, attack=2000.0, release=9000.0, makeup=36.0)
+
+
+def test_the_extreme_compressor_settings_are_accepted() -> None:
+    assert (lowest_compressor().makeup, highest_compressor().makeup) == (0.0, 36.0)
 
 
 def test_the_former_speed_of_the_speech_synthesis_says_what_replaced_it(tmp_path: Path) -> None:
