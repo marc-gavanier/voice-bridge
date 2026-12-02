@@ -169,6 +169,16 @@ class OrderFailed:
     at: float
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VoiceLoading:
+    pass
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VoiceReady:
+    sentences: tuple[Said, ...]
+
+
 type Event = (
     Asked
     | Voiced
@@ -196,6 +206,8 @@ type Event = (
     | Reconfigured
     | Rebuilt
     | OrderFailed
+    | VoiceLoading
+    | VoiceReady
 )
 
 
@@ -346,6 +358,26 @@ class TakeRebuilt:
     pass
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Dropped:
+    text: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SayVoiceStarting:
+    pass
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StartStartupMusic:
+    pass
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StopStartupMusic:
+    pass
+
+
 type Command = (
     Synthesize
     | CancelSynthesis
@@ -370,6 +402,10 @@ type Command = (
     | AwaitExpiry
     | SayNotification
     | TakeRebuilt
+    | Dropped
+    | SayVoiceStarting
+    | StartStartupMusic
+    | StopStartupMusic
 )
 
 
@@ -439,10 +475,17 @@ class Conversation:
     rebuilt: bool
     ordering: bool
     held_since: float | None
+    voice_ready: bool
+    loading: bool
 
 
 def new_conversation(
-    *, settle: float, hold_music_delay: float, unanswered: tuple[Said, ...], unanswered_after: float
+    *,
+    voice_ready: bool,
+    settle: float,
+    hold_music_delay: float,
+    unanswered: tuple[Said, ...],
+    unanswered_after: float,
 ) -> Conversation:
     return Conversation(
         waiting=(),
@@ -478,6 +521,8 @@ def new_conversation(
         rebuilt=False,
         ordering=False,
         held_since=None,
+        voice_ready=voice_ready,
+        loading=False,
     )
 
 
@@ -549,7 +594,7 @@ def _hold(state: Conversation, ticket: int) -> Step:
     if state.awaiting_hold != ticket:
         return state, ()
     waited = replace(state, awaiting_hold=None)
-    if state.holding:
+    if state.holding or not state.voice_ready:
         return waited, ()
     if state.hearing or state.utterances:
         return _await_hold(waited, (), after=0.0)
@@ -955,7 +1000,14 @@ def _reconfigure(state: Conversation, event: Reconfigured) -> Step:
 
 def _on_bridge(
     state: Conversation,
-    event: AgentsChanged | Interjected | Reconfigured | Rebuilt | PlaybackPaused | PlaybackResumed,
+    event: AgentsChanged
+    | Interjected
+    | Reconfigured
+    | Rebuilt
+    | PlaybackPaused
+    | PlaybackResumed
+    | VoiceLoading
+    | VoiceReady,
 ) -> Step:
     match event:
         case AgentsChanged():
@@ -968,6 +1020,8 @@ def _on_bridge(
             return replace(state, rebuilt=True), ()
         case PlaybackPaused() | PlaybackResumed():
             return _on_playback(state, event)
+        case VoiceLoading() | VoiceReady():
+            return _on_readiness(state, event)
         case _:
             assert_never(event)
 
@@ -1035,17 +1089,69 @@ def _on_program(
             assert_never(event)
 
 
+def _unready_speaker(
+    state: Conversation, event: VoiceDetected | Transcribed | SoundDismissed | SpeechStarted | SpeechEnded
+) -> Step:
+    match event:
+        case Transcribed(noise=False, text=text):
+            return state, (Dropped(text=text),)
+        case _:
+            return state, ()
+
+
+def _loading(state: Conversation) -> Step:
+    if state.voice_ready or state.loading:
+        return state, ()
+    return replace(state, loading=True), (SayVoiceStarting(), StartStartupMusic())
+
+
+def _voice_ready(state: Conversation, event: VoiceReady) -> Step:
+    if state.voice_ready:
+        return state, ()
+    ready = replace(state, voice_ready=True, loading=False)
+    if not state.loading:
+        return ready, ()
+    return _synthesize_next(replace(ready, waiting=(*event.sentences, *ready.waiting)), (StopStartupMusic(),))
+
+
+def _on_readiness(state: Conversation, event: VoiceLoading | VoiceReady) -> Step:
+    match event:
+        case VoiceLoading():
+            return _loading(state)
+        case VoiceReady():
+            return _voice_ready(state, event)
+        case _:
+            assert_never(event)
+
+
+def _from_speaker(
+    state: Conversation, event: VoiceDetected | Transcribed | SoundDismissed | SpeechStarted | SpeechEnded
+) -> Step:
+    if not state.voice_ready:
+        return _unready_speaker(state, event)
+    return _on_speaker(state, event)
+
+
 def _step(state: Conversation, event: Event) -> Step:
     match event:
         case Asked() | Voiced() | Synthesized() | SynthesisFailed():
             return _on_claude(state, event)
         case VoiceDetected() | Transcribed() | SoundDismissed() | SpeechStarted() | SpeechEnded():
-            return _on_speaker(state, event)
+            return _from_speaker(state, event)
         case SilenceLasted() | HoldLasted() | AnswerLasted() | OrderFailed():
             return _on_wait(state, event)
         case AssistantBusy() | AssistantIdle():
             return _on_activity(state, event)
-        case AgentsChanged() | Interjected() | Reconfigured() | Rebuilt() | PlaybackPaused() | PlaybackResumed():
+        case (
+            AgentsChanged()
+            | Interjected()
+            | Reconfigured()
+            | Rebuilt()
+            | PlaybackPaused()
+            | PlaybackResumed()
+            | VoiceLoading()
+            | VoiceReady()
+        ):
             return _on_bridge(state, event)
         case CutAsked() | NotificationAsked() | NotificationVoiced() | NotificationUnvoiced() | NotificationExpired():
             return _on_program(state, event)

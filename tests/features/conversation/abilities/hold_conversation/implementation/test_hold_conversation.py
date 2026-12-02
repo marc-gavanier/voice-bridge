@@ -14,6 +14,7 @@ from aican.features.conversation.abilities.hold_conversation.domain.ports import
     Acknowledgement,
     Voice,
     VoiceLostWarning,
+    VoiceStartingNotice,
 )
 from aican.features.conversation.abilities.hold_conversation.implementation.hold_conversation import (
     Mouth,
@@ -35,6 +36,8 @@ from aican.features.conversation.domain.turn_taking import (
     SpeechEnded,
     Transcribed,
     VoiceDetected,
+    VoiceLoading,
+    VoiceReady,
 )
 from aican.features.conversation.domain.turn_trace import (
     Acknowledged,
@@ -110,12 +113,14 @@ async def notification_voiced(sentence: str) -> bytes | None:
 @dataclass(frozen=True)
 class FakeMusic:
     played: MemoryObjectSendStream[bytes]
+    sound: bytes = MUSIC
+    fading: bytes = FADE
 
     async def __call__(self) -> None:
-        self.played.send_nowait(MUSIC)
+        self.played.send_nowait(self.sound)
 
     def fade(self) -> None:
-        self.played.send_nowait(FADE)
+        self.played.send_nowait(self.fading)
 
 
 @dataclass(frozen=True)
@@ -152,6 +157,19 @@ def warned() -> tuple[str, bytes] | None:
 
 
 def no_warning_ready() -> tuple[str, bytes] | None:
+    return None
+
+
+STARTING_CLIP = b"\x0b\x00" * 480
+STARTUP_MUSIC = b"\x0c\x00" * 480
+STARTUP_FADE = b"\x0d\x00" * 48
+
+
+def starting_noticed() -> tuple[str, bytes] | None:
+    return ("The voice is starting.", STARTING_CLIP)
+
+
+def no_starting_notice() -> tuple[str, bytes] | None:
     return None
 
 
@@ -202,10 +220,14 @@ async def hanging_after_a_piece(sentence: str, hear: Hear) -> bool:
 class Voices:
     voice: Voice = voiced
     warning: VoiceLostWarning = no_warning_ready
+    ready: bool = True
+    starting: VoiceStartingNotice = starting_noticed
 
 
 SPOKEN = Voices()
 WARNED = Voices(warning=warned)
+LOADING = Voices(ready=False)
+LOADING_UNRECORDED = Voices(ready=False, starting=no_starting_notice)
 
 
 NOT_RUNNING = "Player is not running"
@@ -299,6 +321,9 @@ async def talking(
         news=NEWS,
         notification_voice=notification_voiced,
         orders=FakeOrders(ran),
+        voice_ready=voices.ready,
+        voice_starting=voices.starting,
+        startup_music=FakeMusic(played=played_in, sound=STARTUP_MUSIC, fading=STARTUP_FADE) if music else None,
     )
     emit = say.clone()
     async with (
@@ -920,3 +945,49 @@ async def played_after_the_rebuilds_end() -> bytes:
 
 async def test_a_rebuild_after_the_rebuilds_ended_keeps_the_running_voice() -> None:
     assert await played_after_the_rebuilds_end() == SOUND
+
+
+async def test_the_notice_that_the_voice_is_starting_is_said_aloud() -> None:
+    async with talking(voices=LOADING) as talk:
+        await talk.say.send(VoiceLoading())
+        said = await talk.said.receive()
+    assert said == ("The voice is starting.", 0.0)
+
+
+async def test_the_startup_music_plays_after_the_notice_that_the_voice_is_starting() -> None:
+    async with talking(voices=LOADING) as talk:
+        await talk.say.send(VoiceLoading())
+        played = [await talk.played.receive(), await talk.played.receive()]
+    assert played == [STARTING_CLIP, STARTUP_MUSIC]
+
+
+async def test_the_startup_music_plays_alone_before_any_notice_is_recorded() -> None:
+    async with talking(voices=LOADING_UNRECORDED) as talk:
+        await talk.say.send(VoiceLoading())
+        played = await talk.played.receive()
+    assert played == STARTUP_MUSIC
+
+
+async def test_the_startup_music_fades_once_the_voice_is_ready() -> None:
+    async with talking(voices=LOADING_UNRECORDED) as talk:
+        await talk.say.send(VoiceLoading())
+        _ = await talk.played.receive()
+        await talk.say.send(VoiceReady(sentences=()))
+        played = await talk.played.receive()
+    assert played == STARTUP_FADE
+
+
+async def test_without_a_startup_music_the_voice_ready_plays_nothing_more() -> None:
+    async with talking(voices=LOADING_UNRECORDED, music=False) as talk:
+        await talk.say.send(VoiceLoading())
+        await talk.say.send(VoiceReady(sentences=("Ready to start.",)))
+        played = await talk.played.receive()
+    assert played == SOUND
+
+
+async def test_words_heard_before_the_voice_is_ready_are_dropped_without_an_acknowledgement() -> None:
+    async with talking(voices=LOADING) as talk:
+        await talk.say.send(plain_words("Where are we?", at=LATER))
+        await talk.say.send(VoiceLoading())
+        said = await talk.said.receive()
+    assert said == ("The voice is starting.", 0.0)

@@ -1646,3 +1646,88 @@ Feature: Turn taking
       And the bridge rebuilt its voice
       When the speaker makes a sound too short to be heard
       Then the bridge does not take the rebuilt voice again
+
+  Rule: Nothing the speaker says is taken until the voice is ready
+    The bridge starts with Claude Code, before the speech server can speak, so that the session
+    does not wait for it to load. Until the voice is ready, no reply could be voiced: what the
+    speaker says is dropped, neither forwarded to the assistant nor run as an order, and their
+    voice cuts nothing.
+
+    Scenario: Words said while the voice loads are dropped
+      Given the voice is loading
+      When the speaker says "Where are we?"
+      Then the bridge drops "Where are we?"
+
+    Scenario: Words said while the voice loads never reach the assistant
+      Given the voice is loading
+      When the speaker says "Where are we?"
+      Then the assistant hears nothing yet
+
+    Scenario: An order said while the voice loads is not run
+      Given the voice is loading
+      When the speaker gives the order "pause the music" without a name
+      Then the bridge drops "pause the music"
+
+    Scenario: A noise while the voice loads is not dropped as words
+      Given the voice is loading
+      When the speaker only makes a noise
+      Then nothing happens
+
+    Scenario: The speaker's voice while the voice loads cuts nothing
+      Given the voice is loading
+      When the speaker starts talking
+      Then nothing happens
+
+    Scenario: Words said once the voice is ready reach the assistant
+      Given the voice is loading
+      And the voice became ready
+      And the speaker said "Where are we?"
+      When the speaker stays silent
+      Then the assistant hears "Where are we?"
+
+  Rule: While the voice loads, the bridge says so and plays its startup music
+    The speech server takes about two minutes to load. A clip recorded at an earlier start says
+    that the voice is starting, then a startup music, unlike the hold music, plays until the voice
+    is ready; the hold music waits for it. Once ready, the bridge says so with the voice itself.
+
+    Scenario: The bridge says that the voice is starting
+      Given the bridge started before the voice
+      When the voice is found loading
+      Then the bridge says that the voice is starting
+
+    Scenario: The startup music plays after the notice
+      Given the bridge started before the voice
+      When the voice is found loading
+      Then the startup music starts after the notice
+
+    Scenario: A voice found loading again says nothing more
+      Given the voice is loading
+      When the voice is found loading
+      Then nothing happens
+
+    Scenario: The hold music waits for the voice
+      Given the voice is loading
+      And the assistant told the bridge it works
+      When the wait goes on
+      Then the hold music does not start
+
+    Scenario: The startup music stops once the voice is ready
+      Given the voice is loading
+      When the voice becomes ready
+      Then the startup music stops
+
+    Scenario: The bridge says it is ready once the voice is
+      Given the voice is loading
+      When the voice becomes ready
+      Then the assistant starts saying "Ready to start."
+
+    Scenario: A voice ready at once says nothing of its readiness
+      Given the bridge started before the voice
+      When the voice becomes ready
+      Then nothing happens
+
+    Scenario: A voice ready again changes nothing
+      Given the voice is loading
+      And the voice became ready
+      When the voice becomes ready
+      Then nothing happens

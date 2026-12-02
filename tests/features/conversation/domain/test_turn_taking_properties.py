@@ -54,6 +54,8 @@ from aican.features.conversation.domain.turn_taking import (
     Transcribed,
     Voiced,
     VoiceDetected,
+    VoiceLoading,
+    VoiceReady,
     new_conversation,
     step,
     unspoken,
@@ -102,22 +104,32 @@ EVENTS: st.SearchStrategy[Event] = st.one_of(
     st.builds(Reconfigured, settle=MOMENTS, hold_music_delay=MOMENTS, unanswered_after=MOMENTS),
     st.builds(Rebuilt),
     st.builds(OrderFailed, text=st.text(), reason=st.text(min_size=1), at=MOMENTS),
+    st.builds(VoiceLoading),
+    st.builds(VoiceReady, sentences=st.lists(st.text(min_size=1), max_size=2).map(tuple)),
 )
 RECONFIGURATIONS = st.builds(Reconfigured, settle=MOMENTS, hold_music_delay=MOMENTS, unanswered_after=MOMENTS)
 START = new_conversation(
-    unanswered=("Claude Code does not answer.",), settle=0.0, hold_music_delay=0.0, unanswered_after=0.0
+    voice_ready=True,
+    unanswered=("Claude Code does not answer.",),
+    settle=0.0,
+    hold_music_delay=0.0,
+    unanswered_after=0.0,
 )
 FLAGS = [field.name for field in fields(Conversation) if field.type is bool]
 
 
-def commands_of(events: list[Event]) -> tuple[Command, ...]:
+def commands_from(start: Conversation, events: list[Event]) -> tuple[Command, ...]:
     def advance(
         history: tuple[Conversation, tuple[Command, ...]], event: Event
     ) -> tuple[Conversation, tuple[Command, ...]]:
         state, commands = step(history[0], event)
         return state, (*history[1], *commands)
 
-    return reduce(advance, events, (START, ()))[1]
+    return reduce(advance, events, (start, ()))[1]
+
+
+def commands_of(events: list[Event]) -> tuple[Command, ...]:
+    return commands_from(START, events)
 
 
 def reused_tickets(commands: tuple[Command, ...]) -> list[int]:
@@ -157,7 +169,7 @@ def wait_tickets(commands: tuple[Command, ...]) -> list[int]:
 
 
 def test_the_flags_of_the_conversation_are_its_boolean_fields() -> None:
-    assert len(FLAGS) == 12
+    assert len(FLAGS) == 14
 
 
 @given(st.lists(EVENTS, max_size=50))
@@ -412,3 +424,19 @@ def left_waiting_while_quiet(events: list[Event]) -> list[Conversation]:
 @given(st.lists(EVENTS, max_size=50))
 def test_a_rebuilt_voice_never_waits_while_the_conversation_is_quiet(events: list[Event]) -> None:
     assert left_waiting_while_quiet(events) == []
+
+
+UNREADY = replace(START, voice_ready=False)
+
+
+def heard_and_taken(commands: tuple[Command, ...]) -> list[Command]:
+    return [
+        command
+        for command in commands
+        if isinstance(command, RunOrder) or (isinstance(command, Forward) and command.failure is None)
+    ]
+
+
+@given(st.lists(EVENTS.filter(lambda event: not isinstance(event, VoiceReady)), max_size=50))
+def test_nothing_heard_is_taken_before_the_voice_is_ready(events: list[Event]) -> None:
+    assert heard_and_taken(commands_from(UNREADY, events)) == []
