@@ -24,6 +24,9 @@ class Announcements:
     def voice_lost(self) -> tuple[str, bytes] | None:
         return self._clip(self.wording.voice_lost)
 
+    def voice_starting(self) -> tuple[str, bytes] | None:
+        return self._clip(self.wording.voice_starting)
+
     def _clip(self, sentence: str) -> tuple[str, bytes] | None:
         pcm = self.clips.get(sentence)
         return None if pcm is None else (sentence, pcm)

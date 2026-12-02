@@ -509,7 +509,10 @@ def _interpreting(understanding: Understanding) -> Interpreter:
 def _wording(language: LanguagePack) -> Wording:
     announcements = language.announcements
     return Wording(
-        at_work=announcements.at_work, many_at_work=announcements.many_at_work, voice_lost=language.voice_lost
+        at_work=announcements.at_work,
+        many_at_work=announcements.many_at_work,
+        voice_lost=language.voice_lost,
+        voice_starting=language.voice_starting,
     )
 
 
