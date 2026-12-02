@@ -544,6 +544,16 @@ class HoldMusicSettings(Section):
             "opened again at each hold. Without it, no music plays."
         ),
     )
+    startup_source: AudioSourceSettings | None = Field(
+        default=None,
+        description=(
+            "Where the music played while the speech server is still loading comes from, with the same choices "
+            "as `source`; pick a sound unlike the hold music, so that a slow start is not mistaken for the "
+            "assistant at work. It plays at the volume and fades of the hold music, after the recorded notice "
+            "that the voice is starting, and stops once the voice is ready. Without it, nothing plays after the "
+            "notice."
+        ),
+    )
 
 
 class PipeWireSettings(Section):
