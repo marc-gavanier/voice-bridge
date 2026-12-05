@@ -733,10 +733,7 @@ class ClaudeCodeSettings(Section):
 class AssistantSettings(Section):
     adapter: Literal["claude_code"] = Field(
         default="claude_code",
-        description=(
-            "The assistant the bridge talks to; Claude Code is the only adapter, and the rehearsal "
-            "answers with its own echo whatever this says."
-        ),
+        description="The assistant the bridge talks to; Claude Code is the only adapter.",
     )
     claude_code: ClaudeCodeSettings = Field(
         default=ClaudeCodeSettings(),
@@ -1380,8 +1377,7 @@ class Settings(BaseSettings):
         default=None,
         description=(
             "Where the bridge's log goes, its levels and its format, in the standard library's "
-            "`dictConfig` schema. Without it, the log goes to stderr and to `log_file`. The rehearsal keeps "
-            "its own files."
+            "`dictConfig` schema. Without it, the log goes to stderr and to `log_file`."
         ),
     )
     telemetry: TelemetrySettings = Field(

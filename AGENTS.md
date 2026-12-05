@@ -59,7 +59,6 @@ What each gate holds:
 
 ## Trying a change for real
 
-- `scripts/with-cuda.sh uv run aican-rehearsal` repeats everything said on the server, through hearing, transcription, synthesis and interruptions, without a Claude Code session.
 - `[recording]` with `adapter = "files"` keeps what the bridge hears and what it sends as WAV takes on one clock, under `~/.local/state/aican/recordings/`, to hear a turn again or measure its echo ([ADR-053](docs/decisions/ADR-053-the-audio-heard-and-played-is-kept-by-a-sink-the-settings-plug-in.md)).
 - The bridge logs to `~/.local/state/aican/log/aican.log`: what was heard, forwarded and spoken. The README's [Diagnose](README.md#diagnose) section maps symptoms to log lines.
 - Without an OTLP endpoint, the traces and metrics of each turn, and an event for each utterance forwarded and each acknowledgement played, are written as OTLP JSON Lines to `~/.local/state/aican/telemetry/`, rotated daily ([ADR-020](docs/decisions/ADR-020-traces-and-metrics-kept-in-local-files-by-default.md), [ADR-024](docs/decisions/ADR-024-files-rotated-daily-and-kept-for-a-bounded-number-of-days.md)); the README's [Read the traces and metrics](README.md#read-the-traces-and-metrics) section gives the median of each step. The bridge only emits events: anything built from them, such as a corpus of what was said, belongs to a tool outside it.
