@@ -7,6 +7,158 @@ exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for 
 exclude-newer-span = "P10D"
 
 [[package]]
+name = "aican"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "anyio" },
+    { name = "av" },
+    { name = "dbus-fast" },
+    { name = "faster-whisper" },
+    { name = "hassil" },
+    { name = "home-assistant-intents" },
+    { name = "httpx" },
+    { name = "huggingface-hub" },
+    { name = "mcp" },
+    { name = "mcp-types" },
+    { name = "numpy" },
+    { name = "onnxruntime" },
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-exporter-otlp-json-file" },
+    { name = "opentelemetry-sdk" },
+    { name = "platformdirs" },
+    { name = "pooch" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "pymumble-rev" },
+    { name = "rapidfuzz" },
+    { name = "soxr" },
+    { name = "stamina" },
+    { name = "tokenizers" },
+    { name = "transformers" },
+]
+
+[package.optional-dependencies]
+cuda = [
+    { name = "nvidia-cublas-cu12" },
+    { name = "nvidia-cudnn-cu12" },
+]
+livekit = [
+    { name = "livekit" },
+    { name = "pyroomacoustics" },
+]
+otel = [
+    { name = "opentelemetry-distro" },
+    { name = "opentelemetry-exporter-otlp" },
+    { name = "opentelemetry-exporter-prometheus" },
+    { name = "opentelemetry-instrumentation-logging" },
+    { name = "opentelemetry-instrumentation-system-metrics" },
+]
+sentry = [
+    { name = "sentry-sdk" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "alint" },
+    { name = "ast-grep-cli" },
+    { name = "basedpyright" },
+    { name = "commitizen" },
+    { name = "deptry" },
+    { name = "grimp" },
+    { name = "hypothesis" },
+    { name = "import-linter" },
+    { name = "json-schema-for-humans" },
+    { name = "livekit" },
+    { name = "mutmut" },
+    { name = "pre-commit-hooks" },
+    { name = "prek" },
+    { name = "pydeps" },
+    { name = "pyroomacoustics" },
+    { name = "pytest" },
+    { name = "pytest-bdd" },
+    { name = "pytest-cov" },
+    { name = "pytest-timeout" },
+    { name = "ruff" },
+    { name = "sentry-sdk" },
+    { name = "shellcheck-py" },
+    { name = "typos" },
+    { name = "validate-pyproject", extra = ["all"] },
+    { name = "validate-pyproject-schema-store" },
+    { name = "zizmor" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio", specifier = ">=4.15.1" },
+    { name = "av", specifier = ">=19.0.2" },
+    { name = "dbus-fast", specifier = ">=5.2.0" },
+    { name = "faster-whisper" },
+    { name = "hassil", specifier = ">=3.12.1" },
+    { name = "home-assistant-intents", specifier = ">=2026.10.27" },
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "huggingface-hub", specifier = ">=2.4.0" },
+    { name = "livekit", marker = "extra == 'livekit'", specifier = ">=1.3.0" },
+    { name = "mcp", specifier = ">=2.3.0" },
+    { name = "mcp-types", specifier = ">=2.3.0" },
+    { name = "numpy", specifier = ">=2.4.6" },
+    { name = "nvidia-cublas-cu12", marker = "extra == 'cuda'" },
+    { name = "nvidia-cudnn-cu12", marker = "extra == 'cuda'" },
+    { name = "onnxruntime", specifier = ">=1.26.0" },
+    { name = "opentelemetry-api", specifier = ">=1.45.2" },
+    { name = "opentelemetry-distro", marker = "extra == 'otel'", specifier = ">=0.66b2" },
+    { name = "opentelemetry-exporter-otlp", marker = "extra == 'otel'", specifier = ">=1.45.2" },
+    { name = "opentelemetry-exporter-otlp-json-file", specifier = ">=0.66b2" },
+    { name = "opentelemetry-exporter-prometheus", marker = "extra == 'otel'", specifier = ">=0.66b2" },
+    { name = "opentelemetry-instrumentation-logging", marker = "extra == 'otel'", specifier = ">=0.66b2" },
+    { name = "opentelemetry-instrumentation-system-metrics", marker = "extra == 'otel'", specifier = ">=0.66b2" },
+    { name = "opentelemetry-sdk", specifier = ">=1.45.2" },
+    { name = "platformdirs", specifier = ">=4.14.0" },
+    { name = "pooch", specifier = ">=1.9.0" },
+    { name = "pydantic", specifier = ">=2.14.2" },
+    { name = "pydantic-settings", specifier = ">=2.16.2" },
+    { name = "pymumble-rev", specifier = "==0.1.0" },
+    { name = "pyroomacoustics", marker = "extra == 'livekit'", specifier = ">=0.10.1" },
+    { name = "rapidfuzz", specifier = ">=3.14.6" },
+    { name = "sentry-sdk", marker = "extra == 'sentry'", specifier = ">=2.73.0" },
+    { name = "soxr", specifier = ">=1.1.0" },
+    { name = "stamina", specifier = ">=26.1.0" },
+    { name = "tokenizers", specifier = ">=0.23.3" },
+    { name = "transformers", specifier = ">=5.22.2" },
+]
+provides-extras = ["cuda", "otel", "sentry", "livekit"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "alint", specifier = ">=0.20.1" },
+    { name = "ast-grep-cli", specifier = ">=0.51.3" },
+    { name = "basedpyright", specifier = ">=1.40.2" },
+    { name = "commitizen", specifier = ">=4.19.3" },
+    { name = "deptry", specifier = ">=0.25.1" },
+    { name = "grimp", specifier = ">=3.18" },
+    { name = "hypothesis", specifier = ">=6.170.14" },
+    { name = "import-linter", specifier = ">=2.15" },
+    { name = "json-schema-for-humans", specifier = ">=1.5.1" },
+    { name = "livekit", specifier = ">=1.3.0" },
+    { name = "mutmut", specifier = ">=3.8.1" },
+    { name = "pre-commit-hooks", specifier = ">=6.0.0" },
+    { name = "prek", specifier = ">=0.5.9" },
+    { name = "pydeps", specifier = ">=3.0.9" },
+    { name = "pyroomacoustics", specifier = ">=0.10.1" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "pytest-bdd", specifier = ">=9.0.1" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
+    { name = "pytest-timeout", specifier = ">=2.4.0" },
+    { name = "ruff", specifier = ">=0.17.3" },
+    { name = "sentry-sdk", specifier = ">=2.73.0" },
+    { name = "shellcheck-py", specifier = ">=0.11.0.1" },
+    { name = "typos", specifier = ">=1.51.1" },
+    { name = "validate-pyproject", extras = ["all"], specifier = ">=0.27" },
+    { name = "validate-pyproject-schema-store", specifier = ">=2026.10.30" },
+    { name = "zizmor", specifier = ">=1.31.1" },
+]
+
+[[package]]
 name = "aiofiles"
 version = "25.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -532,11 +684,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.2.12"
+version = "4.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/52/aa/8ccff8da9a27e089727fcffd3c5b61708383217e47eb1e1b8af37b1dd166/filelock-4.2.12.tar.gz", hash = "sha256:7e7da24d3ac39268b0f156e56870001de44886318f092f9d851e692f7114d6dd", size = 680837, upload-time = "2026-11-18T01:20:03.951Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/bf/a895b0b8e83d0a64d134f658e393e83998abfc22bbb8b58181ce55268706/filelock-4.3.0.tar.gz", hash = "sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1", size = 742199, upload-time = "2026-11-22T02:15:03.187Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8a/c9/eb6b6528c7edb958d4c24ac47a8b94113d9de36e4cfc6eecd599b1a4f349/filelock-4.2.12-py3-none-any.whl", hash = "sha256:21decfec02f116ed4c954433cdb31f28c3b346b784543177b6d7059da2702ee9", size = 222442, upload-time = "2026-11-18T01:20:02.439Z" },
+    { url = "https://files.pythonhosted.org/packages/68/66/870b527908a06c7ec0e91239bd2c4d0bb22921efd4f915428b4e47d461a6/filelock-4.3.0-py3-none-any.whl", hash = "sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979", size = 244553, upload-time = "2026-11-22T02:15:01.667Z" },
 ]
 
 [[package]]
@@ -2639,158 +2791,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f1/4f/8246c818732a175a0eb19ef8e1cf8e8e1528959291bdc3c4eb7803fc5ea2/validate_pyproject_schema_store-2026.11.19.tar.gz", hash = "sha256:a90bea30ccc7d3f704fd1f59ed6519bfa477b6d67a15ae74728a58f5bda85c79", size = 255628, upload-time = "2026-11-19T17:19:58.079Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d3/c4/5b04b5f375ad4deab957841e8cd33b797d9c9043fc670090b5c16308cc94/validate_pyproject_schema_store-2026.11.19-py3-none-any.whl", hash = "sha256:749df5a6de33a295924e03e6ceadc7de655a71a4b80165e6371cae2f9612b38e", size = 261589, upload-time = "2026-11-19T17:19:56.544Z" },
-]
-
-[[package]]
-name = "aican"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "anyio" },
-    { name = "av" },
-    { name = "dbus-fast" },
-    { name = "faster-whisper" },
-    { name = "hassil" },
-    { name = "home-assistant-intents" },
-    { name = "httpx" },
-    { name = "huggingface-hub" },
-    { name = "mcp" },
-    { name = "mcp-types" },
-    { name = "numpy" },
-    { name = "onnxruntime" },
-    { name = "opentelemetry-api" },
-    { name = "opentelemetry-exporter-otlp-json-file" },
-    { name = "opentelemetry-sdk" },
-    { name = "platformdirs" },
-    { name = "pooch" },
-    { name = "pydantic" },
-    { name = "pydantic-settings" },
-    { name = "pymumble-rev" },
-    { name = "rapidfuzz" },
-    { name = "soxr" },
-    { name = "stamina" },
-    { name = "tokenizers" },
-    { name = "transformers" },
-]
-
-[package.optional-dependencies]
-cuda = [
-    { name = "nvidia-cublas-cu12" },
-    { name = "nvidia-cudnn-cu12" },
-]
-livekit = [
-    { name = "livekit" },
-    { name = "pyroomacoustics" },
-]
-otel = [
-    { name = "opentelemetry-distro" },
-    { name = "opentelemetry-exporter-otlp" },
-    { name = "opentelemetry-exporter-prometheus" },
-    { name = "opentelemetry-instrumentation-logging" },
-    { name = "opentelemetry-instrumentation-system-metrics" },
-]
-sentry = [
-    { name = "sentry-sdk" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "alint" },
-    { name = "ast-grep-cli" },
-    { name = "basedpyright" },
-    { name = "commitizen" },
-    { name = "deptry" },
-    { name = "grimp" },
-    { name = "hypothesis" },
-    { name = "import-linter" },
-    { name = "json-schema-for-humans" },
-    { name = "livekit" },
-    { name = "mutmut" },
-    { name = "pre-commit-hooks" },
-    { name = "prek" },
-    { name = "pydeps" },
-    { name = "pyroomacoustics" },
-    { name = "pytest" },
-    { name = "pytest-bdd" },
-    { name = "pytest-cov" },
-    { name = "pytest-timeout" },
-    { name = "ruff" },
-    { name = "sentry-sdk" },
-    { name = "shellcheck-py" },
-    { name = "typos" },
-    { name = "validate-pyproject", extra = ["all"] },
-    { name = "validate-pyproject-schema-store" },
-    { name = "zizmor" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anyio", specifier = ">=4.15.1" },
-    { name = "av", specifier = ">=19.0.2" },
-    { name = "dbus-fast", specifier = ">=5.2.0" },
-    { name = "faster-whisper" },
-    { name = "hassil", specifier = ">=3.12.1" },
-    { name = "home-assistant-intents", specifier = ">=2026.10.27" },
-    { name = "httpx", specifier = ">=0.28.1" },
-    { name = "huggingface-hub", specifier = ">=2.4.0" },
-    { name = "livekit", marker = "extra == 'livekit'", specifier = ">=1.3.0" },
-    { name = "mcp", specifier = ">=2.3.0" },
-    { name = "mcp-types", specifier = ">=2.3.0" },
-    { name = "numpy", specifier = ">=2.4.6" },
-    { name = "nvidia-cublas-cu12", marker = "extra == 'cuda'" },
-    { name = "nvidia-cudnn-cu12", marker = "extra == 'cuda'" },
-    { name = "onnxruntime", specifier = ">=1.26.0" },
-    { name = "opentelemetry-api", specifier = ">=1.45.2" },
-    { name = "opentelemetry-distro", marker = "extra == 'otel'", specifier = ">=0.66b2" },
-    { name = "opentelemetry-exporter-otlp", marker = "extra == 'otel'", specifier = ">=1.45.2" },
-    { name = "opentelemetry-exporter-otlp-json-file", specifier = ">=0.66b2" },
-    { name = "opentelemetry-exporter-prometheus", marker = "extra == 'otel'", specifier = ">=0.66b2" },
-    { name = "opentelemetry-instrumentation-logging", marker = "extra == 'otel'", specifier = ">=0.66b2" },
-    { name = "opentelemetry-instrumentation-system-metrics", marker = "extra == 'otel'", specifier = ">=0.66b2" },
-    { name = "opentelemetry-sdk", specifier = ">=1.45.2" },
-    { name = "platformdirs", specifier = ">=4.14.0" },
-    { name = "pooch", specifier = ">=1.9.0" },
-    { name = "pydantic", specifier = ">=2.14.2" },
-    { name = "pydantic-settings", specifier = ">=2.16.2" },
-    { name = "pymumble-rev", specifier = "==0.1.0" },
-    { name = "pyroomacoustics", marker = "extra == 'livekit'", specifier = ">=0.10.1" },
-    { name = "rapidfuzz", specifier = ">=3.14.6" },
-    { name = "sentry-sdk", marker = "extra == 'sentry'", specifier = ">=2.73.0" },
-    { name = "soxr", specifier = ">=1.1.0" },
-    { name = "stamina", specifier = ">=26.1.0" },
-    { name = "tokenizers", specifier = ">=0.23.3" },
-    { name = "transformers", specifier = ">=5.22.2" },
-]
-provides-extras = ["cuda", "otel", "sentry", "livekit"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "alint", specifier = ">=0.20.1" },
-    { name = "ast-grep-cli", specifier = ">=0.51.3" },
-    { name = "basedpyright", specifier = ">=1.40.2" },
-    { name = "commitizen", specifier = ">=4.19.3" },
-    { name = "deptry", specifier = ">=0.25.1" },
-    { name = "grimp", specifier = ">=3.18" },
-    { name = "hypothesis", specifier = ">=6.170.14" },
-    { name = "import-linter", specifier = ">=2.15" },
-    { name = "json-schema-for-humans", specifier = ">=1.5.1" },
-    { name = "livekit", specifier = ">=1.3.0" },
-    { name = "mutmut", specifier = ">=3.8.1" },
-    { name = "pre-commit-hooks", specifier = ">=6.0.0" },
-    { name = "prek", specifier = ">=0.5.9" },
-    { name = "pydeps", specifier = ">=3.0.9" },
-    { name = "pyroomacoustics", specifier = ">=0.10.1" },
-    { name = "pytest", specifier = ">=9.2.0" },
-    { name = "pytest-bdd", specifier = ">=9.0.1" },
-    { name = "pytest-cov", specifier = ">=7.1.0" },
-    { name = "pytest-timeout", specifier = ">=2.4.0" },
-    { name = "ruff", specifier = ">=0.17.3" },
-    { name = "sentry-sdk", specifier = ">=2.73.0" },
-    { name = "shellcheck-py", specifier = ">=0.11.0.1" },
-    { name = "typos", specifier = ">=1.51.1" },
-    { name = "validate-pyproject", extras = ["all"], specifier = ">=0.27" },
-    { name = "validate-pyproject-schema-store", specifier = ">=2026.10.30" },
-    { name = "zizmor", specifier = ">=1.31.1" },
 ]
 
 [[package]]
