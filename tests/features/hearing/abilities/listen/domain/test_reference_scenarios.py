@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from voice_bridge.features.hearing.abilities.listen.domain.reference import (
+from aican.features.hearing.abilities.listen.domain.reference import (
     NOTHING_PLAYED,
     Alignment,
     Recent,

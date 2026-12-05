@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from voice_bridge.entrypoints.logs import run_logged
+from aican.entrypoints.logs import run_logged
 
 
 async def failing(message: str) -> None:
@@ -10,7 +10,7 @@ async def failing(message: str) -> None:
 
 
 async def succeeding(message: str) -> None:
-    logging.getLogger("voice_bridge.test").info(message)
+    logging.getLogger("aican.test").info(message)
 
 
 def logged(caplog: pytest.LogCaptureFixture) -> list[tuple[str, bool]]:

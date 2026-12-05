@@ -3,11 +3,11 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.abilities.serve_tools.domain.one_instance import Presence
-from voice_bridge.features.control.abilities.serve_tools.implementation.one_instance import OneInstance, uri_of
-from voice_bridge.features.control.domain.action import Action, DbusMethod, ProgramLaunch
-from voice_bridge.features.control.domain.calls import MethodCall, PropertyRead, PropertyWrite
-from voice_bridge.features.control.domain.ports import Done, Failed, Outcome
+from aican.features.control.abilities.serve_tools.domain.one_instance import Presence
+from aican.features.control.abilities.serve_tools.implementation.one_instance import OneInstance, uri_of
+from aican.features.control.domain.action import Action, DbusMethod, ProgramLaunch
+from aican.features.control.domain.calls import MethodCall, PropertyRead, PropertyWrite
+from aican.features.control.domain.ports import Done, Failed, Outcome
 
 pytestmark = pytest.mark.anyio
 

@@ -8,9 +8,9 @@ import pytest
 from dbus_fast import Message, MessageType
 from dbus_fast.aio import MessageBus
 
-from voice_bridge.features.control.abilities.serve_tools.domain.one_instance import Presence
-from voice_bridge.features.control.abilities.serve_tools.implementation.bus_names import BusNames
-from voice_bridge.features.control.domain.ports import Done, Failed
+from aican.features.control.abilities.serve_tools.domain.one_instance import Presence
+from aican.features.control.abilities.serve_tools.implementation.bus_names import BusNames
+from aican.features.control.domain.ports import Done, Failed
 
 pytestmark = pytest.mark.anyio
 

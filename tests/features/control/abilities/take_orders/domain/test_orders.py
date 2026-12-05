@@ -1,6 +1,6 @@
 from typing import Final
 
-from voice_bridge.features.control.abilities.take_orders.domain.orders import (
+from aican.features.control.abilities.take_orders.domain.orders import (
     LONGEST_SENTENCE,
     NothingToSay,
     Notification,

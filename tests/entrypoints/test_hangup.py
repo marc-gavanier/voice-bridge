@@ -8,15 +8,15 @@ import anyio
 import pytest
 from anyio.streams.memory import MemoryObjectSendStream
 
-from voice_bridge.configuration.reload import Loaded, read_settings
-from voice_bridge.configuration.settings import Settings
-from voice_bridge.entrypoints.hangup import reload_on
+from aican.configuration.reload import Loaded, read_settings
+from aican.configuration.settings import Settings
+from aican.entrypoints.hangup import reload_on
 
 MUMBLE: Final = """
 [transport.mumble]
 host = "voice.example.org"
 password = "secret"
-server_certificate = "/etc/voice-bridge/server.pem"
+server_certificate = "/etc/aican/server.pem"
 speaker_certificate_hash = "6f0b58787b96ff978ba512c74a1c3ca4aabab441"
 """
 SETTLE: Final = "[end_of_turn]\nsettle = 2.0\n"
@@ -145,9 +145,9 @@ async def test_the_settings_that_need_a_restart_are_logged(tmp_path: Path, logs:
 
 @pytest.mark.anyio
 async def test_a_setting_the_environment_holds_is_logged(tmp_path: Path, logs: pytest.LogCaptureFixture) -> None:
-    await logged_after(tmp_path / "config.toml", SETTLE, environ={"VOICE_BRIDGE_END_OF_TURN__SETTLE": "1.0"})
+    await logged_after(tmp_path / "config.toml", SETTLE, environ={"AICAN_END_OF_TURN__SETTLE": "1.0"})
     assert (
-        "settings reloaded: end_of_turn.settle is set by VOICE_BRIDGE_END_OF_TURN__SETTLE, "
+        "settings reloaded: end_of_turn.settle is set by AICAN_END_OF_TURN__SETTLE, "
         "which wins over the file and keeps it until a restart"
     ) in logs.text
 

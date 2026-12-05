@@ -1,6 +1,6 @@
 import pytest
 
-from voice_bridge.features.understanding.domain.meaning import RANKED, Meaning, Route, meaning_of, refused
+from aican.features.understanding.domain.meaning import RANKED, Meaning, Route, meaning_of, refused
 
 ROUTES = (
     Route(name="stop", threshold=0.75, stops=True, answers=False),

@@ -1,8 +1,8 @@
 import gzip
 from pathlib import Path
 
-from voice_bridge.libraries.rotation.daily import DailyFile
-from voice_bridge.libraries.rotation.text import RotatingText
+from aican.libraries.rotation.daily import DailyFile
+from aican.libraries.rotation.text import RotatingText
 
 
 def opened(path: Path) -> RotatingText:

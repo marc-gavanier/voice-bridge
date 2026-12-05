@@ -5,7 +5,7 @@ from functools import reduce
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.conversation.domain.turn_taking import (
+from aican.features.conversation.domain.turn_taking import (
     ANNOUNCED_FROM,
     AgentsChanged,
     Announce,

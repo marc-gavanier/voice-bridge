@@ -1,7 +1,7 @@
 from dataclasses import replace
 from typing import Final
 
-from voice_bridge.features.control.abilities.serve_tools.domain.one_instance import (
+from aican.features.control.abilities.serve_tools.domain.one_instance import (
     ALREADY_RUNNING,
     LAUNCHING,
     Opening,
@@ -10,8 +10,8 @@ from voice_bridge.features.control.abilities.serve_tools.domain.one_instance imp
     next_step,
     presence_of,
 )
-from voice_bridge.features.control.domain.action import Action, Argv, DbusMethod, ProgramLaunch
-from voice_bridge.features.control.domain.calls import MethodCall
+from aican.features.control.domain.action import Action, Argv, DbusMethod, ProgramLaunch
+from aican.features.control.domain.calls import MethodCall
 
 NAME: Final = "org.mpris.MediaPlayer2.vlc"
 FIP: Final = "https://radio.example/fip"

@@ -5,13 +5,13 @@ import anyio
 import pytest
 from anyio.abc import ObjectSendStream
 
-from voice_bridge.features.hearing.abilities.transcribe.domain.ports import OwnWords, Report, SpeechRecognizer
-from voice_bridge.features.hearing.abilities.transcribe.domain.transcript import Transcript
-from voice_bridge.features.hearing.abilities.transcribe.implementation.transcribe import (
+from aican.features.hearing.abilities.transcribe.domain.ports import OwnWords, Report, SpeechRecognizer
+from aican.features.hearing.abilities.transcribe.domain.transcript import Transcript
+from aican.features.hearing.abilities.transcribe.implementation.transcribe import (
     Transcription,
     transcribe_utterances,
 )
-from voice_bridge.features.hearing.domain.noise import Hallucinations
+from aican.features.hearing.domain.noise import Hallucinations
 
 pytestmark = pytest.mark.anyio
 

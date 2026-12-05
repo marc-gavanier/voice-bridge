@@ -4,9 +4,9 @@ from dataclasses import dataclass, field
 import anyio
 import pytest
 
-from voice_bridge.features.recording.abilities.record.domain.ports import Audio
-from voice_bridge.features.recording.abilities.record.implementation.record import Recorder, Tap, record
-from voice_bridge.features.recording.domain.take import Cut, Sound, Stream, Take, begin, extend
+from aican.features.recording.abilities.record.domain.ports import Audio
+from aican.features.recording.abilities.record.implementation.record import Recorder, Tap, record
+from aican.features.recording.domain.take import Cut, Sound, Stream, Take, begin, extend
 
 pytestmark = pytest.mark.anyio
 

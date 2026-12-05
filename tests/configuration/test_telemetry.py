@@ -1,5 +1,5 @@
-from voice_bridge.configuration.settings import Settings
-from voice_bridge.configuration.telemetry import exports_telemetry, reports_errors, run_attributes
+from aican.configuration.settings import Settings
+from aican.configuration.telemetry import exports_telemetry, reports_errors, run_attributes
 
 
 def test_no_endpoint_exports_nothing() -> None:
@@ -69,7 +69,7 @@ def settings(claude: dict[str, str], end_of_turn: dict[str, object] = SMART_TURN
                 "mumble": {
                     "host": "voice.example.org",
                     "password": "secret",
-                    "server_certificate": "/etc/voice-bridge/server.pem",
+                    "server_certificate": "/etc/aican/server.pem",
                     "speaker_certificate_hash": "6f0b58787b96ff978ba512c74a1c3ca4aabab441",
                 }
             },
@@ -84,24 +84,24 @@ def settings(claude: dict[str, str], end_of_turn: dict[str, object] = SMART_TURN
 def test_the_run_is_described_by_the_settings_that_shape_a_turn() -> None:
     claude = {"model": "sonnet", "subagent_model": "claude-opus-5-5"}
     assert run_attributes(settings(claude), voice="fr_female", pace="atempo") == {
-        "voice_bridge.language": "fr",
-        "voice_bridge.hearing.silence": 0.7,
-        "voice_bridge.hearing.settle": 1.5,
-        "voice_bridge.hearing.smart_turn": True,
-        "voice_bridge.hearing.turn_threshold": 0.6,
-        "voice_bridge.whisper.model": "large-v3",
-        "voice_bridge.speech.model": "mistralai/Voxtral-4B-TTS-2603",
-        "voice_bridge.speech.voice": "fr_female",
-        "voice_bridge.speech.speed": 1.2,
-        "voice_bridge.speech.pace": "atempo",
-        "voice_bridge.claude.model": "sonnet",
-        "voice_bridge.claude.subagent_model": "claude-opus-5-5",
+        "aican.language": "fr",
+        "aican.hearing.silence": 0.7,
+        "aican.hearing.settle": 1.5,
+        "aican.hearing.smart_turn": True,
+        "aican.hearing.turn_threshold": 0.6,
+        "aican.whisper.model": "large-v3",
+        "aican.speech.model": "mistralai/Voxtral-4B-TTS-2603",
+        "aican.speech.voice": "fr_female",
+        "aican.speech.speed": 1.2,
+        "aican.speech.pace": "atempo",
+        "aican.claude.model": "sonnet",
+        "aican.claude.subagent_model": "claude-opus-5-5",
     }
 
 
 def test_a_run_on_claude_codes_own_models_names_them_default() -> None:
     attributes = run_attributes(settings({}), voice="fr_female", pace="atempo")
-    assert (attributes["voice_bridge.claude.model"], attributes["voice_bridge.claude.subagent_model"]) == (
+    assert (attributes["aican.claude.model"], attributes["aican.claude.subagent_model"]) == (
         "default",
         "default",
     )
@@ -109,9 +109,9 @@ def test_a_run_on_claude_codes_own_models_names_them_default() -> None:
 
 def test_a_run_ended_by_silence_alone_names_no_turn_threshold() -> None:
     attributes = run_attributes(settings({}, {"silence": 0.7}), voice="fr_female", pace="atempo")
-    assert "voice_bridge.hearing.turn_threshold" not in attributes
+    assert "aican.hearing.turn_threshold" not in attributes
 
 
 def test_a_run_ended_by_silence_alone_says_smart_turn_is_off() -> None:
     attributes = run_attributes(settings({}, {"silence": 0.7}), voice="fr_female", pace="atempo")
-    assert attributes["voice_bridge.hearing.smart_turn"] is False
+    assert attributes["aican.hearing.smart_turn"] is False

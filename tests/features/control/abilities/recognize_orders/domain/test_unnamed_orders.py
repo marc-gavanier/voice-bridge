@@ -1,22 +1,22 @@
 from dataclasses import replace
 from typing import Final
 
-from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orders import (
+from aican.features.control.abilities.recognize_orders.domain.direct_orders import (
     Command,
     Order,
     ToolCommands,
     Unnamed,
     Unrunnable,
 )
-from voice_bridge.features.control.abilities.recognize_orders.domain.unnamed_orders import (
+from aican.features.control.abilities.recognize_orders.domain.unnamed_orders import (
     Aimed,
     Unaimed,
     aimed,
     remembered,
 )
-from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
-from voice_bridge.features.control.domain.calls import MethodCall, PropertyWrite
-from voice_bridge.features.control.domain.running import Running
+from aican.features.control.domain.action import DbusMethod, DbusProperty
+from aican.features.control.domain.calls import MethodCall, PropertyWrite
+from aican.features.control.domain.running import Running
 
 PLAYER: Final = "org.mpris.MediaPlayer2.Player"
 ONE: Final = "org.mpris.MediaPlayer2.one"

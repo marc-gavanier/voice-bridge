@@ -5,7 +5,7 @@ import pytest
 from pymumble_rev import ServerState, User, events, opus
 from pymumble_rev.audio import AudioSource
 
-from voice_bridge.features.transport.abilities.carry.domain.received import (
+from aican.features.transport.abilities.carry.domain.received import (
     Disconnected,
     Frame,
     Received,
@@ -14,7 +14,7 @@ from voice_bridge.features.transport.abilities.carry.domain.received import (
     SpeakerLeft,
     Stalled,
 )
-from voice_bridge.features.transport.abilities.carry.implementation.mumble import (
+from aican.features.transport.abilities.carry.implementation.mumble import (
     MUMBLE_RATE,
     Client,
     Mumble,

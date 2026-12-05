@@ -1,7 +1,7 @@
 import pytest
 
-from voice_bridge.features.hearing.abilities.transcribe.domain.own_words import EchoRules, Saying, is_echo
-from voice_bridge.features.hearing.abilities.transcribe.implementation.rapidfuzz_likeness import RapidfuzzLikeness
+from aican.features.hearing.abilities.transcribe.domain.own_words import EchoRules, Saying, is_echo
+from aican.features.hearing.abilities.transcribe.implementation.rapidfuzz_likeness import RapidfuzzLikeness
 
 LIKENESS = RapidfuzzLikeness()
 RULES = EchoRules(window=20.0, fewest_words=4, likeness=0.75)

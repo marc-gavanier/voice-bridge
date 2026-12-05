@@ -8,8 +8,8 @@ from pathlib import Path
 import anyio
 import pytest
 
-from voice_bridge.features.hearing.abilities.listen.domain.echo_delay import Estimate, Following, started
-from voice_bridge.features.hearing.abilities.listen.domain.heard import (
+from aican.features.hearing.abilities.listen.domain.echo_delay import Estimate, Following, started
+from aican.features.hearing.abilities.listen.domain.heard import (
     Heard,
     Speaking,
     Turn,
@@ -17,10 +17,10 @@ from voice_bridge.features.hearing.abilities.listen.domain.heard import (
     Utterance,
     VoiceStarted,
 )
-from voice_bridge.features.hearing.abilities.listen.domain.ports import VoiceDetector
-from voice_bridge.features.hearing.abilities.listen.domain.reference import Alignment
-from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing
-from voice_bridge.features.hearing.abilities.listen.implementation.listen import (
+from aican.features.hearing.abilities.listen.domain.ports import VoiceDetector
+from aican.features.hearing.abilities.listen.domain.reference import Alignment
+from aican.features.hearing.abilities.listen.domain.voicing import Voicing
+from aican.features.hearing.abilities.listen.implementation.listen import (
     DelayFollower,
     Ears,
     ProcessedInput,
@@ -29,7 +29,7 @@ from voice_bridge.features.hearing.abilities.listen.implementation.listen import
     listen,
     tuned,
 )
-from voice_bridge.features.hearing.domain.utterance import NOTHING_HEARD, Dismissed, Listening, UtteranceRules
+from aican.features.hearing.domain.utterance import NOTHING_HEARD, Dismissed, Listening, UtteranceRules
 
 RATE = 48000
 PACKET_BYTES = 1920

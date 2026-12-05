@@ -3,7 +3,7 @@ from functools import reduce
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.hearing.abilities.listen.domain.reference import (
+from aican.features.hearing.abilities.listen.domain.reference import (
     NOTHING_PLAYED,
     Alignment,
     Timeline,

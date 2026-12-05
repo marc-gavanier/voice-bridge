@@ -3,7 +3,7 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orders import (
+from aican.features.control.abilities.recognize_orders.domain.direct_orders import (
     Command,
     Intent,
     NotAnOrder,
@@ -13,12 +13,12 @@ from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orde
     Unnamed,
     Unrunnable,
 )
-from voice_bridge.features.control.abilities.recognize_orders.domain.ports import Grammar
-from voice_bridge.features.control.abilities.recognize_orders.implementation.recognize_orders import DirectOrders
-from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
-from voice_bridge.features.control.domain.calls import MethodCall, PropertyRead, PropertyWrite
-from voice_bridge.features.control.domain.ports import Done, Failed, Outcome
-from voice_bridge.features.control.domain.running import Running
+from aican.features.control.abilities.recognize_orders.domain.ports import Grammar
+from aican.features.control.abilities.recognize_orders.implementation.recognize_orders import DirectOrders
+from aican.features.control.domain.action import DbusMethod, DbusProperty
+from aican.features.control.domain.calls import MethodCall, PropertyRead, PropertyWrite
+from aican.features.control.domain.ports import Done, Failed, Outcome
+from aican.features.control.domain.running import Running
 
 pytestmark = pytest.mark.anyio
 

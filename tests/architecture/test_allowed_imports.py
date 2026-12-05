@@ -5,7 +5,7 @@ from typing import Final
 import grimp
 import pytest
 
-ROOT: Final = "voice_bridge"
+ROOT: Final = "aican"
 FEATURES: Final = f"{ROOT}.features"
 LIBRARIES: Final = f"{ROOT}.libraries"
 LANGUAGE_EXTENSIONS: Final = frozenset[str]()

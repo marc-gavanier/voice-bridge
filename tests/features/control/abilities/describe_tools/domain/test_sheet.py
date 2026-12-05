@@ -1,4 +1,4 @@
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+from aican.features.control.abilities.describe_tools.domain.sheet import (
     NO_HINTS,
     NO_INPUT,
     Attempt,
@@ -7,7 +7,7 @@ from voice_bridge.features.control.abilities.describe_tools.domain.sheet import 
     listed,
     sheet_of,
 )
-from voice_bridge.features.control.domain.action import Argv
+from aican.features.control.domain.action import Argv
 
 
 def command(name: str) -> Command:

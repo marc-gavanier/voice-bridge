@@ -3,7 +3,7 @@ from functools import reduce
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from voice_bridge.features.conversation.domain.turn_taking import (
+from aican.features.conversation.domain.turn_taking import (
     Acknowledge,
     AgentsChanged,
     Announce,

@@ -4,10 +4,10 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.abilities.serve_tools.implementation.gio_launch import GioLaunch, gio_argv
-from voice_bridge.features.control.domain.action import DesktopLaunch
-from voice_bridge.features.control.domain.calls import Launch
-from voice_bridge.features.control.domain.ports import Done, Failed
+from aican.features.control.abilities.serve_tools.implementation.gio_launch import GioLaunch, gio_argv
+from aican.features.control.domain.action import DesktopLaunch
+from aican.features.control.domain.calls import Launch
+from aican.features.control.domain.ports import Done, Failed
 
 pytestmark = pytest.mark.anyio
 
@@ -36,17 +36,15 @@ async def test_a_launch_runs_gio_with_its_arguments(tmp_path: Path) -> None:
 async def test_a_launch_tells_gio_the_output_of_the_bridge(tmp_path: Path) -> None:
     record = tmp_path / "sink"
     gio = program(tmp_path, f"import os; pathlib.Path({str(record)!r}).write_text(os.environ['PULSE_SINK'])")
-    _ = await GioLaunch(timeout=5.0, program=gio, environment={"PULSE_SINK": "voice-bridge"}).launch(SONG)
-    assert record.read_text(encoding="utf-8") == "voice-bridge"
+    _ = await GioLaunch(timeout=5.0, program=gio, environment={"PULSE_SINK": "aican"}).launch(SONG)
+    assert record.read_text(encoding="utf-8") == "aican"
 
 
 async def test_a_launch_keeps_the_environment_of_the_bridge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_TEST_DISPLAY", ":1")
+    monkeypatch.setenv("AICAN_TEST_DISPLAY", ":1")
     record = tmp_path / "display"
-    gio = program(
-        tmp_path, f"import os; pathlib.Path({str(record)!r}).write_text(os.environ['VOICE_BRIDGE_TEST_DISPLAY'])"
-    )
-    _ = await GioLaunch(timeout=5.0, program=gio, environment={"PULSE_SINK": "voice-bridge"}).launch(SONG)
+    gio = program(tmp_path, f"import os; pathlib.Path({str(record)!r}).write_text(os.environ['AICAN_TEST_DISPLAY'])")
+    _ = await GioLaunch(timeout=5.0, program=gio, environment={"PULSE_SINK": "aican"}).launch(SONG)
     assert record.read_text(encoding="utf-8") == ":1"
 
 

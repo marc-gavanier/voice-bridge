@@ -1,14 +1,14 @@
 import json
 from pathlib import Path
 
-from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import (
+from aican.features.control.abilities.authorize_tools.domain.authorization import (
     acceptance,
     holds,
     refusal,
     signature,
 )
-from voice_bridge.features.control.abilities.authorize_tools.implementation.ledger_file import LedgerFile
-from voice_bridge.features.control.domain.tool import McpServer, Tool
+from aican.features.control.abilities.authorize_tools.implementation.ledger_file import LedgerFile
+from aican.features.control.domain.tool import McpServer, Tool
 
 CHRONO = Tool(
     alias="chrono",

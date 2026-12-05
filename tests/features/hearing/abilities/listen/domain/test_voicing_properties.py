@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing, is_voiced
+from aican.features.hearing.abilities.listen.domain.voicing import Voicing, is_voiced
 
 UNIT = st.floats(min_value=0.0, max_value=1.0)
 VOLUMES = st.floats(min_value=0.0, max_value=32768.0)

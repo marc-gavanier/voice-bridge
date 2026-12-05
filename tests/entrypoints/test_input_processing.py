@@ -3,22 +3,22 @@ from dataclasses import dataclass, field
 import anyio
 import pytest
 
-from voice_bridge.configuration.settings import (
+from aican.configuration.settings import (
     DelayFollowingSettings,
     InputProcessingSettings,
     LiveKitInputProcessingSettings,
     LiveKitSettings,
     NoInputProcessingSettings,
 )
-from voice_bridge.entrypoints.input_processing import Processed, Unprocessed, chosen_input
-from voice_bridge.features.hearing.abilities.listen.domain.echo_delay import Following, started
-from voice_bridge.features.hearing.abilities.listen.domain.reference import Alignment
-from voice_bridge.features.hearing.abilities.listen.implementation.listen import DelayFollower
-from voice_bridge.features.hearing.abilities.listen.implementation.livekit_echo_cancellation import (
+from aican.entrypoints.input_processing import Processed, Unprocessed, chosen_input
+from aican.features.hearing.abilities.listen.domain.echo_delay import Following, started
+from aican.features.hearing.abilities.listen.domain.reference import Alignment
+from aican.features.hearing.abilities.listen.implementation.listen import DelayFollower
+from aican.features.hearing.abilities.listen.implementation.livekit_echo_cancellation import (
     LiveKitEchoCancellation,
 )
-from voice_bridge.features.speaking.abilities.mix.domain.played import Played
-from voice_bridge.features.transport.abilities.carry.domain.received import Frame
+from aican.features.speaking.abilities.mix.domain.played import Played
+from aican.features.transport.abilities.carry.domain.received import Frame
 
 pytestmark = pytest.mark.anyio
 

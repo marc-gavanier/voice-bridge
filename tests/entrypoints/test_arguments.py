@@ -2,13 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from voice_bridge.configuration.settings import (
+from aican.configuration.settings import (
     DEFAULT_ACTIVITY_SOCKET,
     DEFAULT_LOG_FILE,
     DEFAULT_STOP_FLAG,
     default_config_file,
 )
-from voice_bridge.entrypoints.arguments import (
+from aican.entrypoints.arguments import (
     activity_hook_options,
     authorize_options,
     claude_settings_options,
@@ -23,7 +23,7 @@ def test_the_config_file_is_in_the_user_configuration_directory_by_default() -> 
 
 
 def test_the_config_file_can_be_given_on_the_command_line() -> None:
-    assert config_file("Bridge.", ["--config", "/etc/voice-bridge.toml"]) == Path("/etc/voice-bridge.toml")
+    assert config_file("Bridge.", ["--config", "/etc/aican.toml"]) == Path("/etc/aican.toml")
 
 
 def test_the_activity_hook_tells_the_default_socket_and_logs_to_the_default_file() -> None:
@@ -64,15 +64,15 @@ def test_the_tool_hook_refuses_an_unknown_language() -> None:
 
 
 def test_the_claude_settings_name_the_project_they_run_from() -> None:
-    assert claude_settings_options(["--project", "/src/voice-bridge"]).project == Path("/src/voice-bridge")
+    assert claude_settings_options(["--project", "/src/aican"]).project == Path("/src/aican")
 
 
 def test_the_claude_settings_are_printed_by_default() -> None:
-    assert claude_settings_options(["--project", "/src/voice-bridge"]).mcp_servers is False
+    assert claude_settings_options(["--project", "/src/aican"]).mcp_servers is False
 
 
 def test_the_claude_settings_may_print_the_mcp_servers_of_the_accepted_tools_instead() -> None:
-    assert claude_settings_options(["--project", "/src/voice-bridge", "--mcp-servers"]).mcp_servers is True
+    assert claude_settings_options(["--project", "/src/aican", "--mcp-servers"]).mcp_servers is True
 
 
 def test_every_declared_tool_is_settled_by_default() -> None:

@@ -11,13 +11,13 @@ import numpy as np
 import pytest
 import stamina
 
-from voice_bridge.features.speaking.abilities.speak.domain.ports import (
+from aican.features.speaking.abilities.speak.domain.ports import (
     Effect,
     PostProcessing,
     Synthesis,
     SynthesisFailed,
 )
-from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech import (
+from aican.features.speaking.abilities.speak.implementation.openai_speech import (
     OpenAICompatibleSpeech,
     SpeechSetup,
     client,
@@ -25,7 +25,7 @@ from voice_bridge.features.speaking.abilities.speak.implementation.openai_speech
     openai_speech,
     voice_readiness,
 )
-from voice_bridge.libraries.audio.wav import encode
+from aican.libraries.audio.wav import encode
 
 pytestmark = pytest.mark.anyio
 

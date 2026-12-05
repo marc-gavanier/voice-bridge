@@ -2,6 +2,6 @@ id: domain-no-try
 language: python
 severity: error
 message: The domain catches no exception; what can fail returns a refusal as a value.
-files: ["src/voice_bridge/features/**/domain/**/*.py"]
+files: ["src/aican/features/**/domain/**/*.py"]
 rule:
   kind: try_statement

@@ -2,7 +2,7 @@ import gzip
 import logging
 from pathlib import Path
 
-from voice_bridge.libraries.rotation.daily import DailyFile
+from aican.libraries.rotation.daily import DailyFile
 
 
 def logged(handler: DailyFile, line: str) -> None:
@@ -27,28 +27,26 @@ def compressed(path: Path) -> list[Path]:
 
 
 def test_a_line_is_written_to_the_file(tmp_path: Path) -> None:
-    handler = DailyFile(tmp_path / "voice-bridge.log")
+    handler = DailyFile(tmp_path / "aican.log")
     logged(handler, "a line")
     handler.close()
-    assert (tmp_path / "voice-bridge.log").read_text(encoding="utf-8") == "a line\n"
+    assert (tmp_path / "aican.log").read_text(encoding="utf-8") == "a line\n"
 
 
 def test_the_file_of_a_day_is_compressed_when_the_next_day_starts(tmp_path: Path) -> None:
-    rolled(tmp_path / "voice-bridge.log", kept=0, before="yesterday", after="today")
-    assert [gzip.decompress(path.read_bytes()) for path in compressed(tmp_path / "voice-bridge.log")] == [
-        b"yesterday\n"
-    ]
+    rolled(tmp_path / "aican.log", kept=0, before="yesterday", after="today")
+    assert [gzip.decompress(path.read_bytes()) for path in compressed(tmp_path / "aican.log")] == [b"yesterday\n"]
 
 
 def test_the_next_day_starts_a_new_file(tmp_path: Path) -> None:
-    rolled(tmp_path / "voice-bridge.log", kept=0, before="yesterday", after="today")
-    assert (tmp_path / "voice-bridge.log").read_text(encoding="utf-8") == "today\n"
+    rolled(tmp_path / "aican.log", kept=0, before="yesterday", after="today")
+    assert (tmp_path / "aican.log").read_text(encoding="utf-8") == "today\n"
 
 
 def test_the_compressed_file_is_named_after_its_day(tmp_path: Path) -> None:
-    rolled(tmp_path / "voice-bridge.log", kept=0, before="yesterday", after="today")
-    assert [path.name for path in compressed(tmp_path / "voice-bridge.log")] == [
-        path.name for path in tmp_path.glob("voice-bridge.log.????-??-??.gz")
+    rolled(tmp_path / "aican.log", kept=0, before="yesterday", after="today")
+    assert [path.name for path in compressed(tmp_path / "aican.log")] == [
+        path.name for path in tmp_path.glob("aican.log.????-??-??.gz")
     ]
 
 

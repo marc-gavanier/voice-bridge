@@ -16,7 +16,7 @@ The bridge resamples the server's audio, 24 kHz for Voxtral, to Mumble's 48 kHz 
 - The bridge no longer sends `speed` to the speech server. The speak ability asks a `Stretch` port, `(pcm, rate, factor) -> pcm`, to pace each sentence at the rate the server returned it, before resampling it to 48 kHz. The voice entry point plugs in `atempo`, run by PyAV, now a direct dependency.
 - At 1.0, and for empty audio, the stretch returns the audio as it is, without building a filter graph.
 - `speech.speed` stays the setting, 1.0 by default, but accepts 0.5 to 2.0 only: the range one `atempo` filter covers without skipping samples. A value outside it stops the start.
-- The method, `atempo`, is part of the key of the cached acknowledgements and announcements, so those stretched by the server are voiced again, and it is named in the run's attributes as `voice_bridge.speech.pace`.
+- The method, `atempo`, is part of the key of the cached acknowledgements and announcements, so those stretched by the server are voiced again, and it is named in the run's attributes as `aican.speech.pace`.
 - Once the acknowledgements and announcements are recorded, each cache removes the clips this start did not ask for, and only files named as the cache names them.
 
 ## Consequences

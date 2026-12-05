@@ -8,11 +8,11 @@ import sentry_sdk
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 
-from voice_bridge.entrypoints.telemetry import chosen_telemetry, report_errors
-from voice_bridge.features.conversation.abilities.hold_conversation.implementation.open_telemetry import (
+from aican.entrypoints.telemetry import chosen_telemetry, report_errors
+from aican.features.conversation.abilities.hold_conversation.implementation.open_telemetry import (
     OpenTelemetry,
 )
-from voice_bridge.features.conversation.domain.turn_trace import Acknowledged
+from aican.features.conversation.domain.turn_trace import Acknowledged
 
 if TYPE_CHECKING:
     from sentry_sdk._types import Event
@@ -112,7 +112,7 @@ def log_entries(transport: CapturedTransport) -> list[object]:
 
 
 def failed_with(said: str) -> None:
-    logger = logging.getLogger("voice_bridge.test")
+    logger = logging.getLogger("aican.test")
     logger.info("heard %r", said)
     try:
         broken(said)

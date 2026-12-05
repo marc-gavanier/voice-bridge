@@ -1,7 +1,7 @@
 from dataclasses import replace
 from functools import reduce
 
-from voice_bridge.features.hearing.abilities.listen.domain.heard import (
+from aican.features.hearing.abilities.listen.domain.heard import (
     Heard,
     Speaking,
     Turn,
@@ -11,8 +11,8 @@ from voice_bridge.features.hearing.abilities.listen.domain.heard import (
     heard_frame,
     paused,
 )
-from voice_bridge.features.hearing.abilities.listen.domain.ports import Judge
-from voice_bridge.features.hearing.domain.utterance import NOTHING_HEARD, Dismissed, Frame, Listening, UtteranceRules
+from aican.features.hearing.abilities.listen.domain.ports import Judge
+from aican.features.hearing.domain.utterance import NOTHING_HEARD, Dismissed, Frame, Listening, UtteranceRules
 
 RULES = UtteranceRules(
     silence=0.8,

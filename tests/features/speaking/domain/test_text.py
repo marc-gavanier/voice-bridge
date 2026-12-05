@@ -1,4 +1,4 @@
-from voice_bridge.features.speaking.domain.text import for_the_ear, split_sentences
+from aican.features.speaking.domain.text import for_the_ear, split_sentences
 
 
 def test_sentences_are_cut_on_their_final_punctuation() -> None:

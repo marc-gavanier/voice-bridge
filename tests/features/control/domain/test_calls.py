@@ -2,7 +2,7 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.domain.action import (
+from aican.features.control.domain.action import (
     Argv,
     DbusMethod,
     DbusProperty,
@@ -11,7 +11,7 @@ from voice_bridge.features.control.domain.action import (
     ProgramLaunch,
     Targets,
 )
-from voice_bridge.features.control.domain.calls import (
+from aican.features.control.domain.calls import (
     Launch,
     MethodCall,
     PropertyRead,
@@ -202,7 +202,7 @@ def test_anything_else_is_refused_as_a_target(target: object, reason: str) -> No
 
 
 def test_a_launch_is_told_the_output_its_sound_goes_to() -> None:
-    assert environment_for("voice-bridge") == {"PULSE_SINK": "voice-bridge"}
+    assert environment_for("aican") == {"PULSE_SINK": "aican"}
 
 
 def test_a_launch_is_told_no_output_when_the_bridge_takes_no_sound() -> None:

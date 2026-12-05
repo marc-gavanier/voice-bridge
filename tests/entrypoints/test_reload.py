@@ -9,14 +9,14 @@ import anyio
 import pytest
 from anyio.abc import Process
 
-from voice_bridge.entrypoints.reload import main
+from aican.entrypoints.reload import main
 
 BRIDGE: Final = """
 import signal
 import sys
 from pathlib import Path
 
-from voice_bridge.libraries.pid_file.pid_file import written
+from aican.libraries.pid_file.pid_file import written
 
 _ = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGHUP})
 with written(Path(sys.argv[1])):

@@ -9,7 +9,7 @@ import anyio
 import pytest
 from anyio.streams.memory import MemoryObjectReceiveStream
 
-from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import (
+from aican.features.conversation.abilities.hold_conversation.domain.assistant import (
     Activity,
     ToolCall,
     ToolCallCompleted,
@@ -17,7 +17,7 @@ from voice_bridge.features.conversation.abilities.hold_conversation.domain.assis
     TurnEnded,
     TurnStarted,
 )
-from voice_bridge.features.conversation.abilities.hold_conversation.implementation.claude_activity import (
+from aican.features.conversation.abilities.hold_conversation.implementation.claude_activity import (
     AgentActed,
     AgentFinished,
     AgentStarted,
@@ -30,7 +30,7 @@ from voice_bridge.features.conversation.abilities.hold_conversation.implementati
     news_of,
     tell_bridge,
 )
-from voice_bridge.features.conversation.domain import board
+from aican.features.conversation.domain import board
 
 SEARCH = {"id": "a1", "type": "subagent", "status": "running", "description": "Search the notes", "agent_type": "x"}
 SEARCH_TASK = Task(id="a1", type="subagent", description="Search the notes", agent_type="x")
@@ -282,7 +282,7 @@ async def heard_after(path: Path, *raw: bytes, news: News) -> Activity:
 
 @pytest.mark.anyio
 async def test_the_bridge_hears_what_the_hook_tells(tmp_path: Path) -> None:
-    assert await heard_after(tmp_path / "voice-bridge" / "activity.sock", news=Busy()) == TurnStarted()
+    assert await heard_after(tmp_path / "aican" / "activity.sock", news=Busy()) == TurnStarted()
 
 
 @pytest.mark.anyio

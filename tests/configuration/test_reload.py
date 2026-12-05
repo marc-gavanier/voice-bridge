@@ -2,7 +2,7 @@ import tomllib
 from pathlib import Path
 from typing import Final
 
-from voice_bridge.configuration.reload import (
+from aican.configuration.reload import (
     Loaded,
     Overridden,
     Reloaded,
@@ -15,13 +15,13 @@ from voice_bridge.configuration.reload import (
     reloaded,
     voice_changed,
 )
-from voice_bridge.configuration.settings import Settings
+from aican.configuration.settings import Settings
 
 MUMBLE: Final = """
 [transport.mumble]
 host = "voice.example.org"
 password = "secret"
-server_certificate = "/etc/voice-bridge/server.pem"
+server_certificate = "/etc/aican/server.pem"
 speaker_certificate_hash = "6f0b58787b96ff978ba512c74a1c3ca4aabab441"
 """
 
@@ -341,29 +341,29 @@ def overridden_by(environ: dict[str, str]) -> tuple[Overridden, ...]:
 
 
 def test_a_key_changed_in_the_file_but_set_by_the_environment_is_named_with_its_variable() -> None:
-    assert overridden_by({"VOICE_BRIDGE_TRANSPORT__MUMBLE__HOST": "env.example.org"}) == (
-        Overridden(key="transport.mumble.host", variable="VOICE_BRIDGE_TRANSPORT__MUMBLE__HOST"),
+    assert overridden_by({"AICAN_TRANSPORT__MUMBLE__HOST": "env.example.org"}) == (
+        Overridden(key="transport.mumble.host", variable="AICAN_TRANSPORT__MUMBLE__HOST"),
     )
 
 
 def test_a_variable_that_sets_a_whole_section_overrides_its_keys() -> None:
-    assert overridden_by({"VOICE_BRIDGE_TRANSPORT": "{}"}) == (
-        Overridden(key="transport.mumble.host", variable="VOICE_BRIDGE_TRANSPORT"),
+    assert overridden_by({"AICAN_TRANSPORT": "{}"}) == (
+        Overridden(key="transport.mumble.host", variable="AICAN_TRANSPORT"),
     )
 
 
 def test_a_variable_is_recognised_whatever_its_case() -> None:
-    assert overridden_by({"voice_bridge_transport__mumble__host": "env.example.org"}) == (
-        Overridden(key="transport.mumble.host", variable="voice_bridge_transport__mumble__host"),
+    assert overridden_by({"aican_transport__mumble__host": "env.example.org"}) == (
+        Overridden(key="transport.mumble.host", variable="aican_transport__mumble__host"),
     )
 
 
 def test_a_variable_of_another_key_overrides_nothing() -> None:
-    assert overridden_by({"VOICE_BRIDGE_TRANSPORT__MUMBLE__PORT": "1"}) == ()
+    assert overridden_by({"AICAN_TRANSPORT__MUMBLE__PORT": "1"}) == ()
 
 
 def test_a_variable_with_a_longer_name_overrides_nothing() -> None:
-    assert overridden_by({"VOICE_BRIDGE_TRANSPORT__MUMBLE__HOSTNAME": "env.example.org"}) == ()
+    assert overridden_by({"AICAN_TRANSPORT__MUMBLE__HOSTNAME": "env.example.org"}) == ()
 
 
 def test_a_variable_of_another_program_overrides_nothing() -> None:
@@ -371,7 +371,7 @@ def test_a_variable_of_another_program_overrides_nothing() -> None:
 
 
 def test_a_key_set_by_the_environment_and_unchanged_in_the_file_is_not_named() -> None:
-    environ = {"VOICE_BRIDGE_TRANSPORT__MUMBLE__HOST": "env.example.org"}
+    environ = {"AICAN_TRANSPORT__MUMBLE__HOST": "env.example.org"}
     assert reload_of(file_of(), file_of(), environ).overridden == ()
 
 

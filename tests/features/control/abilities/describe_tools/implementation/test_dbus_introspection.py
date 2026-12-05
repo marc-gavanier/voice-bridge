@@ -6,12 +6,12 @@ import pytest
 from dbus_fast import Message, MessageType
 from dbus_fast.aio import MessageBus
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import failed
-from voice_bridge.features.control.abilities.describe_tools.implementation.dbus_introspection import (
+from aican.features.control.abilities.describe_tools.domain.sheet import failed
+from aican.features.control.abilities.describe_tools.implementation.dbus_introspection import (
     DbusIntrospection,
 )
-from voice_bridge.features.control.domain.action import DbusMethod
-from voice_bridge.features.control.domain.tool import Tool
+from aican.features.control.domain.action import DbusMethod
+from aican.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
 
@@ -164,7 +164,7 @@ async def test_unreadable_introspection_fails(bus: str) -> None:
 
 
 async def test_an_unreachable_bus_fails() -> None:
-    address = f"unix:abstract=voice-bridge-test-absent-{secrets.token_hex(8)}"
+    address = f"unix:abstract=aican-test-absent-{secrets.token_hex(8)}"
     attempt = await source(address).commands(
         Tool(
             alias="VLC", dbus=VLC, command=None, mcp=None, dbus_path=None, dbus_description=(), desktop=None, launch=()

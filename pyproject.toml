@@ -1,5 +1,5 @@
 [project]
-name = "voice-bridge"
+name = "aican"
 version = "0.1.0"
 description = "Talk to a Claude Code session by voice over Mumble"
 readme = "README.md"
@@ -40,19 +40,19 @@ dependencies = [
 ]
 
 [project.scripts]
-voice-bridge-channel = "voice_bridge.entrypoints.channel:main"
-voice-bridge-rehearsal = "voice_bridge.entrypoints.rehearsal:main"
-voice-bridge-tool-hook = "voice_bridge.entrypoints.tool_hook:main"
-voice-bridge-activity-hook = "voice_bridge.entrypoints.activity_hook:main"
-voice-bridge-claude-settings = "voice_bridge.entrypoints.claude_settings:main"
-voice-bridge-sheets = "voice_bridge.entrypoints.sheets:main"
-voice-bridge-authorize = "voice_bridge.entrypoints.authorize:main"
-voice-bridge-serve-tool = "voice_bridge.entrypoints.serve_tool:main"
-voice-bridge-reload = "voice_bridge.entrypoints.reload:main"
+aican-channel = "aican.entrypoints.channel:main"
+aican-rehearsal = "aican.entrypoints.rehearsal:main"
+aican-tool-hook = "aican.entrypoints.tool_hook:main"
+aican-activity-hook = "aican.entrypoints.activity_hook:main"
+aican-claude-settings = "aican.entrypoints.claude_settings:main"
+aican-sheets = "aican.entrypoints.sheets:main"
+aican-authorize = "aican.entrypoints.authorize:main"
+aican-serve-tool = "aican.entrypoints.serve_tool:main"
+aican-reload = "aican.entrypoints.reload:main"
 
 [project.urls]
-Repository = "https://github.com/marc-gavanier/voice-bridge"
-Issues = "https://github.com/marc-gavanier/voice-bridge/issues"
+Repository = "https://github.com/tin-can-agents/aican"
+Issues = "https://github.com/tin-can-agents/aican/issues"
 
 [project.optional-dependencies]
 cuda = [
@@ -120,11 +120,11 @@ select = ["ALL"]
 ignore = ["D", "CPY", "COM812"]
 
 [tool.ruff.lint.per-file-ignores]
-"!src/voice_bridge/features/**/domain/**" = ["TID251"]
+"!src/aican/features/**/domain/**" = ["TID251"]
 "tests/**" = ["S101", "PLR2004", "INP001", "TC001", "TC002", "TC003"]
-"src/voice_bridge/entrypoints/input_processing.py" = ["PLC0415"]
-"src/voice_bridge/entrypoints/telemetry.py" = ["PLC0415"]
-"src/voice_bridge/features/control/abilities/describe_tools/implementation/dbus_description.py" = ["S314"]
+"src/aican/entrypoints/input_processing.py" = ["PLC0415"]
+"src/aican/entrypoints/telemetry.py" = ["PLC0415"]
+"src/aican/features/control/abilities/describe_tools/implementation/dbus_description.py" = ["S314"]
 
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseSettings"]
@@ -158,16 +158,16 @@ filterwarnings = ["error"]
 timeout = "60"
 
 [tool.coverage.run]
-source = ["voice_bridge"]
+source = ["aican"]
 omit = [
-    "*/voice_bridge/entrypoints/activity_hook.py",
-    "*/voice_bridge/entrypoints/channel.py",
-    "*/voice_bridge/entrypoints/claude_settings.py",
-    "*/voice_bridge/entrypoints/logs.py",
-    "*/voice_bridge/entrypoints/rehearsal.py",
-    "*/voice_bridge/entrypoints/tool_hook.py",
-    "*/voice_bridge/entrypoints/voice.py",
-    "*/voice_bridge/features/transport/abilities/carry/implementation/mumble_connection.py",
+    "*/aican/entrypoints/activity_hook.py",
+    "*/aican/entrypoints/channel.py",
+    "*/aican/entrypoints/claude_settings.py",
+    "*/aican/entrypoints/logs.py",
+    "*/aican/entrypoints/rehearsal.py",
+    "*/aican/entrypoints/tool_hook.py",
+    "*/aican/entrypoints/voice.py",
+    "*/aican/features/transport/abilities/carry/implementation/mumble_connection.py",
 ]
 
 [tool.coverage.report]
@@ -175,53 +175,53 @@ fail_under = 100
 exclude_also = ["assert_never\\("]
 
 [tool.importlinter]
-root_package = "voice_bridge"
+root_package = "aican"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Entry points wire configuration and features, which rest on libraries"
 type = "layers"
 layers = [
-    "voice_bridge.entrypoints",
-    "voice_bridge.configuration | voice_bridge.features",
-    "voice_bridge.libraries",
+    "aican.entrypoints",
+    "aican.configuration | aican.features",
+    "aican.libraries",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Features never import each other"
 type = "independence"
-modules = ["voice_bridge.features.*"]
+modules = ["aican.features.*"]
 
 [[tool.importlinter.contracts]]
 name = "Abilities never import each other"
 type = "independence"
-modules = ["voice_bridge.features.*.abilities.*"]
+modules = ["aican.features.*.abilities.*"]
 
 [[tool.importlinter.contracts]]
 name = "Feature-level code never imports an ability"
 type = "forbidden"
-source_modules = ["voice_bridge.features.*.domain", "voice_bridge.features.*.implementation"]
-forbidden_modules = ["voice_bridge.features.*.abilities"]
+source_modules = ["aican.features.*.domain", "aican.features.*.implementation"]
+forbidden_modules = ["aican.features.*.abilities"]
 
 [[tool.importlinter.contracts]]
 name = "Only entry points import the implementation of an ability"
 type = "protected"
-protected_modules = ["voice_bridge.features.*.abilities.*.implementation"]
-allowed_importers = ["voice_bridge.entrypoints"]
+protected_modules = ["aican.features.*.abilities.*.implementation"]
+allowed_importers = ["aican.entrypoints"]
 
 [[tool.importlinter.contracts]]
 name = "Only entry points and the implementations of abilities import the implementation of a feature"
 type = "protected"
-protected_modules = ["voice_bridge.features.*.implementation"]
-allowed_importers = ["voice_bridge.entrypoints", "voice_bridge.features.*.abilities.*.implementation"]
+protected_modules = ["aican.features.*.implementation"]
+allowed_importers = ["aican.entrypoints", "aican.features.*.abilities.*.implementation"]
 
 [[tool.importlinter.contracts]]
 name = "Only the Mumble adapter imports pymumble-rev and its Opus codec"
 type = "protected"
 protected_modules = ["pymumble_rev"]
 allowed_importers = [
-    "voice_bridge.features.transport.abilities.carry.implementation.mumble",
-    "voice_bridge.features.transport.abilities.carry.implementation.mumble_connection",
+    "aican.features.transport.abilities.carry.implementation.mumble",
+    "aican.features.transport.abilities.carry.implementation.mumble_connection",
 ]
 
 [[tool.importlinter.contracts]]
@@ -229,7 +229,7 @@ name = "Only the faster-whisper adapter imports faster-whisper"
 type = "protected"
 protected_modules = ["faster_whisper"]
 allowed_importers = [
-    "voice_bridge.features.hearing.abilities.transcribe.implementation.whisper",
+    "aican.features.hearing.abilities.transcribe.implementation.whisper",
 ]
 
 [[tool.importlinter.contracts]]
@@ -237,9 +237,9 @@ name = "Only the adapters that run an ONNX model import ONNX Runtime"
 type = "protected"
 protected_modules = ["onnxruntime"]
 allowed_importers = [
-    "voice_bridge.features.hearing.abilities.listen.implementation.silero",
-    "voice_bridge.features.hearing.abilities.listen.implementation.smart_turn",
-    "voice_bridge.features.understanding.abilities.understand.implementation.embeddings",
+    "aican.features.hearing.abilities.listen.implementation.silero",
+    "aican.features.hearing.abilities.listen.implementation.smart_turn",
+    "aican.features.understanding.abilities.understand.implementation.embeddings",
 ]
 
 [[tool.importlinter.contracts]]
@@ -247,8 +247,8 @@ name = "Only the adapters that download from Hugging Face import its hub client"
 type = "protected"
 protected_modules = ["huggingface_hub"]
 allowed_importers = [
-    "voice_bridge.features.hearing.abilities.listen.implementation.smart_turn",
-    "voice_bridge.features.understanding.abilities.understand.implementation.embeddings",
+    "aican.features.hearing.abilities.listen.implementation.smart_turn",
+    "aican.features.understanding.abilities.understand.implementation.embeddings",
 ]
 
 [[tool.importlinter.contracts]]
@@ -256,7 +256,7 @@ name = "Only the Smart Turn adapter imports transformers"
 type = "protected"
 protected_modules = ["transformers"]
 allowed_importers = [
-    "voice_bridge.features.hearing.abilities.listen.implementation.smart_turn",
+    "aican.features.hearing.abilities.listen.implementation.smart_turn",
 ]
 
 [[tool.importlinter.contracts]]
@@ -264,7 +264,7 @@ name = "Only the encoder adapter imports tokenizers"
 type = "protected"
 protected_modules = ["tokenizers"]
 allowed_importers = [
-    "voice_bridge.features.understanding.abilities.understand.implementation.embeddings",
+    "aican.features.understanding.abilities.understand.implementation.embeddings",
 ]
 
 [[tool.importlinter.contracts]]
@@ -272,7 +272,7 @@ name = "Only the Silero adapter imports pooch"
 type = "protected"
 protected_modules = ["pooch"]
 allowed_importers = [
-    "voice_bridge.features.hearing.abilities.listen.implementation.silero",
+    "aican.features.hearing.abilities.listen.implementation.silero",
 ]
 
 [[tool.importlinter.contracts]]
@@ -280,8 +280,8 @@ name = "Only the FFmpeg adapters import PyAV"
 type = "protected"
 protected_modules = ["av"]
 allowed_importers = [
-    "voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects",
-    "voice_bridge.features.speaking.implementation.pyav_decoder",
+    "aican.features.speaking.abilities.speak.implementation.ffmpeg_effects",
+    "aican.features.speaking.implementation.pyav_decoder",
 ]
 
 [[tool.importlinter.contracts]]
@@ -289,9 +289,9 @@ name = "Only the OpenAI speech adapter, the Subsonic adapter and the reader of t
 type = "protected"
 protected_modules = ["httpx"]
 allowed_importers = [
-    "voice_bridge.features.control.implementation.documents",
-    "voice_bridge.features.speaking.abilities.speak.implementation.openai_speech",
-    "voice_bridge.features.speaking.implementation.subsonic_library",
+    "aican.features.control.implementation.documents",
+    "aican.features.speaking.abilities.speak.implementation.openai_speech",
+    "aican.features.speaking.implementation.subsonic_library",
 ]
 
 [[tool.importlinter.contracts]]
@@ -299,7 +299,7 @@ name = "Only the RapidFuzz adapter imports RapidFuzz"
 type = "protected"
 protected_modules = ["rapidfuzz"]
 allowed_importers = [
-    "voice_bridge.features.hearing.abilities.transcribe.implementation.rapidfuzz_likeness",
+    "aican.features.hearing.abilities.transcribe.implementation.rapidfuzz_likeness",
 ]
 
 [[tool.importlinter.contracts]]
@@ -307,7 +307,7 @@ name = "Only the hassil adapter imports hassil and the Home Assistant intents"
 type = "protected"
 protected_modules = ["hassil", "home_assistant_intents"]
 allowed_importers = [
-    "voice_bridge.features.control.abilities.recognize_orders.implementation.hassil_grammar",
+    "aican.features.control.abilities.recognize_orders.implementation.hassil_grammar",
 ]
 
 [[tool.importlinter.contracts]]
@@ -315,7 +315,7 @@ name = "Only the LiveKit adapter imports LiveKit"
 type = "protected"
 protected_modules = ["livekit"]
 allowed_importers = [
-    "voice_bridge.features.hearing.abilities.listen.implementation.livekit_echo_cancellation",
+    "aican.features.hearing.abilities.listen.implementation.livekit_echo_cancellation",
 ]
 
 [[tool.importlinter.contracts]]
@@ -323,7 +323,7 @@ name = "Only the pyroomacoustics adapter imports pyroomacoustics"
 type = "protected"
 protected_modules = ["pyroomacoustics"]
 allowed_importers = [
-    "voice_bridge.features.hearing.abilities.listen.implementation.pyroomacoustics_delay",
+    "aican.features.hearing.abilities.listen.implementation.pyroomacoustics_delay",
 ]
 
 [[tool.importlinter.contracts]]
@@ -331,24 +331,24 @@ name = "Only the audio library and adapters import numpy and soxr"
 type = "protected"
 protected_modules = ["numpy", "soxr"]
 allowed_importers = [
-    "voice_bridge.libraries.audio",
-    "voice_bridge.features.*.implementation",
-    "voice_bridge.features.*.abilities.*.implementation",
+    "aican.libraries.audio",
+    "aican.features.*.implementation",
+    "aican.features.*.abilities.*.implementation",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Only the Claude Code adapter imports the Claude Code library"
 type = "protected"
-protected_modules = ["voice_bridge.libraries.claude_code"]
+protected_modules = ["aican.libraries.claude_code"]
 allowed_importers = [
-    "voice_bridge.features.conversation.abilities.hold_conversation.implementation.claude_tools",
+    "aican.features.conversation.abilities.hold_conversation.implementation.claude_tools",
 ]
 ignore_imports = [
-    "voice_bridge.entrypoints.claude_settings -> voice_bridge.libraries.claude_code.*",
+    "aican.entrypoints.claude_settings -> aican.libraries.claude_code.*",
 ]
 
 [tool.deptry]
-known_first_party = ["voice_bridge"]
+known_first_party = ["aican"]
 
 [tool.deptry.per_rule_ignores]
 DEP002 = [
@@ -369,18 +369,18 @@ major_version_zero = true
 update_changelog_on_bump = true
 
 [tool.pydeps]
-only = ["voice_bridge"]
+only = ["aican"]
 max_module_depth = 3
-rmprefix = ["voice_bridge."]
-exclude_exact = ["voice_bridge.configuration", "voice_bridge.features", "voice_bridge.libraries"]
+rmprefix = ["aican."]
+exclude_exact = ["aican.configuration", "aican.features", "aican.libraries"]
 rankdir = "BT"
 no_show = true
 format = "svg"
 output = "docs/architecture.svg"
 
 [tool.mutmut]
-source_paths = ["src/voice_bridge"]
-only_mutate = ["src/voice_bridge/features/*/domain/*", "src/voice_bridge/features/*/abilities/*/domain/*"]
+source_paths = ["src/aican"]
+only_mutate = ["src/aican/features/*/domain/*", "src/aican/features/*/abilities/*/domain/*"]
 pytest_add_cli_args = ["--no-cov", "--ignore=tests/architecture"]
 also_copy = ["config.example.toml", "interfaces"]
 do_not_mutate_patterns = ["assert_never\\(", "case _:"]

@@ -4,14 +4,14 @@ from dataclasses import dataclass, field
 import numpy as np
 import pytest
 
-from voice_bridge.features.speaking.abilities.play_clip.implementation.clip_file import (
+from aican.features.speaking.abilities.play_clip.implementation.clip_file import (
     ClipRefusedError,
     ClipStream,
     Pace,
     check_clip,
 )
-from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
-from voice_bridge.libraries.audio.pcm import level
+from aican.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
+from aican.libraries.audio.pcm import level
 
 RATE = 48000
 CLIP = "/clips/sample.wav"

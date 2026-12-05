@@ -3,9 +3,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
-from voice_bridge.features.speaking.domain.ports import AudioSource
-from voice_bridge.features.speaking.implementation.audio_folder import AudioFolder
+from aican.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
+from aican.features.speaking.domain.ports import AudioSource
+from aican.features.speaking.implementation.audio_folder import AudioFolder
 
 RATE = 48000
 

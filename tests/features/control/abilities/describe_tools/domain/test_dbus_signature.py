@@ -1,10 +1,10 @@
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.dbus_signature import (
+from aican.features.control.abilities.describe_tools.domain.dbus_signature import (
     MalformedSignature,
     schema_of,
 )
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import Json
+from aican.features.control.abilities.describe_tools.domain.sheet import Json
 
 
 def integer(lowest: int, highest: int) -> Json:

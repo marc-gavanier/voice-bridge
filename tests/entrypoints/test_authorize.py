@@ -6,13 +6,13 @@ from typing import Final, cast
 
 import pytest
 
-from voice_bridge.entrypoints.authorize import main
+from aican.entrypoints.authorize import main
 
 TRANSPORT: Final = """
 [transport.mumble]
 host = "voice.example.org"
 password = "secret"
-server_certificate = "/etc/voice-bridge/server.pem"
+server_certificate = "/etc/aican/server.pem"
 speaker_certificate_hash = "6f0b58787b96ff978ba512c74a1c3ca4aabab441"
 """
 STOPWATCH: Final = """
@@ -32,7 +32,7 @@ def start() -> str:
 
 server.run()
 """
-NOWHERE: Final = "voice-bridge-no-such-program"
+NOWHERE: Final = "aican-no-such-program"
 
 
 def configured(home: Path, tools: str) -> list[str]:

@@ -16,7 +16,7 @@ Two tools were tried on the code:
 
 ## Decision
 
-Draw the architecture with pydeps, at the level of features and libraries, from the imports. Its settings live in `[tool.pydeps]` in `pyproject.toml`, so `uv run pydeps src/voice_bridge` is the whole command. Its output, `docs/architecture.svg`, is ignored by git, and the README gives the command instead of the picture. The path of a voice turn is described in words.
+Draw the architecture with pydeps, at the level of features and libraries, from the imports. Its settings live in `[tool.pydeps]` in `pyproject.toml`, so `uv run pydeps src/aican` is the whole command. Its output, `docs/architecture.svg`, is ignored by git, and the README gives the command instead of the picture. The path of a voice turn is described in words.
 
 ## Consequences
 

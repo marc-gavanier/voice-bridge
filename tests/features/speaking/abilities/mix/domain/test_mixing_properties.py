@@ -3,8 +3,8 @@ from array import array
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
+from aican.features.speaking.abilities.mix.domain.ducking import DuckingRules
+from aican.features.speaking.abilities.mix.domain.mixing import (
     Layer,
     Mix,
     empty_mix,

@@ -1,4 +1,4 @@
-from voice_bridge.features.speaking.abilities.relay_tools.domain.captured import audible, whole
+from aican.features.speaking.abilities.relay_tools.domain.captured import audible, whole
 
 
 def test_whole_samples_pass_unchanged() -> None:

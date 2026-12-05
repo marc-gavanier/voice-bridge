@@ -13,7 +13,7 @@ Claude Code documents no way for an MCP server, a channel or a hook to end the s
 
 - The bridge exposes a second tool, `end_session`, next to `reply`, always loaded. Its `text` is the goodbye. Claude calls it when the speaker says the session is over, asking for confirmation when in doubt; the instructions say a mere stop ends the work, not the session.
 - The goodbye joins the replies in order, as a reply that ends the session. Once it is played, and nothing is left to say, the conversation orders the bridge to leave when the playback ends. A noise over it keeps the ending; real words over it cancel it, and reach Claude as an interruption.
-- Leaving sends SIGTERM to Claude Code. `claude-voice.sh` passes its own process ID to the bridge as `VOICE_BRIDGE_CLAUDE_PID`, in the `env` of the MCP server it declares: the script then `exec`s `claude`, which keeps that ID. Without the variable, the bridge logs that it has no Claude Code process to end and stays.
+- Leaving sends SIGTERM to Claude Code. `claude-voice.sh` passes its own process ID to the bridge as `AICAN_CLAUDE_PID`, in the `env` of the MCP server it declares: the script then `exec`s `claude`, which keeps that ID. Without the variable, the bridge logs that it has no Claude Code process to end and stays.
 - `claude-voice.sh` allows `mcp__voice__end_session` without a permission prompt, as it does `reply`, since the speaker has no screen to answer one.
 
 ## Consequences

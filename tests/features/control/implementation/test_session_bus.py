@@ -7,10 +7,10 @@ import pytest
 from dbus_fast import Message, MessageType, SignatureTree, Variant
 from dbus_fast.aio import MessageBus
 
-from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
-from voice_bridge.features.control.domain.calls import MethodCall, PropertyRead, PropertyWrite
-from voice_bridge.features.control.domain.ports import Done, Failed
-from voice_bridge.features.control.implementation.session_bus import (
+from aican.features.control.domain.action import DbusMethod, DbusProperty
+from aican.features.control.domain.calls import MethodCall, PropertyRead, PropertyWrite
+from aican.features.control.domain.ports import Done, Failed
+from aican.features.control.implementation.session_bus import (
     NotCarriedError,
     SessionBus,
     dbus_value,
@@ -135,7 +135,7 @@ def reason_start(outcome: Done | Failed) -> str:
 
 
 async def test_an_unreachable_bus_says_so() -> None:
-    address = f"unix:abstract=voice-bridge-test-absent-{secrets.token_hex(8)}"
+    address = f"unix:abstract=aican-test-absent-{secrets.token_hex(8)}"
     outcome = await SessionBus(timeout=5.0, address=address).read(PropertyRead(action=VOLUME))
     assert reason_start(outcome) == "session bus unreachable: "
 

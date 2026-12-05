@@ -4,16 +4,16 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import (
+from aican.features.conversation.abilities.hold_conversation.domain.assistant import (
     ToolCall,
     ToolCallCompleted,
     ToolCallUpdate,
     TurnEnded,
     TurnStarted,
 )
-from voice_bridge.features.conversation.abilities.hold_conversation.implementation.work_board import WorkBoard
-from voice_bridge.features.conversation.domain.board import Task
-from voice_bridge.features.conversation.domain.turn_taking import AgentsChanged, AssistantBusy, AssistantIdle
+from aican.features.conversation.abilities.hold_conversation.implementation.work_board import WorkBoard
+from aican.features.conversation.domain.board import Task
+from aican.features.conversation.domain.turn_taking import AgentsChanged, AssistantBusy, AssistantIdle
 
 MORNING = datetime(2026, 11, 13, 9, 0, tzinfo=UTC)
 STARTED = ToolCall(tool_call_id="a1", title="general-purpose")

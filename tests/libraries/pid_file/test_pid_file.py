@@ -4,7 +4,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-from voice_bridge.libraries.pid_file.pid_file import (
+from aican.libraries.pid_file.pid_file import (
     Absent,
     Running,
     Stale,
@@ -36,7 +36,7 @@ def test_the_pid_file_holds_the_process_id_on_a_line(tmp_path: Path) -> None:
 
 
 def test_the_pid_file_is_written_in_a_folder_it_creates(tmp_path: Path) -> None:
-    path = tmp_path / "voice-bridge" / "bridge.pid"
+    path = tmp_path / "aican" / "bridge.pid"
     with written(path) as outcome:
         assert outcome == Written(path=path)
 

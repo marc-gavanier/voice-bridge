@@ -17,7 +17,7 @@ A question is the one kind of sentence that the transcription marks without any 
 - Each language file gains `neutral_question_acknowledgements`, sentences that fit any question because they only say the bridge looks into it. French: « Voyons. », « Je regarde. », « Laisse-moi voir. », « Je vérifie. », « Un instant, je regarde. », « Attends, je vérifie ça. ». The eight other languages carry six sentences that look or check, most of them already in their question route.
 - When no route passes its threshold and the words, trimmed, end with `?`, the full-width `？` or the Arabic `؟`, the acknowledgement is drawn from that pool; otherwise from the neutral pool. Hindi writes `?`. A route that passes always wins over the question mark. The same sentence still never plays twice in a row, across every pool.
 - The speaking ability's domain decides, from the route understood and the words; the voice entry point wires it.
-- The utterance event of a sentence that passed no route carries `voice_bridge.route.fallback`, `neutral` or `neutral_question`.
+- The utterance event of a sentence that passed no route carries `aican.route.fallback`, `neutral` or `neutral_question`.
 
 ## Consequences
 
@@ -30,7 +30,7 @@ A question is the one kind of sentence that the transcription marks without any 
 ### Limits
 
 - Whisper does not always put the question mark: a question said with a falling tone, or cut by a pause, may come without one and get the neutral pool, which still fits it. A sentence that ends with a question mark but is not one, such as a rhetorical question, gets « Je regarde. », which commits to little.
-- The rule was drawn from one sentence of one evening; how often it fires, and whether its sentences fit, is to be checked on the next sessions from the `voice_bridge.route.fallback` attribute.
+- The rule was drawn from one sentence of one evening; how often it fires, and whether its sentences fit, is to be checked on the next sessions from the `aican.route.fallback` attribute.
 
 ## Alternatives considered
 

@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from voice_bridge.features.speaking.abilities.speak.implementation.ffmpeg_effects import FfmpegEffects, pace, stretch
-from voice_bridge.libraries.audio.pcm import duration
+from aican.features.speaking.abilities.speak.implementation.ffmpeg_effects import FfmpegEffects, pace, stretch
+from aican.libraries.audio.pcm import duration
 
 RATE = 24000
 

@@ -4,7 +4,7 @@ from functools import reduce
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.recording.domain.take import Cut, Sound, Stream, Take, advance, expired, laid, longest_gap
+from aican.features.recording.domain.take import Cut, Sound, Stream, Take, advance, expired, laid, longest_gap
 
 CUT = Cut(silence=1.5, longest=6.0)
 RATE = 100

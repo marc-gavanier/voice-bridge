@@ -4,7 +4,7 @@ from pathlib import PurePath
 
 import pytest
 
-from voice_bridge.features.recording.domain.take import (
+from aican.features.recording.domain.take import (
     Cut,
     Sound,
     Stream,

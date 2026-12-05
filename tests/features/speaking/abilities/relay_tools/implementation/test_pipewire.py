@@ -8,7 +8,7 @@ from typing import cast
 import anyio
 import pytest
 
-from voice_bridge.features.speaking.abilities.relay_tools.implementation.pipewire import PipeWireCapture
+from aican.features.speaking.abilities.relay_tools.implementation.pipewire import PipeWireCapture
 
 RATE = 48000
 
@@ -27,8 +27,8 @@ def capture(program: str = "pw-record", target: str | None = None, grace: float 
     return PipeWireCapture(
         program=program,
         rate=RATE,
-        sink="voice-bridge",
-        description="Voice bridge",
+        sink="aican",
+        description="Aican",
         target=target,
         latency="20ms",
         grace=grace,
@@ -84,8 +84,8 @@ def test_the_capture_writes_to_its_standard_output() -> None:
 def test_without_a_target_the_capture_is_an_output_of_its_own() -> None:
     assert properties(capture().command()) == {
         "media.class": "Audio/Sink",
-        "node.name": "voice-bridge",
-        "node.description": "Voice bridge",
+        "node.name": "aican",
+        "node.description": "Aican",
         "priority.session": 1,
         "priority.driver": 1,
     }
@@ -99,7 +99,7 @@ def test_with_a_target_the_capture_listens_to_that_output() -> None:
 def test_with_a_target_the_capture_takes_what_the_output_plays() -> None:
     assert properties(capture(target="alsa_output.usb").command()) == {
         "stream.capture.sink": True,
-        "node.description": "Voice bridge",
+        "node.description": "Aican",
     }
 
 

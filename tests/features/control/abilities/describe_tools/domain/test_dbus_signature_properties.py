@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.abilities.describe_tools.domain.dbus_signature import MalformedSignature, schema_of
+from aican.features.control.abilities.describe_tools.domain.dbus_signature import MalformedSignature, schema_of
 
 BASIC = st.sampled_from(list("ybnqiuxtdsog"))
 

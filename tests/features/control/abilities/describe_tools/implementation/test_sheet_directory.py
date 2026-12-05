@@ -4,7 +4,7 @@ from typing import cast
 
 import mcp_types
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+from aican.features.control.abilities.describe_tools.domain.sheet import (
     NO_HINTS,
     NO_INPUT,
     Command,
@@ -13,11 +13,11 @@ from voice_bridge.features.control.abilities.describe_tools.domain.sheet import 
     failed,
     listed,
 )
-from voice_bridge.features.control.abilities.describe_tools.implementation.sheet_directory import (
+from aican.features.control.abilities.describe_tools.implementation.sheet_directory import (
     SheetDirectory,
     sheet_document,
 )
-from voice_bridge.features.control.domain.action import Argv, DbusMethod, DbusProperty, DesktopLaunch, McpTool
+from aican.features.control.domain.action import Argv, DbusMethod, DbusProperty, DesktopLaunch, McpTool
 
 PAUSE = Command(
     name="org.mpris.MediaPlayer2.Player.Pause",
@@ -97,9 +97,9 @@ def test_a_sheet_is_a_valid_mcp_tool_listing() -> None:
 
 def test_a_sheet_names_its_alias_its_source_and_every_source_tried() -> None:
     assert read(SHEET).meta == {
-        "voice-bridge/alias": "VLC",
-        "voice-bridge/source": "dbus",
-        "voice-bridge/tried": [
+        "aican/alias": "VLC",
+        "aican/source": "dbus",
+        "aican/tried": [
             {"source": "mcp", "outcome": "no MCP server declared"},
             {"source": "dbus", "outcome": "2 commands"},
         ],
@@ -111,7 +111,7 @@ def test_a_sheet_holds_only_the_listing_and_its_meta() -> None:
 
 
 def test_each_command_says_how_it_is_run() -> None:
-    assert [(tool.meta or {})["voice-bridge/action"] for tool in read(SHEET).tools] == [
+    assert [(tool.meta or {})["aican/action"] for tool in read(SHEET).tools] == [
         {
             "kind": "dbus-method",
             "destination": "org.mpris.MediaPlayer2.vlc",

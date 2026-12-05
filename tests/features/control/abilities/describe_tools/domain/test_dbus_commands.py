@@ -1,6 +1,6 @@
 from typing import Final
 
-from voice_bridge.features.control.abilities.describe_tools.domain.dbus_commands import (
+from aican.features.control.abilities.describe_tools.domain.dbus_commands import (
     Argument,
     DbusObject,
     Interface,
@@ -8,8 +8,8 @@ from voice_bridge.features.control.abilities.describe_tools.domain.dbus_commands
     Property,
     dbus_commands,
 )
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command, Hints
-from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty
+from aican.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command, Hints
+from aican.features.control.domain.action import DbusMethod, DbusProperty
 
 VLC: Final = "org.mpris.MediaPlayer2.vlc"
 PATH: Final = "/org/mpris/MediaPlayer2"

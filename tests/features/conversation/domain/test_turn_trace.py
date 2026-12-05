@@ -1,6 +1,6 @@
 from functools import reduce
 
-from voice_bridge.features.conversation.domain.turn_taking import (
+from aican.features.conversation.domain.turn_taking import (
     Asked,
     Command,
     Event,
@@ -16,7 +16,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Transcribed,
     Voiced,
 )
-from voice_bridge.features.conversation.domain.turn_trace import (
+from aican.features.conversation.domain.turn_trace import (
     NOTHING_TRACED,
     Counted,
     FinishedTurn,

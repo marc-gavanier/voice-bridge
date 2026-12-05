@@ -4,7 +4,7 @@ from pathlib import Path
 import anyio
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.implementation.probe import (
+from aican.features.control.abilities.describe_tools.implementation.probe import (
     LARGEST_ANSWER,
     neutral_environment,
     probe,

@@ -1,7 +1,7 @@
 # ADR-010 — Semantic routing chooses the acknowledgement and detects a stop
 
 **Date**: 2026-11-11
-**Status**: accepted; its hook, renamed `voice-bridge-tool-hook`, also enforces [ADR-015](ADR-015-the-main-agent-delegates-in-voice-sessions.md); its routes and acknowledgements are revised by [ADR-025](ADR-025-the-acknowledgements-follow-a-reviewed-set-of-principles.md), and its thresholds by [ADR-030](ADR-030-the-acknowledgement-thresholds-sit-above-the-noise-of-unrelated-sentences.md); amended by [ADR-062](ADR-062-a-stop-lets-taskstop-be-loaded-and-a-stopped-agent-hand-back.md): `ToolSearch` and `SubagentHandback` are also let through after a stop; amended by [ADR-063](ADR-063-a-stop-spares-the-tools-of-the-users-applications.md): so are the tools of the user's accepted applications
+**Status**: accepted; its hook, renamed `aican-tool-hook`, also enforces [ADR-015](ADR-015-the-main-agent-delegates-in-voice-sessions.md); its routes and acknowledgements are revised by [ADR-025](ADR-025-the-acknowledgements-follow-a-reviewed-set-of-principles.md), and its thresholds by [ADR-030](ADR-030-the-acknowledgement-thresholds-sit-above-the-noise-of-unrelated-sentences.md); amended by [ADR-062](ADR-062-a-stop-lets-taskstop-be-loaded-and-a-stopped-agent-hand-back.md): `ToolSearch` and `SubagentHandback` are also let through after a stop; amended by [ADR-063](ADR-063-a-stop-spares-the-tools-of-the-users-applications.md): so are the tools of the user's accepted applications
 
 ## Context
 
@@ -25,7 +25,7 @@ MiniLM embeds a sentence in 24 ms on the CPU. The false stops are the same for t
 - The model is MiniLM, run with ONNX Runtime on the CPU, as Smart Turn is. Its ONNX build and tokenizer come from Hugging Face at a pinned revision (`Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q`, the build fastembed uses); the tokenizer runs with Hugging Face's `tokenizers`, already installed with faster-whisper, and the vectors are mean-pooled and normalised as in fastembed, whose output they match to 10⁻⁴. The example vectors are computed once, at startup.
 - A sentence takes the closest route whose score reaches the route's threshold: `understanding.threshold`, 0.5, for every route but stop, which needs 0.75. The choice is a pure function of the scores, in the domain.
 - Only the stop route asks to stop; the end-of-session route only chooses the acknowledgement, since saying goodbye does not interrupt work in progress. A sentence that asks to stop creates a flag file, `understanding.stop_flag`; the next forwarded sentence that does not ask to stop removes it.
-- `voice-bridge-stop-hook`, a Claude Code `PreToolUse` hook registered by `claude-voice.sh` with `--settings`, refuses every tool but `mcp__voice__reply` and `TaskStop` while the flag exists, with a reason that tells Claude to stop and say what was stopped. The instructions say the same.
+- `aican-stop-hook`, a Claude Code `PreToolUse` hook registered by `claude-voice.sh` with `--settings`, refuses every tool but `mcp__voice__reply` and `TaskStop` while the flag exists, with a reason that tells Claude to stop and say what was stopped. The instructions say the same.
 
 ## Consequences
 

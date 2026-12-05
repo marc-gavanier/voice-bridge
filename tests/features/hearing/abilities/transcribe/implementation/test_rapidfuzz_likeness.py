@@ -1,4 +1,4 @@
-from voice_bridge.features.hearing.abilities.transcribe.implementation.rapidfuzz_likeness import RapidfuzzLikeness
+from aican.features.hearing.abilities.transcribe.implementation.rapidfuzz_likeness import RapidfuzzLikeness
 
 LIKENESS = RapidfuzzLikeness()
 

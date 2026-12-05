@@ -3,7 +3,7 @@ from functools import reduce
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.abilities.relay_tools.domain.captured import whole
+from aican.features.speaking.abilities.relay_tools.domain.captured import whole
 
 
 def joined(chunks: list[bytes]) -> tuple[bytes, bytes]:

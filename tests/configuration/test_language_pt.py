@@ -2,8 +2,8 @@ from collections.abc import Callable
 
 import pytest
 
-from voice_bridge.configuration.language import language_pack
-from voice_bridge.configuration.settings import Language
+from aican.configuration.language import language_pack
+from aican.configuration.settings import Language
 
 type RouteOf = Callable[[Language, str], str]
 

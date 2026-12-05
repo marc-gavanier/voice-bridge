@@ -7,7 +7,7 @@ adapter = "mumble"
 host = "voice.example.org"
 password = ""
 username = "claude"
-server_certificate = "/home/user/.config/voice-bridge/server.pem"
+server_certificate = "/home/user/.config/aican/server.pem"
 speaker_certificate_hash = ""
 
 [voice_activity]
@@ -69,7 +69,7 @@ speed = 1.0
 adapter = "folder"
 
 [clips.source.folder]
-directories = ["~/.local/state/voice-bridge/clips"]
+directories = ["~/.local/state/aican/clips"]
 
 [telemetry]
 adapter = "opentelemetry"
@@ -86,7 +86,7 @@ jitter = 0.06
 adapter = "pipewire"
 
 [tool_sound.pipewire]
-sink = "voice-bridge"
+sink = "aican"
 
 [ducking]
 lowered = 0.3
@@ -118,7 +118,7 @@ command = "stopwatchctl"
 mcp = { command = "stopwatchctl", args = ["mcp"] }
 
 [command_sheets]
-directory = "~/.local/share/voice-bridge/sheets"
+directory = "~/.local/share/aican/sheets"
 sources = ["mcp", "dbus", "cobra", "argcomplete"]
 
 [command_sheets.cobra]

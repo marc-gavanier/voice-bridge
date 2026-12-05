@@ -3,8 +3,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.speaking.abilities.speak.domain.ports import SynthesisFailed
-from voice_bridge.features.speaking.abilities.speak.implementation.speak import (
+from aican.features.speaking.abilities.speak.domain.ports import SynthesisFailed
+from aican.features.speaking.abilities.speak.implementation.speak import (
     sentences_of,
     voice_of,
     voice_streamed,

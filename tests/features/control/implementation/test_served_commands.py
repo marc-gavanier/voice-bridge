@@ -4,7 +4,7 @@ from typing import Final
 import pytest
 from mcp import types
 
-from voice_bridge.features.control.domain.action import (
+from aican.features.control.domain.action import (
     Action,
     Argv,
     DbusMethod,
@@ -12,7 +12,7 @@ from voice_bridge.features.control.domain.action import (
     DesktopLaunch,
     document_of,
 )
-from voice_bridge.features.control.implementation.served_commands import ServedCommand, served_commands
+from aican.features.control.implementation.served_commands import ServedCommand, served_commands
 
 PLAYER: Final = {
     "destination": "org.mpris.MediaPlayer2.vlc",
@@ -22,7 +22,7 @@ PLAYER: Final = {
 
 
 def tool(name: str, action: Action | None) -> types.Tool:
-    meta = {} if action is None else {"voice-bridge/action": document_of(action)}
+    meta = {} if action is None else {"aican/action": document_of(action)}
     return types.Tool.model_validate({"name": name, "inputSchema": {"type": "object", "properties": {}}, "_meta": meta})
 
 

@@ -3,8 +3,8 @@ from array import array
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
+from aican.features.speaking.abilities.mix.domain.ducking import DuckingRules
+from aican.features.speaking.abilities.mix.domain.mixing import (
     SAMPLE,
     Layer,
     Mix,

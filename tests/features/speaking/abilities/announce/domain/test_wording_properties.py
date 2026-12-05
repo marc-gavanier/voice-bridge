@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.abilities.announce.domain.wording import Wording, every_sentence, sentence_for
+from aican.features.speaking.abilities.announce.domain.wording import Wording, every_sentence, sentence_for
 
 SENTENCES = st.text(min_size=1, max_size=10)
 WORDINGS = st.builds(

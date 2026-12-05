@@ -3,12 +3,12 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.understanding.abilities.understand.domain.ports import Scores
-from voice_bridge.features.understanding.abilities.understand.implementation.understand import (
+from aican.features.understanding.abilities.understand.domain.ports import Scores
+from aican.features.understanding.abilities.understand.implementation.understand import (
     Understanding,
     follow,
 )
-from voice_bridge.features.understanding.domain.meaning import Meaning, Route
+from aican.features.understanding.domain.meaning import Meaning, Route
 
 ROUTES = (
     Route(name="stop", threshold=0.75, stops=True, answers=False),

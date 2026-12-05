@@ -7,7 +7,7 @@ import pytest
 from platformdirs import user_data_path, user_runtime_path, user_state_path
 from pydantic import HttpUrl, JsonValue, ValidationError
 
-from voice_bridge.configuration.settings import (
+from aican.configuration.settings import (
     LANGUAGES,
     AcknowledgementSettings,
     ClaudeCodeAcknowledgementSettings,
@@ -61,7 +61,7 @@ MINIMAL = """
 [transport.mumble]
 host = "voice.example.org"
 password = "secret"
-server_certificate = "/etc/voice-bridge/server.pem"
+server_certificate = "/etc/aican/server.pem"
 speaker_certificate_hash = "6f0b58787b96ff978ba512c74a1c3ca4aabab441"
 """
 
@@ -153,19 +153,19 @@ def test_the_password_is_still_readable_on_purpose(config_file: Path) -> None:
 
 
 def test_an_environment_variable_overrides_the_config_file(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_LANGUAGE", "fr")
+    monkeypatch.setenv("AICAN_LANGUAGE", "fr")
     assert load_settings(config_file).language == "fr"
 
 
 def test_a_nested_environment_variable_overrides_the_config_file(
     config_file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_TRANSPORT__MUMBLE__HOST", "other.example.org")
+    monkeypatch.setenv("AICAN_TRANSPORT__MUMBLE__HOST", "other.example.org")
     assert load_settings(config_file).transport.mumble.host == "other.example.org"
 
 
 def test_an_adapters_secret_is_read_from_the_environment(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_TRANSPORT__MUMBLE__PASSWORD", "from-the-environment")
+    monkeypatch.setenv("AICAN_TRANSPORT__MUMBLE__PASSWORD", "from-the-environment")
     assert load_settings(config_file).transport.mumble.password.get_secret_value() == "from-the-environment"
 
 
@@ -202,7 +202,7 @@ def test_no_claude_code_process_is_known_by_default(config_file: Path) -> None:
 
 
 def test_the_launcher_tells_the_claude_code_process(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_ASSISTANT__CLAUDE_CODE__CLAUDE_PID", "4242")
+    monkeypatch.setenv("AICAN_ASSISTANT__CLAUDE_CODE__CLAUDE_PID", "4242")
     assert load_settings(config_file).assistant.claude_code.claude_pid == 4242
 
 
@@ -240,7 +240,7 @@ def test_a_missing_server_stops_the_start(tmp_path: Path) -> None:
 
 def test_a_missing_config_file_falls_back_to_the_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(
-        "VOICE_BRIDGE_TRANSPORT",
+        "AICAN_TRANSPORT",
         JSON_TRANSPORT,
     )
     assert load_settings(tmp_path / "absent.toml").transport.mumble.host == "env.example.org"
@@ -407,7 +407,7 @@ def test_no_retention_of_zero_days_is_accepted(tmp_path: Path) -> None:
 
 
 def test_a_retention_is_read_from_the_environment(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_TELEMETRY__OPENTELEMETRY__RETENTION", "90")
+    monkeypatch.setenv("AICAN_TELEMETRY__OPENTELEMETRY__RETENTION", "90")
     assert load_settings(config_file).telemetry.opentelemetry.retention == 90
 
 
@@ -416,7 +416,7 @@ def test_the_example_config_file_starts_the_bridge() -> None:
 
 
 def test_the_default_config_file_is_named_after_the_bridge() -> None:
-    assert default_config_file().parts[-2:] == ("voice-bridge", "config.toml")
+    assert default_config_file().parts[-2:] == ("aican", "config.toml")
 
 
 def test_a_shortest_voice_longer_than_the_barge_in_stops_the_start() -> None:
@@ -540,7 +540,7 @@ def test_an_unknown_end_of_turn_stops_the_start(tmp_path: Path) -> None:
 
 
 def test_smart_turn_is_chosen_from_the_environment(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_END_OF_TURN__ADAPTER", "smart_turn")
+    monkeypatch.setenv("AICAN_END_OF_TURN__ADAPTER", "smart_turn")
     assert load_settings(config_file).end_of_turn.adapter == "smart_turn"
 
 
@@ -604,7 +604,7 @@ def test_a_stream_that_is_not_http_stops_the_start(tmp_path: Path) -> None:
 
 
 def subsonic_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SubsonicSettings:
-    monkeypatch.setenv("VOICE_BRIDGE_HOLD_MUSIC__SOURCE__SUBSONIC__PASSWORD", "sesame")
+    monkeypatch.setenv("AICAN_HOLD_MUSIC__SOURCE__SUBSONIC__PASSWORD", "sesame")
     path = tmp_path / "config.toml"
     _ = path.write_text(MINIMAL + HOLD_MUSIC_SUBSONIC, encoding="utf-8")
     match load_settings(path).hold_music.source:
@@ -649,7 +649,7 @@ def test_a_batch_of_more_than_the_five_hundred_songs_subsonic_allows_stops_the_s
 def test_the_hold_musics_file_path_is_read_from_the_environment(
     config_file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_HOLD_MUSIC__SOURCE", '{"adapter": "file", "file": {"path": "/music/env.mp3"}}')
+    monkeypatch.setenv("AICAN_HOLD_MUSIC__SOURCE", '{"adapter": "file", "file": {"path": "/music/env.mp3"}}')
     assert load_settings(config_file).hold_music.source == FileSourceSettings(
         file=FileSettings(path=Path("/music/env.mp3"))
     )
@@ -672,7 +672,7 @@ def test_a_folders_settings_beside_a_file_source_stop_the_start(tmp_path: Path) 
 
 
 def test_clips_are_played_from_the_state_directory_by_default(config_file: Path) -> None:
-    assert load_settings(config_file).clips.source.folder.directories == (user_state_path("voice-bridge") / "clips",)
+    assert load_settings(config_file).clips.source.folder.directories == (user_state_path("aican") / "clips",)
 
 
 def test_the_clips_directories_come_from_the_folders_section(tmp_path: Path) -> None:
@@ -743,7 +743,7 @@ def test_a_hang_delay_must_be_positive(config_file: Path) -> None:
 
 
 def language_files() -> list[str]:
-    folder = files("voice_bridge.configuration") / "languages"
+    folder = files("aican.configuration") / "languages"
     return sorted(Path(entry.name).stem for entry in folder.iterdir() if entry.name.endswith(".toml"))
 
 
@@ -926,7 +926,7 @@ def test_a_likeness_of_one_is_accepted() -> None:
 
 
 def test_the_echo_filter_is_turned_off_from_the_environment(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_ECHO_FILTER__ADAPTER", "none")
+    monkeypatch.setenv("AICAN_ECHO_FILTER__ADAPTER", "none")
     assert load_settings(config_file).echo_filter == NoEchoFilterSettings()
 
 
@@ -945,7 +945,7 @@ def test_the_bridge_creates_its_own_output_by_default() -> None:
 
 
 def test_the_output_the_bridge_creates_is_named_after_it() -> None:
-    assert PipeWireSettings().sink == "voice-bridge"
+    assert PipeWireSettings().sink == "aican"
 
 
 def test_an_existing_output_is_designated_in_the_adapters_section(tmp_path: Path) -> None:
@@ -1156,7 +1156,7 @@ def test_two_tools_with_the_same_alias_whatever_its_case_are_refused(tmp_path: P
 
 
 def test_command_sheets_are_kept_in_the_user_data_directory_by_default() -> None:
-    assert CommandSheetsSettings().directory == user_data_path("voice-bridge") / "sheets"
+    assert CommandSheetsSettings().directory == user_data_path("aican") / "sheets"
 
 
 def test_the_sources_of_a_sheet_are_tried_in_their_default_order() -> None:
@@ -1222,7 +1222,7 @@ def _titles(value: JsonValue) -> list[str]:
 
 
 def test_the_schema_titles_only_the_settings_so_that_each_description_shows() -> None:
-    assert _titles(settings_schema()) == ["voice-bridge settings"]
+    assert _titles(settings_schema()) == ["aican settings"]
 
 
 def recording_of(tmp_path: Path, section: str) -> RecordingSettings:
@@ -1240,7 +1240,7 @@ def test_the_recordings_keep_seven_days_by_default() -> None:
 
 
 def test_the_recordings_are_kept_beside_the_telemetry_by_default() -> None:
-    assert RecordingFilesSettings().directory == user_state_path("voice-bridge") / "recordings"
+    assert RecordingFilesSettings().directory == user_state_path("aican") / "recordings"
 
 
 def test_the_files_keep_what_the_bridge_hears_by_default() -> None:
@@ -1277,7 +1277,7 @@ def test_the_files_settings_without_their_adapter_stop_the_start(tmp_path: Path)
 
 
 def test_the_recording_is_turned_on_from_the_environment(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_RECORDING__ADAPTER", "files")
+    monkeypatch.setenv("AICAN_RECORDING__ADAPTER", "files")
     assert load_settings(config_file).recording == FilesRecordingSettings()
 
 
@@ -1398,5 +1398,5 @@ def test_the_livekit_settings_without_their_adapter_stop_the_start(tmp_path: Pat
 def test_the_echo_cancellation_is_turned_on_from_the_environment(
     config_file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_INPUT_PROCESSING__ADAPTER", "livekit")
+    monkeypatch.setenv("AICAN_INPUT_PROCESSING__ADAPTER", "livekit")
     assert load_settings(config_file).input_processing == LiveKitInputProcessingSettings()

@@ -8,18 +8,18 @@ from anyio import wait_all_tasks_blocked
 from anyio.abc import ObjectReceiveStream
 from anyio.streams.memory import MemoryObjectSendStream
 
-from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import Prompt
-from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import NewsWording
-from voice_bridge.features.conversation.abilities.hold_conversation.domain.ports import (
+from aican.features.conversation.abilities.hold_conversation.domain.assistant import Prompt
+from aican.features.conversation.abilities.hold_conversation.domain.news import NewsWording
+from aican.features.conversation.abilities.hold_conversation.domain.ports import (
     Acknowledgement,
     Voice,
     VoiceLostWarning,
 )
-from voice_bridge.features.conversation.abilities.hold_conversation.implementation.hold_conversation import (
+from aican.features.conversation.abilities.hold_conversation.implementation.hold_conversation import (
     Mouth,
     hold_conversation,
 )
-from voice_bridge.features.conversation.domain.turn_taking import (
+from aican.features.conversation.domain.turn_taking import (
     AgentsChanged,
     Asked,
     AssistantBusy,
@@ -36,7 +36,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Transcribed,
     VoiceDetected,
 )
-from voice_bridge.features.conversation.domain.turn_trace import (
+from aican.features.conversation.domain.turn_trace import (
     Acknowledged,
     Counted,
     FinishedTurn,

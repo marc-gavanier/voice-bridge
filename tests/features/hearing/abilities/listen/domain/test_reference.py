@@ -1,4 +1,4 @@
-from voice_bridge.features.hearing.abilities.listen.domain.reference import (
+from aican.features.hearing.abilities.listen.domain.reference import (
     NOTHING_PLAYED,
     Alignment,
     Piece,

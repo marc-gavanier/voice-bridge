@@ -1,6 +1,6 @@
 import json
 
-from voice_bridge.features.conversation.abilities.hold_conversation.implementation.claude_tools import (
+from aican.features.conversation.abilities.hold_conversation.implementation.claude_tools import (
     AFTER_A_STOP,
     MAIN_AGENT,
     tool_answer,

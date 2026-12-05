@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import (
+from aican.features.control.abilities.authorize_tools.domain.authorization import (
     Choice,
     Decision,
     Question,
@@ -12,15 +12,15 @@ from voice_bridge.features.control.abilities.authorize_tools.domain.authorizatio
     refusal,
     signature,
 )
-from voice_bridge.features.control.abilities.authorize_tools.domain.ports import Draft
-from voice_bridge.features.control.abilities.authorize_tools.implementation.authorize_tools import (
+from aican.features.control.abilities.authorize_tools.domain.ports import Draft
+from aican.features.control.abilities.authorize_tools.implementation.authorize_tools import (
     Authorization,
     recheck,
     reconsider,
     settle,
 )
-from voice_bridge.features.control.domain.documents import Unreadable
-from voice_bridge.features.control.domain.tool import Tool
+from aican.features.control.domain.documents import Unreadable
+from aican.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
 

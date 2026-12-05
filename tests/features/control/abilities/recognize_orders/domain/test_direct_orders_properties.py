@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orders import (
+from aican.features.control.abilities.recognize_orders.domain.direct_orders import (
     Command,
     NotAnOrder,
     Order,
@@ -9,7 +9,7 @@ from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orde
     recognized,
     words_of,
 )
-from voice_bridge.features.control.domain.action import DbusMethod
+from aican.features.control.domain.action import DbusMethod
 
 WORDS = st.from_regex(r"[A-Za-z][a-z]{0,8}( [A-Za-z][a-z]{0,8}){0,2}", fullmatch=True)
 MEMBERS = st.from_regex(r"[A-Z][a-z]{1,8}([A-Z][a-z]{1,8}){0,2}", fullmatch=True)

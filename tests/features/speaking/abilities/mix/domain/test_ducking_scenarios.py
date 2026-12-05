@@ -1,7 +1,7 @@
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules, duck, heard, unducked
+from aican.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules, duck, heard, unducked
 
 scenarios("ducking.feature")
 

@@ -4,7 +4,7 @@ from typing import Final
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.abilities.watch_tools.domain.watch import (
+from aican.features.control.abilities.watch_tools.domain.watch import (
     ACTIVITIES,
     NOTHING_SEEN,
     Watch,

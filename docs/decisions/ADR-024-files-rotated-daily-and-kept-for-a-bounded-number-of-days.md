@@ -13,7 +13,7 @@ The log and the telemetry files were rotated at 5 MB with three older files kept
 
 ## Decision
 
-- Each utterance forwarded to Claude is one OpenTelemetry event, `voice_bridge.utterance.forwarded`: its text, whether it interrupted Claude, the end of its voice, the route taken, the three closest routes with their cosine scores, as an array of `route` and `score` maps, and the acknowledgement played after it. Each acknowledgement played is one more, `voice_bridge.acknowledgement.played`, with its sentence and the words it answers. An absent route or acknowledgement is left out, as OpenTelemetry does for any attribute without a value.
+- Each utterance forwarded to Claude is one OpenTelemetry event, `aican.utterance.forwarded`: its text, whether it interrupted Claude, the end of its voice, the route taken, the three closest routes with their cosine scores, as an array of `route` and `score` maps, and the acknowledgement played after it. Each acknowledgement played is one more, `aican.acknowledgement.played`, with its sentence and the words it answers. An absent route or acknowledgement is left out, as OpenTelemetry does for any attribute without a value.
 - The conversation reports them through the `Telemetry` port of [ADR-013](ADR-013-telemetry-behind-a-port-and-the-otel-extra.md), as it reports the turns; it learns the route through an `Interpreter` port, which the entry point builds from the understanding feature. Only the OpenTelemetry adapter knows the Logs API.
 - Without an endpoint, the events are written to `logs.jsonl` in `telemetry_directory`, by the official `FileLogExporter` behind the SDK's `BatchLogRecordProcessor`, under the same resource as the traces and metrics. With an endpoint, they go to the global logger provider that `opentelemetry-instrument` sets up, over OTLP, and no file is written.
 - The bridge holds no corpus feature: it only emits standard events, and anything built from them belongs to a tool outside it.
@@ -29,7 +29,7 @@ The log and the telemetry files were rotated at 5 MB with three older files kept
 - The retention counts the days the bridge wrote, as `backupCount` counts files, not calendar days: a bridge left unused for a month still keeps its last 30 days of use. A bridge stopped at midnight rotates at its first line of the next day it runs, since the handler starts from the file's modification time.
 - A day as busy as one person can speak has no size bound of its own: a whole day of speech stays in one file.
 - The log exporter and the logs SDK are imported from underscored modules, which a release may move; the tests of the adapter fail if it does, and Renovate proposes each release.
-- A `[logging]` section that wants the default's rotation names `voice_bridge.libraries.rotation.daily.DailyFile` with its `kept` days.
+- A `[logging]` section that wants the default's rotation names `aican.libraries.rotation.daily.DailyFile` with its `kept` days.
 
 ## Alternatives considered
 

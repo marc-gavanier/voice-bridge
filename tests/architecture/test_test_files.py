@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Final
 
 TESTS: Final = Path(__file__).parents[1]
-SOURCE: Final = TESTS.parent / "src" / "voice_bridge"
+SOURCE: Final = TESTS.parent / "src" / "aican"
 OUTSIDE_THE_SOURCE: Final = (TESTS / "architecture", TESTS / "fixtures")
 TEST_FILE: Final = re.compile(r"^test_(?P<name>.+?)(_properties|_scenarios)?\.py$")
 GAPS: Final = frozenset(

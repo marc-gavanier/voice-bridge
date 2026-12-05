@@ -1,4 +1,4 @@
-from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import (
+from aican.features.control.abilities.authorize_tools.domain.authorization import (
     acceptance,
     declaration_of,
     refusal,
@@ -6,7 +6,7 @@ from voice_bridge.features.control.abilities.authorize_tools.domain.authorizatio
     step_for,
     stored_declaration,
 )
-from voice_bridge.features.control.domain.tool import McpServer, Tool
+from aican.features.control.domain.tool import McpServer, Tool
 
 CHRONO = Tool(
     alias="chrono",

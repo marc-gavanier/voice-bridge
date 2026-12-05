@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import (
+from aican.features.control.abilities.authorize_tools.domain.authorization import (
     Signature,
     signature,
     to_ask,

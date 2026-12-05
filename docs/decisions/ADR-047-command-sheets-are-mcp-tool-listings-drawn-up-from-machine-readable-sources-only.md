@@ -1,7 +1,7 @@
 # ADR-047 — Command sheets are MCP tool listings drawn up from machine-readable sources only
 
 **Date**: 2026-11-29
-**Status**: accepted, amended by [ADR-049](ADR-049-each-declared-tool-is-accepted-or-refused-in-the-terminal-before-the-voice-session-opens.md): a sheet is drawn up only for an accepted tool, and `voice-bridge-sheets` draws up again only those; amended by [ADR-051](ADR-051-an-application-on-d-bus-is-described-by-the-files-it-publishes-and-served-by-the-bridge.md): a D-Bus tool that links its descriptions is never introspected, its desktop entry gives its launch, and `desktop-launch` joins the actions
+**Status**: accepted, amended by [ADR-049](ADR-049-each-declared-tool-is-accepted-or-refused-in-the-terminal-before-the-voice-session-opens.md): a sheet is drawn up only for an accepted tool, and `aican-sheets` draws up again only those; amended by [ADR-051](ADR-051-an-application-on-d-bus-is-described-by-the-files-it-publishes-and-served-by-the-bridge.md): a D-Bus tool that links its descriptions is never introspected, its desktop entry gives its launch, and `desktop-launch` joins the actions
 
 ## Context
 
@@ -26,10 +26,10 @@ The same day, a `--help` given to one of the user's own scripts ran a real synch
   - MCP: a server the user declared as such;
   - D-Bus: no program is run, and an application that is not on the bus is « not running ».
 - **Run without a shell.** A fixed argument list, the real path of the program after its links, the same file that was read; input closed, an empty temporary directory, an environment of `PATH`, `HOME`, `C.UTF-8`, `NO_COLOR` and `TERM=dumb` only; its own session, killed as a group past the timeout; an answer over 1 MiB refused, a non-zero exit taken as no answer.
-- **The sheet is an MCP tool listing.** A sheet is the result of `tools/list`, written with the SDK's own `mcp_types` models: `tools`, each with `name`, `title`, `description`, `inputSchema` and `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), the hints #130 reads to tell what can be undone. Extensions sit in `_meta`, the place the MCP specification gives them, under the `voice-bridge/` prefix: for the sheet, `alias`, `source` and `tried`, every source tried with its outcome; for each command, `action`, how it is run, in a closed family: `argv`, `mcp-tool`, `dbus-method`, `dbus-property`.
+- **The sheet is an MCP tool listing.** A sheet is the result of `tools/list`, written with the SDK's own `mcp_types` models: `tools`, each with `name`, `title`, `description`, `inputSchema` and `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), the hints #130 reads to tell what can be undone. Extensions sit in `_meta`, the place the MCP specification gives them, under the `aican/` prefix: for the sheet, `alias`, `source` and `tried`, every source tried with its outcome; for each command, `action`, how it is run, in a closed family: `argv`, `mcp-tool`, `dbus-method`, `dbus-property`.
 - **No sheet, no file.** A tool no source describes gets no file, and its previous sheet is deleted, so it is never taken as usable for direct orders.
-- **A known directory.** `~/.local/share/voice-bridge/sheets`, `$XDG_DATA_HOME` by platformdirs, one `<alias>.json` per tool, replaced atomically; `command_sheets.directory` moves it.
-- **One command.** `voice-bridge-sheets` draws up the sheets of every declared tool, or of those named with `--alias`, and says where each went and what was tried.
+- **A known directory.** `~/.local/share/aican/sheets`, `$XDG_DATA_HOME` by platformdirs, one `<alias>.json` per tool, replaced atomically; `command_sheets.directory` moves it.
+- **One command.** `aican-sheets` draws up the sheets of every declared tool, or of those named with `--alias`, and says where each went and what was tried.
 
 ## Consequences
 
@@ -41,7 +41,7 @@ The same day, a `--help` given to one of the user's own scripts ran a real synch
 - D-Bus gives no hint on what a method does: methods are « cannot be undone » by default until the mapping of MPRIS that #130 leaves open is decided; only reading a property is marked read-only, from the access the introspection states.
 - The tests start a private `dbus-daemon` with no service directory, so a system `dbus-daemon` is needed, as `libopus0` is; the CI installs it.
 - `dbus-fast` and `mcp-types` become dependencies; `mcp-types` was already installed with the SDK.
-- `voice-bridge-sheets` is an entry point, omitted from coverage like the others: it only builds the adapters from the settings.
+- `aican-sheets` is an entry point, omitted from coverage like the others: it only builds the adapters from the settings.
 
 ## Alternatives considered
 

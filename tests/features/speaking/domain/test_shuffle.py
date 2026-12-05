@@ -1,4 +1,4 @@
-from voice_bridge.features.speaking.domain.shuffle import next_pass
+from aican.features.speaking.domain.shuffle import next_pass
 
 
 def test_a_pass_keeps_the_order_it_was_shuffled_in() -> None:

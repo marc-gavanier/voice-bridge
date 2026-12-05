@@ -1,6 +1,6 @@
 import pytest
 
-from voice_bridge.features.speaking.abilities.acknowledge.domain.candidates import (
+from aican.features.speaking.abilities.acknowledge.domain.candidates import (
     NEUTRAL,
     NEUTRAL_QUESTION,
     Candidates,

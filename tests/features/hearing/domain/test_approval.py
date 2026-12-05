@@ -1,6 +1,6 @@
 import pytest
 
-from voice_bridge.features.hearing.domain.approval import approves
+from aican.features.hearing.domain.approval import approves
 
 APPROVALS = frozenset({"yes", "mm-hmm", "all right", "That's it", "hm"})
 

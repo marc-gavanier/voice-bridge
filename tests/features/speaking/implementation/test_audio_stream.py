@@ -3,9 +3,9 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
-from voice_bridge.features.speaking.domain.ports import AudioSource, Decoder
-from voice_bridge.features.speaking.implementation.audio_stream import AudioStream
+from aican.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
+from aican.features.speaking.domain.ports import AudioSource, Decoder
+from aican.features.speaking.implementation.audio_stream import AudioStream
 
 RATE = 48000
 RADIO = "https://listener:secret@icecast.example.org/radio.mp3?token=abc"

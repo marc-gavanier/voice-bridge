@@ -1,4 +1,4 @@
-from voice_bridge.features.hearing.abilities.listen.domain.voicing import Voicing, is_voiced
+from aican.features.hearing.abilities.listen.domain.voicing import Voicing, is_voiced
 
 VOICING = Voicing(volume_threshold=100.0, probability=0.5)
 

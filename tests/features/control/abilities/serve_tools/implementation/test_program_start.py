@@ -6,17 +6,17 @@ from typing import Final
 import anyio
 import pytest
 
-from voice_bridge.features.control.abilities.serve_tools.implementation.program_start import (
+from aican.features.control.abilities.serve_tools.implementation.program_start import (
     ProgramStart,
     setsid_argv,
 )
-from voice_bridge.features.control.domain.action import ProgramLaunch
-from voice_bridge.features.control.domain.calls import Start
-from voice_bridge.features.control.domain.ports import Done, Failed
+from aican.features.control.domain.action import ProgramLaunch
+from aican.features.control.domain.calls import Start
+from aican.features.control.domain.ports import Done, Failed
 
 pytestmark = pytest.mark.anyio
 
-SINK: Final = {"PULSE_SINK": "voice-bridge"}
+SINK: Final = {"PULSE_SINK": "aican"}
 SONG: Final = Start(action=ProgramLaunch(argv=("cvlc", "--control", "dbus")), targets=("/home/me/song.ogg",))
 
 
@@ -51,7 +51,7 @@ def test_setsid_forks_the_declared_program_with_the_targets_after_its_arguments(
 
 async def test_a_declared_launch_runs_its_program_with_the_targets_after_its_arguments(tmp_path: Path) -> None:
     _ = await ProgramStart(timeout=5.0, environment=SINK).start(started(recording(tmp_path), "/home/me/song.ogg"))
-    assert await heard(tmp_path / "record") == repr([["--control", "dbus", "/home/me/song.ogg"], "voice-bridge"])
+    assert await heard(tmp_path / "record") == repr([["--control", "dbus", "/home/me/song.ogg"], "aican"])
 
 
 async def test_a_declared_launch_is_told_no_output_when_none_is_given(tmp_path: Path) -> None:
@@ -62,9 +62,9 @@ async def test_a_declared_launch_is_told_no_output_when_none_is_given(tmp_path: 
 async def test_a_declared_launch_keeps_the_environment_of_the_bridge(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("VOICE_BRIDGE_TEST_DISPLAY", ":1")
+    monkeypatch.setenv("AICAN_TEST_DISPLAY", ":1")
     record = fifo(tmp_path / "display")
-    written = f"pathlib.Path({str(record)!r}).write_text(os.environ['VOICE_BRIDGE_TEST_DISPLAY'])"
+    written = f"pathlib.Path({str(record)!r}).write_text(os.environ['AICAN_TEST_DISPLAY'])"
     _ = await ProgramStart(timeout=5.0, environment=SINK).start(started(program(tmp_path / "player", written)))
     assert await heard(record) == ":1"
 

@@ -5,7 +5,7 @@
 
 ## Context
 
-#130: a short order to a running tool, such as « pause », goes through the assistant, which takes a turn and then calls the tool; 3.65 s and 4.29 s were measured from the end of the voice to the reply (#44). The command sheets of ADR-047 already list, for each accepted tool, what the bridge may run by itself, and `voice-bridge-serve-tool` already runs those commands on the session bus.
+#130: a short order to a running tool, such as « pause », goes through the assistant, which takes a turn and then calls the tool; 3.65 s and 4.29 s were measured from the end of the voice to the reply (#44). The command sheets of ADR-047 already list, for each accepted tool, what the bridge may run by itself, and `aican-serve-tool` already runs those commands on the session bus.
 
 The maintainer decided on 2026-11-30:
 

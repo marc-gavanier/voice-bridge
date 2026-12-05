@@ -2,8 +2,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.ports import CommandSource
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+from aican.features.control.abilities.describe_tools.domain.ports import CommandSource
+from aican.features.control.abilities.describe_tools.domain.sheet import (
     NO_HINTS,
     NO_INPUT,
     Attempt,
@@ -11,9 +11,9 @@ from voice_bridge.features.control.abilities.describe_tools.domain.sheet import 
     failed,
     listed,
 )
-from voice_bridge.features.control.abilities.describe_tools.implementation.describe_tools import attempts_for, tried
-from voice_bridge.features.control.domain.action import Argv
-from voice_bridge.features.control.domain.tool import Tool
+from aican.features.control.abilities.describe_tools.implementation.describe_tools import attempts_for, tried
+from aican.features.control.domain.action import Argv
+from aican.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
 

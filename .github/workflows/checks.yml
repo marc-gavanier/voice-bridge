@@ -100,7 +100,7 @@ jobs:
       - id: models
         run: |
           revisions=$(uv run --frozen python -c '
-          from voice_bridge.configuration.settings import SileroSettings, SmartTurnSettings, UnderstandingSettings
+          from aican.configuration.settings import SileroSettings, SmartTurnSettings, UnderstandingSettings
           print(UnderstandingSettings().onnx.revision, SmartTurnSettings().revision, SileroSettings().hash.removeprefix("sha256:"), sep="-")
           ')-$(< tests/fixtures/whisper_tiny.revision)
           [[ $revisions =~ ^[0-9a-f]{40}-[0-9a-f]{40}-[0-9a-f]{64}-[0-9a-f]{40}$ ]]

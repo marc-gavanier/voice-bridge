@@ -3,10 +3,10 @@ from typing import Final
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orders import Command, ToolCommands, Unnamed
-from voice_bridge.features.control.abilities.recognize_orders.domain.unnamed_orders import Aimed, aimed, remembered
-from voice_bridge.features.control.domain.action import DbusMethod
-from voice_bridge.features.control.domain.running import Running
+from aican.features.control.abilities.recognize_orders.domain.direct_orders import Command, ToolCommands, Unnamed
+from aican.features.control.abilities.recognize_orders.domain.unnamed_orders import Aimed, aimed, remembered
+from aican.features.control.domain.action import DbusMethod
+from aican.features.control.domain.running import Running
 
 PLAYER: Final = "org.mpris.MediaPlayer2.Player"
 NAMES: Final = ("org.mpris.MediaPlayer2.one", "org.mpris.MediaPlayer2.one.instance2", "org.mpris.MediaPlayer2.two")

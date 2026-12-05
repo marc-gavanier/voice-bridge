@@ -3,7 +3,7 @@ from typing import cast
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.domain.action import (
+from aican.features.control.domain.action import (
     Action,
     Argv,
     DbusMethod,

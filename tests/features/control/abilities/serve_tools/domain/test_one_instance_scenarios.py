@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from voice_bridge.features.control.abilities.serve_tools.domain.one_instance import (
+from aican.features.control.abilities.serve_tools.domain.one_instance import (
     ALREADY_RUNNING,
     LAUNCHING,
     Opening,
@@ -11,7 +11,7 @@ from voice_bridge.features.control.abilities.serve_tools.domain.one_instance imp
     Unopened,
     next_step,
 )
-from voice_bridge.features.control.domain.action import Action, DbusMethod
+from aican.features.control.domain.action import Action, DbusMethod
 
 scenarios("one_instance.feature")
 

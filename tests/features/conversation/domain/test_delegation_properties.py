@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.conversation.domain.delegation import must_delegate
+from aican.features.conversation.domain.delegation import must_delegate
 
 TOOLS = st.text(max_size=12)
 ALLOWED = st.frozensets(TOOLS, max_size=6)

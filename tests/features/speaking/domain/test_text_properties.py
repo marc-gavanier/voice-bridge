@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.domain.text import SHORTEST_SENTENCE, split_sentences
+from aican.features.speaking.domain.text import SHORTEST_SENTENCE, split_sentences
 
 SPOKEN_TEXT = st.text(alphabet=st.characters(categories=["L", "N", "P", "Zs"]))
 WORD = st.text(

@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
-from voice_bridge.features.hearing.abilities.transcribe.domain.own_words import EchoRules
-from voice_bridge.features.hearing.abilities.transcribe.implementation.recent_sayings import RecentSayings
+from aican.features.hearing.abilities.transcribe.domain.own_words import EchoRules
+from aican.features.hearing.abilities.transcribe.implementation.recent_sayings import RecentSayings
 
 RULES = EchoRules(window=20.0, fewest_words=4, likeness=0.75)
 

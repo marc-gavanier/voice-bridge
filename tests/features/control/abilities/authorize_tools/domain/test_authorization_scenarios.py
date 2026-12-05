@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import (
+from aican.features.control.abilities.authorize_tools.domain.authorization import (
     Choice,
     Signature,
     Step,
@@ -16,8 +16,8 @@ from voice_bridge.features.control.abilities.authorize_tools.domain.authorizatio
     step_for,
     to_ask,
 )
-from voice_bridge.features.control.domain.documents import Unreadable
-from voice_bridge.features.control.domain.tool import Tool
+from aican.features.control.domain.documents import Unreadable
+from aican.features.control.domain.tool import Tool
 
 scenarios("authorization.feature")
 

@@ -1,6 +1,6 @@
 import pytest
 
-from voice_bridge.features.hearing.domain.noise import Hallucinations, is_noise
+from aican.features.hearing.domain.noise import Hallucinations, is_noise
 
 HALLUCINATIONS = Hallucinations(texts=frozenset({"", "thank you", "you"}), prefixes=("subtitles by",))
 

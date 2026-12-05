@@ -1,7 +1,7 @@
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from voice_bridge.features.hearing.abilities.listen.domain.echo_delay import (
+from aican.features.hearing.abilities.listen.domain.echo_delay import (
     Estimate,
     Followed,
     Following,

@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for wanting to improve voice-bridge. This file tells you how to propose a change; the rest lives elsewhere and is not repeated here:
+Thank you for wanting to improve Aican. This file tells you how to propose a change; the rest lives elsewhere and is not repeated here:
 
 - the [README](README.md) explains what the bridge does, how to run it and how the code is laid out;
 - [`AGENTS.md`](AGENTS.md) lists the rules the code and the tests follow, for people as much as for coding agents;
@@ -10,7 +10,7 @@ To report a vulnerability, do not open an issue: follow the [security policy](SE
 
 ## Issues
 
-Bugs, questions and ideas are welcome as [issues](https://github.com/marc-gavanier/voice-bridge/issues). For a bug, the README's [Diagnose](README.md#diagnose) section says which log lines help; the log holds what was said to the bridge, so remove anything private before pasting it.
+Bugs, questions and ideas are welcome as [issues](https://github.com/tin-can-agents/aican/issues). For a bug, the README's [Diagnose](README.md#diagnose) section says which log lines help; the log holds what was said to the bridge, so remove anything private before pasting it.
 
 Before a large change, open an issue to talk about it first.
 

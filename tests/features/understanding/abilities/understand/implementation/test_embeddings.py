@@ -2,8 +2,8 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from voice_bridge.configuration.settings import OnnxEncoderSettings
-from voice_bridge.features.understanding.abilities.understand.implementation.embeddings import (
+from aican.configuration.settings import OnnxEncoderSettings
+from aican.features.understanding.abilities.understand.implementation.embeddings import (
     Encoder,
     Vectors,
     load_encoder,

@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from voice_bridge.features.control.abilities.authorize_tools.implementation.program_files import ProgramFiles
-from voice_bridge.features.control.domain.documents import DesktopFile, Unreadable
-from voice_bridge.features.control.domain.tool import McpServer, Tool
+from aican.features.control.abilities.authorize_tools.implementation.program_files import ProgramFiles
+from aican.features.control.domain.documents import DesktopFile, Unreadable
+from aican.features.control.domain.tool import McpServer, Tool
 
 pytestmark = pytest.mark.anyio
 

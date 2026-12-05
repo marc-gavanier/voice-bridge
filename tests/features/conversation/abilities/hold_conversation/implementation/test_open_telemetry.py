@@ -20,13 +20,13 @@ from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from voice_bridge.features.conversation.abilities.hold_conversation.implementation.open_telemetry import (
+from aican.features.conversation.abilities.hold_conversation.implementation.open_telemetry import (
     NANOSECONDS,
     OpenTelemetry,
     epoch_of,
     writing_to,
 )
-from voice_bridge.features.conversation.domain.turn_trace import (
+from aican.features.conversation.domain.turn_trace import (
     Acknowledged,
     AcknowledgementChosen,
     AudioStalled,
@@ -216,17 +216,17 @@ def test_a_turn_answered_tells_its_response(exported: Exported) -> None:
 
 def test_the_response_of_a_turn_answered_is_measured(exported: Exported) -> None:
     exported.telemetry(SPOKEN)
-    assert histogram_sums(exported, "voice_bridge.response.latency") == {"{}": 2.5}
+    assert histogram_sums(exported, "aican.response.latency") == {"{}": 2.5}
 
 
 def test_a_turn_never_answered_measures_no_response(exported: Exported) -> None:
     exported.telemetry(TURN)
-    assert histogram_sums(exported, "voice_bridge.response.latency") == {}
+    assert histogram_sums(exported, "aican.response.latency") == {}
 
 
 def test_each_step_lasting_is_measured(exported: Exported) -> None:
     exported.telemetry(TURN)
-    assert histogram_sums(exported, "voice_bridge.step.duration") == {
+    assert histogram_sums(exported, "aican.step.duration") == {
         "{'step': 'transcription'}": 0.5,
         "{'step': 'claude'}": 1.0,
     }
@@ -234,80 +234,80 @@ def test_each_step_lasting_is_measured(exported: Exported) -> None:
 
 def test_each_turn_lasting_is_measured(exported: Exported) -> None:
     exported.telemetry(TURN)
-    assert histogram_sums(exported, "voice_bridge.turn.duration") == {"{'interrupted': True}": 3.0}
+    assert histogram_sums(exported, "aican.turn.duration") == {"{'interrupted': True}": 3.0}
 
 
 def test_a_counted_event_is_added_up(exported: Exported) -> None:
     exported.telemetry(Counted(name="interruption"))
     exported.telemetry(Counted(name="interruption"))
-    assert counts(exported, "voice_bridge.events") == {"{'event': 'interruption'}": 2}
+    assert counts(exported, "aican.events") == {"{'event': 'interruption'}": 2}
 
 
 def test_a_stall_is_measured(exported: Exported) -> None:
     exported.telemetry(AudioStalled(waited=0.25))
-    assert histogram_sums(exported, "voice_bridge.audio.stall.duration") == {"{}": 0.25}
+    assert histogram_sums(exported, "aican.audio.stall.duration") == {"{}": 0.25}
 
 
 def test_a_forwarded_utterance_is_one_event_at_the_time_it_was_forwarded(exported: Exported) -> None:
-    assert event_of(exported, QUESTION) == ("voice_bridge.utterance.forwarded", 2 * NANOSECONDS)
+    assert event_of(exported, QUESTION) == ("aican.utterance.forwarded", 2 * NANOSECONDS)
 
 
 def test_a_forwarded_utterance_tells_what_was_said_understood_and_acknowledged(exported: Exported) -> None:
     assert attributes_of(exported, QUESTION) == {
-        "voice_bridge.utterance.text": "Where are we?",
-        "voice_bridge.utterance.interrupted": True,
-        "voice_bridge.voice.end_time_unix_nano": round(1.5 * NANOSECONDS),
-        "voice_bridge.route.name": "question",
-        "voice_bridge.route.ranking": ({"route": "question", "score": 0.8}, {"route": "idea", "score": 0.3}),
-        "voice_bridge.acknowledgement.sentence": "Let me see.",
+        "aican.utterance.text": "Where are we?",
+        "aican.utterance.interrupted": True,
+        "aican.voice.end_time_unix_nano": round(1.5 * NANOSECONDS),
+        "aican.route.name": "question",
+        "aican.route.ranking": ({"route": "question", "score": 0.8}, {"route": "idea", "score": 0.3}),
+        "aican.acknowledgement.sentence": "Let me see.",
     }
 
 
 def test_an_utterance_without_route_nor_acknowledgement_leaves_them_out(exported: Exported) -> None:
     assert attributes_of(exported, UNKNOWN) == {
-        "voice_bridge.utterance.text": "Hmm.",
-        "voice_bridge.utterance.interrupted": False,
-        "voice_bridge.voice.end_time_unix_nano": round(1.5 * NANOSECONDS),
-        "voice_bridge.route.ranking": ({"route": "idea", "score": 0.2},),
+        "aican.utterance.text": "Hmm.",
+        "aican.utterance.interrupted": False,
+        "aican.voice.end_time_unix_nano": round(1.5 * NANOSECONDS),
+        "aican.route.ranking": ({"route": "idea", "score": 0.2},),
     }
 
 
 def test_an_utterance_of_no_route_tells_the_pool_it_fell_back_on(exported: Exported) -> None:
-    assert attributes_of(exported, UNROUTED_QUESTION)["voice_bridge.route.fallback"] == "neutral_question"
+    assert attributes_of(exported, UNROUTED_QUESTION)["aican.route.fallback"] == "neutral_question"
 
 
 def test_an_acknowledgement_played_is_one_event_at_the_time_it_played(exported: Exported) -> None:
-    assert event_of(exported, ACKNOWLEDGED) == ("voice_bridge.acknowledgement.played", round(2.5 * NANOSECONDS))
+    assert event_of(exported, ACKNOWLEDGED) == ("aican.acknowledgement.played", round(2.5 * NANOSECONDS))
 
 
 def test_an_acknowledgement_played_tells_its_sentence_and_the_words_it_answers(exported: Exported) -> None:
     assert attributes_of(exported, ACKNOWLEDGED) == {
-        "voice_bridge.acknowledgement.sentence": "Let me see.",
-        "voice_bridge.utterance.text": "Where are we?",
+        "aican.acknowledgement.sentence": "Let me see.",
+        "aican.utterance.text": "Where are we?",
     }
 
 
 def test_an_acknowledgement_chosen_is_one_event_at_the_time_it_was_chosen(exported: Exported) -> None:
-    assert event_of(exported, PHRASED) == ("voice_bridge.acknowledgement.chosen", round(2.4 * NANOSECONDS))
+    assert event_of(exported, PHRASED) == ("aican.acknowledgement.chosen", round(2.4 * NANOSECONDS))
 
 
 def test_an_acknowledgement_chosen_tells_its_source_and_how_long_each_step_took(exported: Exported) -> None:
     assert attributes_of(exported, PHRASED) == {
-        "voice_bridge.utterance.text": "Where are we?",
-        "voice_bridge.acknowledgement.source": "phrased",
-        "voice_bridge.acknowledgement.wait.duration": 0.2,
-        "voice_bridge.acknowledgement.sentence": "I am listening.",
-        "voice_bridge.acknowledgement.phrasing.duration": 0.6,
-        "voice_bridge.acknowledgement.voicing.duration": 0.3,
+        "aican.utterance.text": "Where are we?",
+        "aican.acknowledgement.source": "phrased",
+        "aican.acknowledgement.wait.duration": 0.2,
+        "aican.acknowledgement.sentence": "I am listening.",
+        "aican.acknowledgement.phrasing.duration": 0.6,
+        "aican.acknowledgement.voicing.duration": 0.3,
     }
 
 
 def test_an_acknowledgement_left_to_the_router_tells_why_and_leaves_out_what_never_happened(exported: Exported) -> None:
     assert attributes_of(exported, LATE) == {
-        "voice_bridge.utterance.text": "Where are we?",
-        "voice_bridge.acknowledgement.source": "routed",
-        "voice_bridge.acknowledgement.wait.duration": 0.5,
-        "voice_bridge.acknowledgement.reason": "late",
+        "aican.utterance.text": "Where are we?",
+        "aican.acknowledgement.source": "routed",
+        "aican.acknowledgement.wait.duration": 0.5,
+        "aican.acknowledgement.reason": "late",
     }
 
 
@@ -338,9 +338,7 @@ class Written:
 @pytest.fixture
 def written() -> Iterator[Written]:
     traces, metrics, logs = StringIO(), StringIO(), StringIO()
-    tracers, meters, loggers = writing_to(
-        traces, metrics, logs, {"service.name": "voice-bridge", "voice_bridge.hearing.settle": 1.5}
-    )
+    tracers, meters, loggers = writing_to(traces, metrics, logs, {"service.name": "aican", "aican.hearing.settle": 1.5})
     yield Written(
         telemetry=OpenTelemetry.from_providers(tracers, meters, loggers, lambda: 0.0),
         tracers=tracers,
@@ -389,7 +387,7 @@ def ranked_routes(line: ExportLogsServiceRequest) -> list[object]:
         for scope in resource.scope_logs
         for record in scope.log_records
         for attribute in record.attributes
-        if attribute.key == "voice_bridge.route.ranking" and attribute.value is not None
+        if attribute.key == "aican.route.ranking" and attribute.value is not None
     ]
 
 
@@ -428,7 +426,7 @@ def settle_of(resources: list[Resource | None]) -> list[float | None]:
         for resource in resources
         if resource is not None
         for attribute in resource.attributes
-        if attribute.key == "voice_bridge.hearing.settle" and attribute.value is not None
+        if attribute.key == "aican.hearing.settle" and attribute.value is not None
     ]
 
 
@@ -438,7 +436,7 @@ def test_a_turn_is_written_as_one_line_of_otlp_json(written: Written) -> None:
 
 def test_the_written_spans_name_their_service(written: Written) -> None:
     resources = [each.resource for each in traced_lines(written)[0].resource_spans]
-    assert service_of(resources) == ["voice-bridge"]
+    assert service_of(resources) == ["aican"]
 
 
 def test_the_written_spans_carry_the_run_configuration(written: Written) -> None:
@@ -447,12 +445,12 @@ def test_the_written_spans_carry_the_run_configuration(written: Written) -> None
 
 
 def test_an_event_is_written_as_one_line_of_otlp_json(written: Written) -> None:
-    assert [event_names(line) for line in logged_lines(written)] == [["voice_bridge.utterance.forwarded"]]
+    assert [event_names(line) for line in logged_lines(written)] == [["aican.utterance.forwarded"]]
 
 
 def test_the_written_events_name_their_service(written: Written) -> None:
     resources = [each.resource for each in logged_lines(written)[0].resource_logs]
-    assert service_of(resources) == ["voice-bridge"]
+    assert service_of(resources) == ["aican"]
 
 
 def test_the_written_ranking_keeps_each_route_with_its_score(written: Written) -> None:
@@ -483,12 +481,12 @@ def test_the_written_ranking_keeps_each_route_with_its_score(written: Written) -
 
 
 def test_the_metrics_are_written_as_otlp_json(written: Written) -> None:
-    assert metric_names(measured_lines(written)[0]) == ["voice_bridge.step.duration", "voice_bridge.turn.duration"]
+    assert metric_names(measured_lines(written)[0]) == ["aican.step.duration", "aican.turn.duration"]
 
 
 def test_the_written_metrics_name_their_service(written: Written) -> None:
     resources = [each.resource for each in measured_lines(written)[0].resource_metrics]
-    assert service_of(resources) == ["voice-bridge"]
+    assert service_of(resources) == ["aican"]
 
 
 def traced_while_disabled(monkeypatch: pytest.MonkeyPatch) -> str:

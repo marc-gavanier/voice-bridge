@@ -1,4 +1,4 @@
-from voice_bridge.features.conversation.domain.delegation import must_delegate
+from aican.features.conversation.domain.delegation import must_delegate
 
 MAIN_AGENT_TOOLS = frozenset({"mcp__voice__reply", "Agent"})
 

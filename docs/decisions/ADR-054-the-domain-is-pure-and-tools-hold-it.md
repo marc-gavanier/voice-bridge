@@ -13,7 +13,7 @@ The principle is Gary Bernhardt's [functional core, imperative shell](https://ww
 
 - **Outcomes are values.** A domain function that can refuse returns `T | Refusal`, the refusal a frozen dataclass naming the reason with the offending data, and its caller `match`es it; basedpyright in `all` mode reports a case left unhandled. A port does the same: `AudioSource.find` returns `Audio | AudioRefused`, `Synthesis.whole` returns `bytes | SynthesisFailed`, and the decoder ends its frames with `AudioUnreadable`. A shell or adapter turns a refusal into a log line, a message or an exception at the edge. Only a bug stays an exception, and in Python any computation can still raise one, an index or `json.loads`, which property tests and review catch.
 - **No defaults in a domain.** The settings, read with pydantic-settings at the edge, are the single source of default values. An initial state is a named value or a function of the domain: `NOTHING_HEARD`, `EMPTY_BOARD`, `NOTHING_TRACED`, `NO_SOUND`, `NO_HINTS`, `empty_mix`, `unducked`, `new_conversation`. Every caller passes every argument.
-- **The rules, scoped to `src/voice_bridge/features/**/domain/**`**, each checked by a tool:
+- **The rules, scoped to `src/aican/features/**/domain/**`**, each checked by a tool:
 
   | Rule | Tool |
   |---|---|

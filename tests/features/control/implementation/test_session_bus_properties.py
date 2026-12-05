@@ -3,7 +3,7 @@ from dbus_fast import SignatureTree
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.implementation.session_bus import (
+from aican.features.control.implementation.session_bus import (
     INTEGERS,
     NotCarriedError,
     dbus_value,

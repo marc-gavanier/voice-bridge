@@ -25,7 +25,7 @@ The [hooks reference](https://code.claude.com/docs/en/hooks.md), read on 2026-11
 - The action is the call about to run: a command that runs for minutes, such as watching the CI, stays the latest action, with its moment, until the agent's next call, which is what the person wants to hear.
 - A command without a `description`, optional in the reference, is told only as `Bash`.
 - The bridge logs each action as `agent … did '…'`, one line per tool call of an agent.
-- A session started before this change keeps the hooks it was launched with: the settings come from `voice-bridge-claude-settings`, run by `claude-voice.sh` at launch, so the launcher must be run again for the actions to reach the board.
+- A session started before this change keeps the hooks it was launched with: the settings come from `aican-claude-settings`, run by `claude-voice.sh` at launch, so the launcher must be run again for the actions to reach the board.
 
 ## Alternatives considered
 

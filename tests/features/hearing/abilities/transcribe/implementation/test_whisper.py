@@ -7,8 +7,8 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
-from voice_bridge.features.hearing.abilities.transcribe.domain.transcript import Transcript
-from voice_bridge.features.hearing.abilities.transcribe.implementation.whisper import FasterWhisper, load_whisper
+from aican.features.hearing.abilities.transcribe.domain.transcript import Transcript
+from aican.features.hearing.abilities.transcribe.implementation.whisper import FasterWhisper, load_whisper
 
 pytestmark = pytest.mark.anyio
 

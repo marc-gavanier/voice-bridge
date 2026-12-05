@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from voice_bridge.features.understanding.abilities.understand.domain.ports import Flag
-from voice_bridge.features.understanding.abilities.understand.implementation.stop_file import StopFile
+from aican.features.understanding.abilities.understand.domain.ports import Flag
+from aican.features.understanding.abilities.understand.implementation.stop_file import StopFile
 
 
 def hoisted(path: Path) -> Path:

@@ -1,6 +1,6 @@
 from typing import Final
 
-from voice_bridge.features.control.abilities.watch_tools.domain.watch import (
+from aican.features.control.abilities.watch_tools.domain.watch import (
     ACTIVITIES,
     NOTHING_SEEN,
     ReadStatus,
@@ -13,8 +13,8 @@ from voice_bridge.features.control.abilities.watch_tools.domain.watch import (
     watched_name,
     watched_of,
 )
-from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty, DesktopLaunch
-from voice_bridge.features.control.domain.running import Running
+from aican.features.control.domain.action import DbusMethod, DbusProperty, DesktopLaunch
+from aican.features.control.domain.running import Running
 
 PLAYER: Final = "org.mpris.MediaPlayer2.Player"
 ROOT: Final = "org.mpris.MediaPlayer2"

@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.abilities.describe_tools.domain.desktop_entry import (
+from aican.features.control.abilities.describe_tools.domain.desktop_entry import (
     Argument,
     DesktopEntry,
     FieldCode,

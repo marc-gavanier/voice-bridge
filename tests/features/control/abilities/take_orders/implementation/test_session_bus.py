@@ -12,9 +12,9 @@ from dbus_fast import Message, MessageType
 from dbus_fast.aio import MessageBus
 from dbus_fast.introspection import Node
 
-from voice_bridge.features.control.abilities.take_orders.domain.orders import Notification
-from voice_bridge.features.control.abilities.take_orders.domain.ports import Bridge
-from voice_bridge.features.control.abilities.take_orders.implementation.session_bus import (
+from aican.features.control.abilities.take_orders.domain.orders import Notification
+from aican.features.control.abilities.take_orders.domain.ports import Bridge
+from aican.features.control.abilities.take_orders.implementation.session_bus import (
     INTERFACE,
     NAME,
     PATH,

@@ -7,7 +7,7 @@
 
 [ADR-014](ADR-014-claude-codes-hooks-tell-when-claude-works.md) has the activity hook say `busy` on a `Stop` with background tasks, of any type. The main session's `background_tasks` also lists the shells and monitors that subagents start, while the board keeps only the subagents ([ADR-022](ADR-022-the-board-of-agents-heals-and-says-when-it-cannot-be-trusted.md)). A shell left running is then enough to end every turn busy, with no upper bound, while the board is empty.
 
-On 2026-11-18, two subagents left wait loops running, `until ! pgrep -f "mutmut run"`, that could never end: the pattern is in the command line of the `zsh -c` that runs them, so `pgrep` finds its own shell ([#114](https://github.com/marc-gavanier/voice-bridge/issues/114)). From 19:57 the bridge never heard that Claude Code was idle again, and the hold music came back two seconds after every turn, once for ten minutes without stopping. No event was lost: the hooks, the socket and the board all worked.
+On 2026-11-18, two subagents left wait loops running, `until ! pgrep -f "mutmut run"`, that could never end: the pattern is in the command line of the `zsh -c` that runs them, so `pgrep` finds its own shell ([#114](https://github.com/tin-can-agents/aican/issues/114)). From 19:57 the bridge never heard that Claude Code was idle again, and the hold music came back two seconds after every turn, once for ten minutes without stopping. No event was lost: the hooks, the socket and the board all worked.
 
 ## Decision
 

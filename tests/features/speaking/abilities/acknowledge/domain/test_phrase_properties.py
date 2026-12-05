@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.abilities.acknowledge.domain.phrase import PhraseRefused, PhraseRules, checked
+from aican.features.speaking.abilities.acknowledge.domain.phrase import PhraseRefused, PhraseRules, checked
 
 RULES = st.builds(
     PhraseRules,

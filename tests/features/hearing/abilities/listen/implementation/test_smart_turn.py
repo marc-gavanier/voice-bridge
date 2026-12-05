@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
-from voice_bridge.configuration.settings import SmartTurnSettings
-from voice_bridge.features.hearing.abilities.listen.implementation.smart_turn import (
+from aican.configuration.settings import SmartTurnSettings
+from aican.features.hearing.abilities.listen.implementation.smart_turn import (
     Session,
     completion,
     features,

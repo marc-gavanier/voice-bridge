@@ -9,7 +9,7 @@ On 2026-11-18, `scripts/claude-voice.sh` found Voxtral down, started it and laun
 
 Three things allowed it:
 
-- **The unit said nothing about readiness.** `scripts/voxtral.sh` creates `voice-bridge-voxtral.service` with `systemd-run`, `Type=simple` by default, so the unit was active as soon as `uv` started, long before vLLM could speak, and its default start timeout of 90 s was shorter than the load. vLLM does not send `sd_notify`; its `/health` answers 200 only after « Application startup complete ».
+- **The unit said nothing about readiness.** `scripts/voxtral.sh` creates `aican-voxtral.service` with `systemd-run`, `Type=simple` by default, so the unit was active as soon as `uv` started, long before vLLM could speak, and its default start timeout of 90 s was shorter than the load. vLLM does not send `sd_notify`; its `/health` answers 200 only after « Application startup complete ».
 - **Only the greeting waited.** `greet()` polls `/health` through `wait_until_ready` before saying hello, but Claude's replies went straight to the synthesis, and a failed synthesis only logs the sentence and moves on to the next one ([ADR-029](ADR-029-the-bridge-plays-the-voice-as-the-speech-server-streams-it.md)).
 - **The `reply` tool answers before the voice.** It hands the text to the conversation and answers `sent`; the synthesis happens later, so the tool cannot report a failure it has not seen yet.
 

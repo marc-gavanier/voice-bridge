@@ -9,13 +9,13 @@ import anyio
 import pytest
 from anyio.abc import TaskGroup
 
-from voice_bridge.configuration.language import PhrasingWording
-from voice_bridge.configuration.settings import (
+from aican.configuration.language import PhrasingWording
+from aican.configuration.settings import (
     ClaudeCodeAcknowledgementSettings,
     ClaudeCodePhrasingSettings,
     RouterAcknowledgementSettings,
 )
-from voice_bridge.entrypoints.acknowledgement import (
+from aican.entrypoints.acknowledgement import (
     GRACE,
     Acknowledging,
     PhrasingWiring,
@@ -24,10 +24,10 @@ from voice_bridge.entrypoints.acknowledgement import (
     claude_code_setup,
     switch_acknowledgement,
 )
-from voice_bridge.features.conversation.domain.turn_trace import AcknowledgementChosen, Report
-from voice_bridge.features.speaking.abilities.acknowledge.domain.phrase import PhraseOutcome
-from voice_bridge.features.speaking.abilities.acknowledge.implementation.acknowledge import Clips
-from voice_bridge.features.speaking.abilities.acknowledge.implementation.claude_code import ClaudeCode, ClaudeCodeSetup
+from aican.features.conversation.domain.turn_trace import AcknowledgementChosen, Report
+from aican.features.speaking.abilities.acknowledge.domain.phrase import PhraseOutcome
+from aican.features.speaking.abilities.acknowledge.implementation.acknowledge import Clips
+from aican.features.speaking.abilities.acknowledge.implementation.claude_code import ClaudeCode, ClaudeCodeSetup
 
 pytestmark = pytest.mark.anyio
 

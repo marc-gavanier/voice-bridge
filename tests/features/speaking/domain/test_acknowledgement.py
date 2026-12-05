@@ -1,4 +1,4 @@
-from voice_bridge.features.speaking.domain.acknowledgement import fresh
+from aican.features.speaking.domain.acknowledgement import fresh
 
 
 def test_the_last_sentence_played_is_left_out() -> None:

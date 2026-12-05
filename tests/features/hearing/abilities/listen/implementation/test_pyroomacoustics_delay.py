@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from voice_bridge.features.hearing.abilities.listen.implementation.pyroomacoustics_delay import PyroomacousticsDelay
+from aican.features.hearing.abilities.listen.implementation.pyroomacoustics_delay import PyroomacousticsDelay
 
 RATE = 48000
 ESTIMATOR = PyroomacousticsDelay(rate=RATE)

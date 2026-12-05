@@ -13,13 +13,13 @@ Claude Code documents what it takes to run the two on different models:
 - A subagent runs on the first of: the model Claude passes when it starts it, the `model` field of its definition, `CLAUDE_CODE_SUBAGENT_MODEL`, then the main session's model. The built-in general-purpose agent has no `model` field; Explore runs on Opus with a Claude subscription whatever is set; Plan and forks follow the session unless `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is `1`, and a fork follows it even then ([subagents](https://code.claude.com/docs/en/sub-agents#choose-a-model), [environment variables](https://code.claude.com/docs/en/env-vars)).
 - Variables in the `env` block of a settings file apply to the session, `CLAUDE_CODE_SUBAGENT_MODEL` included.
 
-The launcher already passes Claude Code a settings file written by `voice-bridge-claude-settings` from the config, so that hooks never read the config themselves.
+The launcher already passes Claude Code a settings file written by `aican-claude-settings` from the config, so that hooks never read the config themselves.
 
 ## Decision
 
-- Two optional settings, `claude.model` and `claude.subagent_model`, unset by default. `voice-bridge-claude-settings` writes the first as the `model` key and the second as `CLAUDE_CODE_SUBAGENT_MODEL` in the `env` block of the settings it already prints; unset, it writes neither, and the session runs as before.
+- Two optional settings, `claude.model` and `claude.subagent_model`, unset by default. `aican-claude-settings` writes the first as the `model` key and the second as `CLAUDE_CODE_SUBAGENT_MODEL` in the `env` block of the settings it already prints; unset, it writes neither, and the session runs as before.
 - A value is a model name or alias: lower-case letters, digits, dots and dashes, starting with a letter or digit, with an optional `[1m]`. An empty value or one starting with a dash stops the start, so a value is never read as an option.
-- The run's attributes name both, `voice_bridge.claude.model` and `voice_bridge.claude.subagent_model`, `default` when unset, so that the turns of each run can be compared.
+- The run's attributes name both, `aican.claude.model` and `aican.claude.subagent_model`, `default` when unset, so that the turns of each run can be compared.
 - The experiment sets the session on Sonnet 5.5 and the agents on Opus 5.5. It compares the median of the `claude` span and of `response.latency` with the baseline of 3.65 s for Claude, and the speaker judges whether the answers he hears and the tasks the agents bring back keep their quality. The setting stays or goes on that result.
 
 ## Consequences
@@ -32,6 +32,6 @@ The launcher already passes Claude Code a settings file written by `voice-bridge
 
 ## Alternatives considered
 
-- **The `--model` flag and an exported `CLAUDE_CODE_SUBAGENT_MODEL` in `claude-voice.sh`**: it ranks higher, but the launcher would have to read the config, or a second output of `voice-bridge-claude-settings`; the settings file already carries what the config decides for Claude Code.
+- **The `--model` flag and an exported `CLAUDE_CODE_SUBAGENT_MODEL` in `claude-voice.sh`**: it ranks higher, but the launcher would have to read the config, or a second output of `aican-claude-settings`; the settings file already carries what the config decides for Claude Code.
 - **`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`**: it would put Plan and agents with their own `model` on the agents' model too, and forbid Claude to choose one; the experiment needs only the general-purpose agents the session starts, so it is left out until a run shows otherwise.
 - **A lower effort on the session instead of a smaller model**: `--effort` and `effortLevel` exist and may lower the latency too, but changing both at once would not tell which one helped.

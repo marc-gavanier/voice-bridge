@@ -11,7 +11,7 @@ Since then, ADR-035 put where audio comes from behind an audio source port, with
 
 ## Decision
 
-- **A list of directories.** `clips.directories` lists the folders `play` reads from, with their subfolders, at least one; `~/.local/state/voice-bridge/clips` alone by default. The folder source accepts a path inside any of them, with the rules of ADR-021 otherwise unchanged: absolute, resolved with links followed, an audio suffix, a file. The tool's description lists every folder.
+- **A list of directories.** `clips.directories` lists the folders `play` reads from, with their subfolders, at least one; `~/.local/state/aican/clips` alone by default. The folder source accepts a path inside any of them, with the rules of ADR-021 otherwise unchanged: absolute, resolved with links followed, an audio suffix, a file. The tool's description lists every folder.
 - **Checked on the call, decoded when it plays.** On the call, the bridge only checks the clip: the source accepts its path and FFmpeg decodes its first sound, so a refusal still answers Claude with its reason. The recording carries its path through turn taking; when its turn comes, the conversation reads it through a `Recordings` port, as it reads the voice of a sentence, and the clip stream finds the file again in the source and decodes it as it plays.
 - **Paced ahead of the ear.** The stream hears the clip in pieces of half a second at `clips.volume`, sent at most five seconds ahead of the time they take to play. This lead bounds the player's queue for a clip of any length.
 - **No size or length limit.** `clips.largest` and `clips.longest` are removed. A config that still sets them, or `clips.directory`, is refused with a message that names what replaced them, rather than ignored.

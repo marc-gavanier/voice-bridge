@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-unit=voice-bridge-voxtral
+unit=aican-voxtral
 host=127.0.0.1
 port=8123
 ready_within=600

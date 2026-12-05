@@ -2,7 +2,7 @@ id: domain-no-io
 language: python
 severity: error
 message: The domain reads and writes nothing; its shell does.
-files: ["src/voice_bridge/features/**/domain/**/*.py"]
+files: ["src/aican/features/**/domain/**/*.py"]
 rule:
   kind: call
   has:

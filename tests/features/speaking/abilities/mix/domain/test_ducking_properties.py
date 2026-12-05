@@ -2,7 +2,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules, duck, heard, unducked
+from aican.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules, duck, heard, unducked
 
 RULES = st.builds(
     DuckingRules,

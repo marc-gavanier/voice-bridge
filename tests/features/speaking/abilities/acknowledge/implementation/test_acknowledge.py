@@ -6,9 +6,9 @@ from functools import partial
 import anyio
 import pytest
 
-from voice_bridge.features.speaking.abilities.acknowledge.domain.phrase import PhraseOutcome, PhraseRules
-from voice_bridge.features.speaking.abilities.acknowledge.domain.ports import Draw
-from voice_bridge.features.speaking.abilities.acknowledge.implementation.acknowledge import (
+from aican.features.speaking.abilities.acknowledge.domain.phrase import PhraseOutcome, PhraseRules
+from aican.features.speaking.abilities.acknowledge.domain.ports import Draw
+from aican.features.speaking.abilities.acknowledge.implementation.acknowledge import (
     Clip,
     Clips,
     Phrased,

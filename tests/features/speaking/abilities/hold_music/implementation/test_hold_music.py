@@ -5,10 +5,10 @@ from dataclasses import dataclass, field
 import numpy as np
 import pytest
 
-from voice_bridge.features.speaking.abilities.hold_music.domain.ports import Speaker
-from voice_bridge.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic
-from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
-from voice_bridge.features.speaking.domain.ports import AudioSource
+from aican.features.speaking.abilities.hold_music.domain.ports import Speaker
+from aican.features.speaking.abilities.hold_music.implementation.hold_music import HoldMusic
+from aican.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
+from aican.features.speaking.domain.ports import AudioSource
 
 pytestmark = pytest.mark.anyio
 

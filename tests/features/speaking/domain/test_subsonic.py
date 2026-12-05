@@ -1,4 +1,4 @@
-from voice_bridge.features.speaking.domain.subsonic import (
+from aican.features.speaking.domain.subsonic import (
     Song,
     SubsonicRefused,
     authenticated,
@@ -23,24 +23,24 @@ JAZZ = {"id": "s1", "title": "So What", "artist": "Miles Davis", "duration": 562
 
 
 def test_the_token_is_the_md5_of_the_password_and_the_salt() -> None:
-    assert dict(authenticated(user="marc", password=WORD, salt="c19b2d", client="voice-bridge"))["t"] == (
+    assert dict(authenticated(user="marc", password=WORD, salt="c19b2d", client="aican"))["t"] == (
         "26719a1196d2a940705a59634eb18eab"
     )
 
 
 def test_the_query_names_the_user_the_salt_the_version_the_client_and_json() -> None:
-    assert dict(authenticated(user="marc", password=WORD, salt="c19b2d", client="voice-bridge")) == {
+    assert dict(authenticated(user="marc", password=WORD, salt="c19b2d", client="aican")) == {
         "u": "marc",
         "t": "26719a1196d2a940705a59634eb18eab",
         "s": "c19b2d",
         "v": "1.16.1",
-        "c": "voice-bridge",
+        "c": "aican",
         "f": "json",
     }
 
 
 def test_the_password_itself_is_never_in_the_query() -> None:
-    query = authenticated(user="marc", password=WORD, salt="c19b2d", client="voice-bridge")
+    query = authenticated(user="marc", password=WORD, salt="c19b2d", client="aican")
     assert WORD not in {value for _, value in query}
 
 

@@ -3,11 +3,11 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import DuckingRules
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import Layer, empty_mix
-from voice_bridge.features.speaking.abilities.mix.domain.played import Pause, Played
-from voice_bridge.features.speaking.abilities.mix.domain.ports import Pauses, Reference
-from voice_bridge.features.speaking.abilities.mix.implementation.player import Player
+from aican.features.speaking.abilities.mix.domain.ducking import DuckingRules
+from aican.features.speaking.abilities.mix.domain.mixing import Layer, empty_mix
+from aican.features.speaking.abilities.mix.domain.played import Pause, Played
+from aican.features.speaking.abilities.mix.domain.ports import Pauses, Reference
+from aican.features.speaking.abilities.mix.implementation.player import Player
 
 FRAME = len(array("h", (0, 0)).tobytes())
 

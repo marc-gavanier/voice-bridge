@@ -2,7 +2,7 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.domain.action import (
+from aican.features.control.domain.action import (
     Argv,
     DbusMethod,
     DbusProperty,

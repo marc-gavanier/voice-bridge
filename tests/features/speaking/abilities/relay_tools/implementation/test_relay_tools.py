@@ -3,8 +3,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from voice_bridge.features.speaking.abilities.relay_tools.domain.ports import Capture, Speaker
-from voice_bridge.features.speaking.abilities.relay_tools.implementation.relay_tools import relay_tools
+from aican.features.speaking.abilities.relay_tools.domain.ports import Capture, Speaker
+from aican.features.speaking.abilities.relay_tools.implementation.relay_tools import relay_tools
 
 
 @dataclass(frozen=True)

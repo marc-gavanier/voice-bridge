@@ -1,6 +1,6 @@
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.completion import (
+from aican.features.control.abilities.describe_tools.domain.completion import (
     Candidate,
     argcomplete_candidates,
     argcomplete_environment,
@@ -14,8 +14,8 @@ from voice_bridge.features.control.abilities.describe_tools.domain.completion im
     python_interpreter,
     speaks_cobra,
 )
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command
-from voice_bridge.features.control.domain.action import Argv
+from aican.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command
+from aican.features.control.domain.action import Argv
 
 GH_ROOT = (
     "alias\tCreate command shortcuts\n"

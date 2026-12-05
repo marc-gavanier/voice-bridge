@@ -10,13 +10,13 @@ import anyio
 import pytest
 from anyio.streams.memory import MemoryObjectReceiveStream
 
-from voice_bridge.configuration.language import language_pack
-from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import (
+from aican.configuration.language import language_pack
+from aican.features.conversation.abilities.hold_conversation.domain.assistant import (
     Activity,
     ToolCallUpdate,
     TurnStarted,
 )
-from voice_bridge.features.conversation.abilities.hold_conversation.implementation.claude_activity import (
+from aican.features.conversation.abilities.hold_conversation.implementation.claude_activity import (
     listen_to_claude,
 )
 
@@ -45,7 +45,7 @@ AGENT_COMMAND = json.dumps(
 
 
 def configured_with_an_unknown_key(home: Path) -> dict[str, str]:
-    config = home / "voice-bridge" / "config.toml"
+    config = home / "aican" / "config.toml"
     config.parent.mkdir(parents=True)
     _ = config.write_text(
         'language = "fr"\nnot_a_setting = 1\n[speech]\nnot_a_speech_setting = 1.2\n', encoding="utf-8"
@@ -71,7 +71,7 @@ async def listening(socket: Path) -> AsyncGenerator[MemoryObjectReceiveStream[Ac
 async def heard_from_the_hook(home: Path, socket: Path, event: bytes = PROMPT) -> Activity:
     async with listening(socket) as heard:
         arguments = ["--socket", str(socket), "--log-file", str(home / "bridge.log")]
-        _ = await run_hook("voice-bridge-activity-hook", arguments, event, configured_with_an_unknown_key(home))
+        _ = await run_hook("aican-activity-hook", arguments, event, configured_with_an_unknown_key(home))
         return await heard.receive()
 
 
@@ -97,7 +97,7 @@ async def test_the_tool_hook_ignores_a_config_file_it_cannot_read(tmp_path: Path
     stop_flag = tmp_path / "stop"
     _ = stop_flag.write_text("", encoding="utf-8")
     arguments = ["--stop-flag", str(stop_flag), "--language", "fr", "--log-file", str(tmp_path / "bridge.log")]
-    answer = await run_hook("voice-bridge-tool-hook", arguments, AGENT_TOOL, configured_with_an_unknown_key(tmp_path))
+    answer = await run_hook("aican-tool-hook", arguments, AGENT_TOOL, configured_with_an_unknown_key(tmp_path))
     assert json.loads(answer)["hookSpecificOutput"]["permissionDecisionReason"] == language_pack("fr").stop_refusal
 
 
@@ -105,7 +105,7 @@ async def tool_hook_answer_after_a_stop(home: Path, event: bytes) -> str:
     stop_flag = home / "stop"
     _ = stop_flag.write_text("", encoding="utf-8")
     arguments = ["--stop-flag", str(stop_flag), "--language", "fr", "--log-file", str(home / "bridge.log")]
-    return await run_hook("voice-bridge-tool-hook", [*arguments, "--server", "tool-vlc"], event, dict(os.environ))
+    return await run_hook("aican-tool-hook", [*arguments, "--server", "tool-vlc"], event, dict(os.environ))
 
 
 @pytest.mark.anyio
@@ -122,7 +122,7 @@ async def test_the_tool_hook_lets_an_accepted_tool_stop_its_application_after_a_
 async def test_the_activity_hook_logs_that_it_cannot_reach_the_bridge(tmp_path: Path) -> None:
     log_file = tmp_path / "log" / "bridge.log"
     arguments = ["--socket", str(tmp_path / "absent.sock"), "--log-file", str(log_file)]
-    _ = await run_hook("voice-bridge-activity-hook", arguments, PROMPT, dict(os.environ))
+    _ = await run_hook("aican-activity-hook", arguments, PROMPT, dict(os.environ))
     assert "the activity hook could not tell the bridge that Claude Code is busy" in log_file.read_text(
         encoding="utf-8"
     )

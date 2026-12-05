@@ -9,7 +9,7 @@ The bridge is installed from a clone with `uv sync`, and every dependency is man
 
 On 2026-11-16, the version in `pyproject.toml` was `0.1.0`, written by hand; the repository had no tag and no GitHub release, and nothing had ever been published. commitizen was configured to check commit messages only.
 
-On 2026-11-16, the name `voice-bridge` was free on PyPI: both its JSON API and its simple index answered 404. The wheel built by `uv_build` holds the package and its language files, and imports every entry point once installed alone, without the repository.
+On 2026-11-16, the name `aican` was free on PyPI: both its JSON API and its simple index answered 404. The wheel built by `uv_build` holds the package and its language files, and imports every entry point once installed alone, without the repository.
 
 ## Decision
 
@@ -24,13 +24,13 @@ On 2026-11-16, the name `voice-bridge` was free on PyPI: both its JSON API and i
 
 Nothing is published until all of these are cleared:
 
-- The pending trusted publisher on pypi.org, which only the owner of the PyPI account can add: owner `marc-gavanier`, repository `voice-bridge`, workflow `release.yml`, environment `pypi`, for the project `voice-bridge`. The `pypi` environment is created in the repository's settings at the same time.
+- The pending trusted publisher on pypi.org, which only the owner of the PyPI account can add: owner `tin-can-agents`, repository `aican`, workflow `release.yml`, environment `pypi`, for the project `aican`. The `pypi` environment is created in the repository's settings at the same time.
 - The commits of this change are not signed yet, and `main` refuses unsigned commits.
-- The name `voice-bridge` must still be free when the publisher is added: a pending publisher does not reserve it.
+- The name `aican` must still be free when the publisher is added: a pending publisher does not reserve it.
 
 ## Consequences
 
-- A machine with CUDA already, or without a GPU, saves about a gigabyte; `uv tool install 'voice-bridge[cuda]'` brings the libraries, but an install from PyPI has no `scripts/with-cuda.sh`, so `LD_LIBRARY_PATH` must point at them as faster-whisper documents, until a later decision ships the wrapper as a command.
+- A machine with CUDA already, or without a GPU, saves about a gigabyte; `uv tool install 'aican[cuda]'` brings the libraries, but an install from PyPI has no `scripts/with-cuda.sh`, so `LD_LIBRARY_PATH` must point at them as faster-whisper documents, until a later decision ships the wrapper as a command.
 - The CI's `uv sync --locked` no longer installs the NVIDIA packages, so its uv cache shrinks.
 - A leaked token cannot publish: only a run of `release.yml` in the `pypi` environment of this repository can.
 - `scripts/claude-voice.sh`, `scripts/voxtral.sh` and the GitHub release built from the changelog stay outside this change, as #17 lists.

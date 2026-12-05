@@ -9,9 +9,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from voice_bridge.features.speaking.domain.audio import AudioUnreadable
-from voice_bridge.features.speaking.implementation.pyav_decoder import StreamDecoder, decode_audio
-from voice_bridge.libraries.audio.pcm import duration
+from aican.features.speaking.domain.audio import AudioUnreadable
+from aican.features.speaking.implementation.pyav_decoder import StreamDecoder, decode_audio
+from aican.libraries.audio.pcm import duration
 
 RATE = 48000
 DAMAGED = Path(__file__).parents[3] / "fixtures" / "damaged.mp3"

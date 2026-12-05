@@ -1,7 +1,7 @@
 from array import array
 
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules
-from voice_bridge.features.speaking.abilities.mix.domain.mixing import (
+from aican.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules
+from aican.features.speaking.abilities.mix.domain.mixing import (
     Layer,
     Mix,
     empty_mix,

@@ -5,8 +5,8 @@ from typing import Final
 import httpx
 import pytest
 
-from voice_bridge.features.control.domain.documents import DesktopFile, Unreadable
-from voice_bridge.features.control.implementation.documents import (
+from aican.features.control.domain.documents import DesktopFile, Unreadable
+from aican.features.control.implementation.documents import (
     HttpsFetch,
     LinkedDocuments,
     data_directories,
@@ -66,9 +66,9 @@ async def test_a_local_description_is_read_from_its_file(tmp_path: Path) -> None
 
 
 async def test_a_local_description_may_start_from_the_home() -> None:
-    missing = Path.home() / "voice-bridge-no-such-spec.xml"
-    assert await documents(Server({})).description("~/voice-bridge-no-such-spec.xml") == Unreadable(
-        reason=f"~/voice-bridge-no-such-spec.xml: [Errno 2] No such file or directory: '{missing}'"
+    missing = Path.home() / "aican-no-such-spec.xml"
+    assert await documents(Server({})).description("~/aican-no-such-spec.xml") == Unreadable(
+        reason=f"~/aican-no-such-spec.xml: [Errno 2] No such file or directory: '{missing}'"
     )
 
 

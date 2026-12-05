@@ -2,7 +2,7 @@ id: domain-only-value-classes
 language: python
 severity: error
 message: The domain declares only frozen dataclasses, Protocol and Enum classes.
-files: ["src/voice_bridge/features/**/domain/**/*.py"]
+files: ["src/aican/features/**/domain/**/*.py"]
 rule:
   kind: class_definition
   not:

@@ -8,13 +8,13 @@ import anyio
 import pytest
 from mcp import Client, types
 
-from voice_bridge.features.control.abilities.serve_tools.domain.ports import Launcher, Starter
-from voice_bridge.features.control.abilities.serve_tools.implementation.tool_server import (
+from aican.features.control.abilities.serve_tools.domain.ports import Launcher, Starter
+from aican.features.control.abilities.serve_tools.implementation.tool_server import (
     Runners,
     serve_over_stdio,
     tool_server,
 )
-from voice_bridge.features.control.domain.action import (
+from aican.features.control.domain.action import (
     Action,
     Argv,
     DbusMethod,
@@ -23,15 +23,15 @@ from voice_bridge.features.control.domain.action import (
     ProgramLaunch,
     document_of,
 )
-from voice_bridge.features.control.domain.calls import (
+from aican.features.control.domain.calls import (
     Launch,
     MethodCall,
     PropertyRead,
     PropertyWrite,
     Start,
 )
-from voice_bridge.features.control.domain.ports import Done, Failed, Outcome
-from voice_bridge.features.control.implementation.served_commands import Accepts, served_commands
+from aican.features.control.domain.ports import Done, Failed, Outcome
+from aican.features.control.implementation.served_commands import Accepts, served_commands
 
 pytestmark = pytest.mark.anyio
 
@@ -53,7 +53,7 @@ SEEK_SCHEMA: Final = {
 
 
 def tool(name: str, action: Action | None, schema: Mapping[str, object] | None = None) -> types.Tool:
-    meta = {} if action is None else {"voice-bridge/action": document_of(action)}
+    meta = {} if action is None else {"aican/action": document_of(action)}
     return types.Tool.model_validate(
         {"name": name, "inputSchema": schema or {"type": "object", "properties": {}}, "_meta": meta}
     )

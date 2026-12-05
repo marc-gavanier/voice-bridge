@@ -8,16 +8,16 @@ import anyio
 import mcp_types
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, Command, Hints, failed
-from voice_bridge.features.control.abilities.describe_tools.implementation.mcp_stdio import (
+from aican.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, Command, Hints, failed
+from aican.features.control.abilities.describe_tools.implementation.mcp_stdio import (
     Lister,
     McpStdio,
     all_tools,
     command_of,
     listing,
 )
-from voice_bridge.features.control.domain.action import McpTool
-from voice_bridge.features.control.domain.tool import McpServer, Tool
+from aican.features.control.domain.action import McpTool
+from aican.features.control.domain.tool import McpServer, Tool
 
 pytestmark = pytest.mark.anyio
 

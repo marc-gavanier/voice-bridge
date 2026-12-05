@@ -5,8 +5,8 @@ from typing import Final
 import anyio
 import pytest
 
-from voice_bridge.features.transport.abilities.carry.domain.ports import Outgoing, Transport
-from voice_bridge.features.transport.abilities.carry.domain.received import (
+from aican.features.transport.abilities.carry.domain.ports import Outgoing, Transport
+from aican.features.transport.abilities.carry.domain.received import (
     Disconnected,
     Frame,
     Received,
@@ -15,7 +15,7 @@ from voice_bridge.features.transport.abilities.carry.domain.received import (
     SpeakerLeft,
     Stalled,
 )
-from voice_bridge.features.transport.abilities.carry.implementation.carry import carry, with_pauses
+from aican.features.transport.abilities.carry.implementation.carry import carry, with_pauses
 
 pytestmark = pytest.mark.anyio
 

@@ -1,6 +1,6 @@
 import pytest
 
-from voice_bridge.libraries.claude_code.permissions import (
+from aican.libraries.claude_code.permissions import (
     allow_rules,
     mcp_servers,
     permission_settings,

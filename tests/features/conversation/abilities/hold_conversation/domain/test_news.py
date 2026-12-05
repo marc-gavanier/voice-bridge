@@ -1,5 +1,5 @@
-from voice_bridge.features.conversation.abilities.hold_conversation.domain.news import NewsWording, told
-from voice_bridge.features.conversation.domain.turn_taking import BridgeCut, NotificationMissed, NotificationSaid
+from aican.features.conversation.abilities.hold_conversation.domain.news import NewsWording, told
+from aican.features.conversation.domain.turn_taking import BridgeCut, NotificationMissed, NotificationSaid
 
 WORDING = NewsWording(
     cut_while_talking="Cut while talking.",

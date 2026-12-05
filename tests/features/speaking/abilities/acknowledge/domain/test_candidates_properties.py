@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.abilities.acknowledge.domain.candidates import (
+from aican.features.speaking.abilities.acknowledge.domain.candidates import (
     NEUTRAL,
     NEUTRAL_QUESTION,
     QUESTION_MARKS,

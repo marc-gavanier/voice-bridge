@@ -1,7 +1,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from voice_bridge.features.conversation.domain.board import (
+from aican.features.conversation.domain.board import (
     EMPTY_BOARD,
     TOLERATED_SILENCE,
     Agent,
@@ -16,7 +16,7 @@ from voice_bridge.features.conversation.domain.board import (
     start,
     unreliable_since,
 )
-from voice_bridge.features.conversation.domain.turn_taking import AgentsChanged
+from aican.features.conversation.domain.turn_taking import AgentsChanged
 
 MORNING = datetime(2026, 11, 13, 9, 0, tzinfo=UTC)
 LATER = MORNING + timedelta(minutes=3)

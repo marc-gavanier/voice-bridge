@@ -10,13 +10,13 @@ from anyio.abc import Process
 from dbus_fast import Message, MessageType, Variant
 from dbus_fast.aio import MessageBus
 
-from voice_bridge.features.control.abilities.watch_tools.domain.watch import ACTIVITIES, Watched
-from voice_bridge.features.control.abilities.watch_tools.implementation.session_watch import (
+from aican.features.control.abilities.watch_tools.domain.watch import ACTIVITIES, Watched
+from aican.features.control.abilities.watch_tools.implementation.session_watch import (
     ToolWatch,
     signal_handler,
     watch_tools,
 )
-from voice_bridge.features.control.domain.running import Running
+from aican.features.control.domain.running import Running
 
 pytestmark = pytest.mark.anyio
 
@@ -168,7 +168,7 @@ async def test_a_tool_without_an_activity_is_only_seen(bus: str) -> None:
 
 async def test_an_unreachable_bus_leaves_nothing_watched(caplog: pytest.LogCaptureFixture) -> None:
     watch = ToolWatch(tools=(WATCHED,))
-    await watch_tools(watch, address="unix:path=/nonexistent/voice-bridge-test")
+    await watch_tools(watch, address="unix:path=/nonexistent/aican-test")
     assert "watched tools: off, the session bus cannot be reached" in caplog.text
 
 

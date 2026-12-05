@@ -5,7 +5,7 @@ from itertools import pairwise
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.conversation.domain.board import (
+from aican.features.conversation.domain.board import (
     EMPTY_BOARD,
     KEPT_FINISHED,
     Agent,
@@ -17,7 +17,7 @@ from voice_bridge.features.conversation.domain.board import (
     reconcile,
     start,
 )
-from voice_bridge.features.conversation.domain.turn_taking import AgentsChanged
+from aican.features.conversation.domain.turn_taking import AgentsChanged
 
 MORNING = datetime(2026, 11, 13, 9, 0, tzinfo=UTC)
 IDS = st.sampled_from(["a1", "a2", "a3", "a4"])

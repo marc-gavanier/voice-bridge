@@ -6,8 +6,8 @@ from itertools import count
 import httpx
 import pytest
 
-from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
-from voice_bridge.features.speaking.implementation.subsonic_library import SubsonicLibrary, subsonic_client
+from aican.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
+from aican.features.speaking.implementation.subsonic_library import SubsonicLibrary, subsonic_client
 
 RATE = 48000
 SERVER = "https://navidrome.example.org"

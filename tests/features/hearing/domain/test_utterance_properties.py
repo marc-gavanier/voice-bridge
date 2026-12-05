@@ -4,7 +4,7 @@ from itertools import accumulate
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.hearing.domain.utterance import (
+from aican.features.hearing.domain.utterance import (
     NOTHING_HEARD,
     Frame,
     Kept,

@@ -1,4 +1,4 @@
-from voice_bridge.features.speaking.abilities.acknowledge.domain.phrase import PhraseRefused, PhraseRules, checked
+from aican.features.speaking.abilities.acknowledge.domain.phrase import PhraseRefused, PhraseRules, checked
 
 RULES = PhraseRules(most_words=5, forbidden=(r"\bI will\b", r"\bassistant\b"))
 

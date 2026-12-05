@@ -2,11 +2,11 @@ from collections.abc import Callable
 
 import pytest
 
-from voice_bridge.configuration.language import language_pack
-from voice_bridge.configuration.settings import Language
-from voice_bridge.features.hearing.domain.approval import approves
-from voice_bridge.features.hearing.domain.noise import Hallucinations, is_noise
-from voice_bridge.features.speaking.abilities.acknowledge.domain.phrase import PhraseRefused, PhraseRules, checked
+from aican.configuration.language import language_pack
+from aican.configuration.settings import Language
+from aican.features.hearing.domain.approval import approves
+from aican.features.hearing.domain.noise import Hallucinations, is_noise
+from aican.features.speaking.abilities.acknowledge.domain.phrase import PhraseRefused, PhraseRules, checked
 
 type RouteOf = Callable[[Language, str], str]
 

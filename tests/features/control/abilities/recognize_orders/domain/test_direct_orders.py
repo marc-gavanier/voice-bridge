@@ -1,6 +1,6 @@
 from typing import Final
 
-from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orders import (
+from aican.features.control.abilities.recognize_orders.domain.direct_orders import (
     STANDARDS,
     Aim,
     Command,
@@ -17,8 +17,8 @@ from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orde
     standard_order,
     words_of,
 )
-from voice_bridge.features.control.domain.action import DbusMethod, DbusProperty, DesktopLaunch
-from voice_bridge.features.control.domain.calls import MethodCall, PropertyWrite
+from aican.features.control.domain.action import DbusMethod, DbusProperty, DesktopLaunch
+from aican.features.control.domain.calls import MethodCall, PropertyWrite
 
 PLAYER: Final = "org.mpris.MediaPlayer2.Player"
 ROOT: Final = "org.mpris.MediaPlayer2"

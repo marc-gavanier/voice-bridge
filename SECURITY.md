@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-voice-bridge has no release yet. Only the `main` branch is supported: fixes land there, and are not backported.
+Aican has no release yet. Only the `main` branch is supported: fixes land there, and are not backported.
 
 ## Reporting a vulnerability
 
-Do not open a public issue for a vulnerability. Report it privately through [GitHub's private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability): open the repository's **Security** tab and choose [**Report a vulnerability**](https://github.com/marc-gavanier/voice-bridge/security/advisories/new).
+Do not open a public issue for a vulnerability. Report it privately through [GitHub's private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability): open the repository's **Security** tab and choose [**Report a vulnerability**](https://github.com/tin-can-agents/aican/security/advisories/new).
 
 Include in the report:
 

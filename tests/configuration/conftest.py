@@ -3,17 +3,17 @@ from functools import cache
 
 import pytest
 
-from voice_bridge.configuration.language import language_pack
-from voice_bridge.configuration.settings import Language, OnnxEncoderSettings, UnderstandingSettings
-from voice_bridge.features.speaking.abilities.acknowledge.domain.candidates import fallback
-from voice_bridge.features.understanding.abilities.understand.implementation.embeddings import (
+from aican.configuration.language import language_pack
+from aican.configuration.settings import Language, OnnxEncoderSettings, UnderstandingSettings
+from aican.features.speaking.abilities.acknowledge.domain.candidates import fallback
+from aican.features.understanding.abilities.understand.implementation.embeddings import (
     Encoder,
     Router,
     load_encoder,
     router,
 )
-from voice_bridge.features.understanding.abilities.understand.implementation.understand import Understanding
-from voice_bridge.features.understanding.domain.meaning import Route
+from aican.features.understanding.abilities.understand.implementation.understand import Understanding
+from aican.features.understanding.domain.meaning import Route
 
 
 @pytest.fixture(scope="session")

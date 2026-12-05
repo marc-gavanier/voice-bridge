@@ -3,7 +3,7 @@ from collections import Counter
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.domain.shuffle import next_pass
+from aican.features.speaking.domain.shuffle import next_pass
 
 TRACKS = st.lists(st.integers(), unique=True).map(tuple)
 TWO_OR_MORE = st.lists(st.integers(), unique=True, min_size=2).map(tuple)

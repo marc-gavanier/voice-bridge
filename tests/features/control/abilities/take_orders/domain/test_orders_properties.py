@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.abilities.take_orders.domain.orders import (
+from aican.features.control.abilities.take_orders.domain.orders import (
     LONGEST_SENTENCE,
     Notification,
     notification_of,

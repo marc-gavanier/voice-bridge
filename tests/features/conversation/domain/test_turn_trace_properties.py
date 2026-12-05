@@ -3,7 +3,7 @@ from functools import reduce
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.conversation.domain.turn_taking import (
+from aican.features.conversation.domain.turn_taking import (
     Asked,
     Command,
     Event,
@@ -18,7 +18,7 @@ from voice_bridge.features.conversation.domain.turn_taking import (
     Transcribed,
     Voiced,
 )
-from voice_bridge.features.conversation.domain.turn_trace import (
+from aican.features.conversation.domain.turn_trace import (
     NOTHING_TRACED,
     FinishedTurn,
     Report,

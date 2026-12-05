@@ -3,7 +3,7 @@ import re
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.domain.subsonic import Song, SubsonicRefused, authenticated, songs_of
+from aican.features.speaking.domain.subsonic import Song, SubsonicRefused, authenticated, songs_of
 
 JSON = st.recursive(
     st.none() | st.booleans() | st.integers() | st.text(),
@@ -13,7 +13,7 @@ SONG = st.fixed_dictionaries({"id": st.text(), "title": st.text()}, optional={"a
 
 
 def token(password: str, salt: str) -> str:
-    return dict(authenticated(user="marc", password=password, salt=salt, client="voice-bridge"))["t"]
+    return dict(authenticated(user="marc", password=password, salt=salt, client="aican"))["t"]
 
 
 @given(st.text(), st.text())

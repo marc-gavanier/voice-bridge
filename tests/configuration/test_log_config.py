@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from voice_bridge.configuration.log_config import (
+from aican.configuration.log_config import (
     LoggingRefused,
     apply_logging,
     default_logging,
@@ -32,7 +32,7 @@ def plain_logging() -> Iterator[None]:
 
 def logged_to(log_file: Path, config: dict[str, object]) -> str:
     apply_logging(config)
-    logging.getLogger("voice_bridge.test").info("a line to find")
+    logging.getLogger("aican.test").info("a line to find")
     return log_file.read_text(encoding="utf-8")
 
 
@@ -44,17 +44,17 @@ def file_section(log_file: Path) -> dict[str, object]:
 
 
 def test_the_default_log_writes_to_the_log_file(tmp_path: Path) -> None:
-    log_file = tmp_path / "voice-bridge.log"
-    assert "INFO voice_bridge.test a line to find" in logged_to(log_file, default_logging(log_file, 30))
+    log_file = tmp_path / "aican.log"
+    assert "INFO aican.test a line to find" in logged_to(log_file, default_logging(log_file, 30))
 
 
 def test_the_default_log_is_rotated_daily_keeping_the_days_asked(tmp_path: Path) -> None:
-    assert default_logging(tmp_path / "voice-bridge.log", 30)["handlers"] == {
+    assert default_logging(tmp_path / "aican.log", 30)["handlers"] == {
         "stderr": {"class": "logging.StreamHandler", "formatter": "plain", "stream": "ext://sys.stderr"},
         "file": {
-            "class": "voice_bridge.libraries.rotation.daily.DailyFile",
+            "class": "aican.libraries.rotation.daily.DailyFile",
             "formatter": "plain",
-            "filename": str(tmp_path / "voice-bridge.log"),
+            "filename": str(tmp_path / "aican.log"),
             "kept": 30,
         },
     }
@@ -75,9 +75,9 @@ def test_a_section_without_a_version_applies(tmp_path: Path) -> None:
 
 def test_a_section_keeps_the_loggers_created_before_it(tmp_path: Path) -> None:
     log_file = tmp_path / "chosen.log"
-    _ = logging.getLogger("voice_bridge.early")
+    _ = logging.getLogger("aican.early")
     apply_logging(file_section(log_file))
-    logging.getLogger("voice_bridge.early").info("an early line")
+    logging.getLogger("aican.early").info("an early line")
     assert "an early line" in log_file.read_text(encoding="utf-8")
 
 
@@ -101,7 +101,7 @@ BROKEN: dict[str, object] = {"handlers": {"broken": {"class": "logging.NoSuchHan
 def test_a_reapplied_section_writes_where_it_says(tmp_path: Path) -> None:
     apply_logging(file_section(tmp_path / "before.log"))
     _ = reapply_logging(file_section(tmp_path / "after.log"), running=file_section(tmp_path / "before.log"))
-    logging.getLogger("voice_bridge.test").info("a line to find")
+    logging.getLogger("aican.test").info("a line to find")
     assert "a line to find" in (tmp_path / "after.log").read_text(encoding="utf-8")
 
 
@@ -123,21 +123,19 @@ def test_an_invalid_section_reapplied_is_refused_with_a_message_naming_it(tmp_pa
 def test_an_invalid_section_reapplied_keeps_the_running_log(tmp_path: Path) -> None:
     apply_logging(file_section(tmp_path / "before.log"))
     _ = reapply_logging(BROKEN, running=file_section(tmp_path / "before.log"))
-    logging.getLogger("voice_bridge.test").info("a line to find")
+    logging.getLogger("aican.test").info("a line to find")
     assert "a line to find" in (tmp_path / "before.log").read_text(encoding="utf-8")
 
 
 def test_without_a_section_the_default_log_is_used(tmp_path: Path) -> None:
-    assert logging_of(tmp_path / "voice-bridge.log", 30, None) == default_logging(tmp_path / "voice-bridge.log", 30)
+    assert logging_of(tmp_path / "aican.log", 30, None) == default_logging(tmp_path / "aican.log", 30)
 
 
 def test_the_default_log_keeps_the_days_of_its_retention(tmp_path: Path) -> None:
-    assert logging_of(tmp_path / "voice-bridge.log", "forever", None) == default_logging(
-        tmp_path / "voice-bridge.log", 0
-    )
+    assert logging_of(tmp_path / "aican.log", "forever", None) == default_logging(tmp_path / "aican.log", 0)
 
 
 def test_a_section_replaces_the_default_log(tmp_path: Path) -> None:
-    assert logging_of(tmp_path / "voice-bridge.log", 30, file_section(tmp_path / "chosen.log")) == file_section(
+    assert logging_of(tmp_path / "aican.log", 30, file_section(tmp_path / "chosen.log")) == file_section(
         tmp_path / "chosen.log"
     )

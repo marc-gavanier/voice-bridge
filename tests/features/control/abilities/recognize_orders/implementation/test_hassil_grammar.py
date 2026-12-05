@@ -2,14 +2,14 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.configuration.language import language_pack
-from voice_bridge.configuration.settings import Language
-from voice_bridge.features.control.abilities.recognize_orders.domain.direct_orders import (
+from aican.configuration.language import language_pack
+from aican.configuration.settings import Language
+from aican.features.control.abilities.recognize_orders.domain.direct_orders import (
     Intent,
     Named,
     standard_domains,
 )
-from voice_bridge.features.control.abilities.recognize_orders.implementation.hassil_grammar import hassil_grammar
+from aican.features.control.abilities.recognize_orders.implementation.hassil_grammar import hassil_grammar
 
 NAMED: Final = (Named(alias="Player", domains=("media_player",)), Named(alias="Timer", domains=()))
 OWN: Final = {"stop": ("stop {name}",), "quit": ("quit {name}",), "empty": ()}

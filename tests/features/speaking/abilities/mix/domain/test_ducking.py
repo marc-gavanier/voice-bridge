@@ -1,4 +1,4 @@
-from voice_bridge.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules, duck, unducked
+from aican.features.speaking.abilities.mix.domain.ducking import Ducking, DuckingRules, duck, unducked
 
 RULES = DuckingRules(lowered=0.3, drop=20, fade=1000, quiet=200, rise=100)
 

@@ -2,7 +2,7 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.desktop_entry import (
+from aican.features.control.abilities.describe_tools.domain.desktop_entry import (
     FILES,
     URIS,
     Argument,
@@ -16,8 +16,8 @@ from voice_bridge.features.control.abilities.describe_tools.domain.desktop_entry
     targets_of,
     unescaped,
 )
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command
-from voice_bridge.features.control.domain.action import DesktopLaunch
+from aican.features.control.abilities.describe_tools.domain.sheet import NO_HINTS, NO_INPUT, Command
+from aican.features.control.domain.action import DesktopLaunch
 
 VLC: Final = """[Desktop Entry]
 Version=1.0

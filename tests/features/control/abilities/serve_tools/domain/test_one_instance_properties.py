@@ -1,14 +1,14 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.control.abilities.serve_tools.domain.one_instance import (
+from aican.features.control.abilities.serve_tools.domain.one_instance import (
     LAUNCHING,
     Launching,
     Opening,
     Unopened,
     next_step,
 )
-from voice_bridge.features.control.domain.action import Action, Argv, DbusMethod
+from aican.features.control.domain.action import Action, Argv, DbusMethod
 
 NAME = "org.mpris.MediaPlayer2.vlc"
 URIS = st.lists(st.sampled_from(["https://radio.example/fip", "file:///home/me/song.ogg", "a:b"]), max_size=3)

@@ -10,19 +10,19 @@ import pytest
 from dbus_fast.aio import MessageBus
 from mcp import Client, types
 
-from voice_bridge.configuration.settings import (
+from aican.configuration.settings import (
     NoToolSoundSettings,
     PipeWireSettings,
     PipeWireToolSoundSettings,
 )
-from voice_bridge.entrypoints.authorize import main as authorize
-from voice_bridge.entrypoints.serve_tool import main, server_for, sound_output
+from aican.entrypoints.authorize import main as authorize
+from aican.entrypoints.serve_tool import main, server_for, sound_output
 
 TRANSPORT: Final = """
 [transport.mumble]
 host = "voice.example.org"
 password = "secret"
-server_certificate = "/etc/voice-bridge/server.pem"
+server_certificate = "/etc/aican/server.pem"
 speaker_certificate_hash = "6f0b58787b96ff978ba512c74a1c3ca4aabab441"
 """
 PLAYER: Final = """<node name="/Player_Interface">
@@ -126,7 +126,7 @@ def test_the_service_answers_on_stdio_named_after_the_tool(tmp_path: Path, monke
 
 
 def test_a_launched_tool_plays_to_the_output_the_bridge_creates() -> None:
-    assert sound_output(PipeWireToolSoundSettings()) == "voice-bridge"
+    assert sound_output(PipeWireToolSoundSettings()) == "aican"
 
 
 def test_a_launched_tool_plays_to_the_output_whose_sound_the_bridge_takes() -> None:

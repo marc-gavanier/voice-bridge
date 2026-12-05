@@ -1,9 +1,9 @@
 import io
 from dataclasses import replace
 
-from voice_bridge.features.control.abilities.authorize_tools.domain.authorization import Question, signature
-from voice_bridge.features.control.abilities.authorize_tools.implementation.terminal_consent import TerminalConsent
-from voice_bridge.features.control.domain.tool import McpServer, Tool
+from aican.features.control.abilities.authorize_tools.domain.authorization import Question, signature
+from aican.features.control.abilities.authorize_tools.implementation.terminal_consent import TerminalConsent
+from aican.features.control.domain.tool import McpServer, Tool
 
 CHRONO = Tool(
     alias="chrono",

@@ -1,6 +1,6 @@
 from functools import reduce
 
-from voice_bridge.features.conversation.domain.turn_taking import (
+from aican.features.conversation.domain.turn_taking import (
     AnswerLasted,
     Asked,
     AssistantBusy,

@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.understanding.domain.meaning import Route, meaning_of
+from aican.features.understanding.domain.meaning import Route, meaning_of
 
 UNIT = st.floats(min_value=-1.0, max_value=1.0)
 SCORED_ROUTES = st.lists(st.tuples(UNIT, UNIT, st.booleans()), max_size=8)

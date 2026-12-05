@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.completion import Candidate
-from voice_bridge.features.control.abilities.describe_tools.implementation.command_line import (
+from aican.features.control.abilities.describe_tools.domain.completion import Candidate
+from aican.features.control.abilities.describe_tools.implementation.command_line import (
     Entry,
     executable,
     walk,

@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.hearing.domain.approval import approves
+from aican.features.hearing.domain.approval import approves
 
 WORDS = st.sampled_from(("yes", "hm", "all right", "that's it"))
 

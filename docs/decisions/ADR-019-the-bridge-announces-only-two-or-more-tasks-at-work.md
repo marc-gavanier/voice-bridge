@@ -5,7 +5,7 @@
 
 ## Context
 
-[ADR-016](ADR-016-the-bridge-keeps-and-speaks-the-board-of-agents.md) has the bridge say each change of the agents at work: « Un agent au travail. », « Un agent a terminé, il en reste deux. », « Plus aucun agent au travail. ». In use, most changes concern a single agent ([#44](https://github.com/marc-gavanier/voice-bridge/issues/44)), and for one agent the hold music already tells that Claude works ([ADR-014](ADR-014-claude-codes-hooks-tell-when-claude-works.md)): the announcement repeats it, stops the music and talks over a wait that needed no words. The end of the last agent is told by Claude itself, which reports its result. What the speaker cannot hear from the music is how much work goes on at once.
+[ADR-016](ADR-016-the-bridge-keeps-and-speaks-the-board-of-agents.md) has the bridge say each change of the agents at work: « Un agent au travail. », « Un agent a terminé, il en reste deux. », « Plus aucun agent au travail. ». In use, most changes concern a single agent ([#44](https://github.com/tin-can-agents/aican/issues/44)), and for one agent the hold music already tells that Claude works ([ADR-014](ADR-014-claude-codes-hooks-tell-when-claude-works.md)): the announcement repeats it, stops the music and talks over a wait that needed no words. The end of the last agent is told by Claude itself, which reports its result. What the speaker cannot hear from the music is how much work goes on at once.
 
 ## Decision
 

@@ -3,11 +3,11 @@ from pathlib import Path
 from pydantic import SecretStr
 from pymumble_rev import User
 
-from voice_bridge.configuration.settings import MumbleSettings, MumbleTransportSettings
-from voice_bridge.entrypoints.transport import Role, build_transport, mumble_access
-from voice_bridge.features.transport.abilities.carry.domain.ports import Transport
-from voice_bridge.features.transport.abilities.carry.implementation.mumble import Mumble
-from voice_bridge.features.transport.abilities.carry.implementation.mumble_connection import Access
+from aican.configuration.settings import MumbleSettings, MumbleTransportSettings
+from aican.entrypoints.transport import Role, build_transport, mumble_access
+from aican.features.transport.abilities.carry.domain.ports import Transport
+from aican.features.transport.abilities.carry.implementation.mumble import Mumble
+from aican.features.transport.abilities.carry.implementation.mumble_connection import Access
 
 SPEAKER_HASH = "6f0b58787b96ff978ba512c74a1c3ca4aabab441"
 
@@ -16,7 +16,7 @@ MUMBLE = MumbleSettings(
     port=64739,
     password=SecretStr("secret"),
     username="claude",
-    server_certificate=Path("/etc/voice-bridge/server.pem"),
+    server_certificate=Path("/etc/aican/server.pem"),
     speaker_certificate_hash=SPEAKER_HASH,
 )
 
@@ -48,7 +48,7 @@ def test_the_bridge_reaches_the_mumble_server_of_the_settings() -> None:
         port=64739,
         username="claude",
         password=MUMBLE.password.get_secret_value(),
-        server_certificate=Path("/etc/voice-bridge/server.pem"),
+        server_certificate=Path("/etc/aican/server.pem"),
     )
 
 

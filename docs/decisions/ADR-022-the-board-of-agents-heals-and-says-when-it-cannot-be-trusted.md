@@ -5,7 +5,7 @@
 
 ## Context
 
-The board of agents ([ADR-016](ADR-016-the-bridge-keeps-and-speaks-the-board-of-agents.md)) is only useful if Claude can rely on it completely. On 2026-11-14 it was wrong three ways ([#55](https://github.com/marc-gavanier/voice-bridge/issues/55)):
+The board of agents ([ADR-016](ADR-016-the-bridge-keeps-and-speaks-the-board-of-agents.md)) is only useful if Claude can rely on it completely. On 2026-11-14 it was wrong three ways ([#55](https://github.com/tin-can-agents/aican/issues/55)):
 
 - Every hook started by loading `config.toml`, whose settings forbid unknown keys. A key added for a newer bridge, `speech.speed`, made every hook die before reading its input, from 20:32:27 on. Nothing reached the bridge, whose log stayed silent, and the board kept answering with its last state: two agents finished were still at work, and one started was missing. The tool hook died the same way, so the refusal of tools after a stop and the delegation rule of [ADR-015](ADR-015-the-main-agent-delegates-in-voice-sessions.md) were off without a sign.
 - On a resume with `SendMessage`, Claude Code sends `SubagentStop` then `SubagentStart` with the same `agent_id`, 65 ms apart. The board added a second agent, lost the first start time, and listed the agent twice among the finished.
@@ -16,7 +16,7 @@ The bridge's log shows that every message forwarded to Claude brought a `busy` f
 
 ## Decision
 
-- **The hooks do not read the config file.** The activity hook takes the socket's path, the tool hook the stop flag's path and the language, both the bridge's log file, as options on their command line, with the bridge's defaults when one is missing. `voice-bridge-claude-settings`, run by `claude-voice.sh` at launch, reads the config once and prints the Claude Code settings that register the hooks with these values; it replaces the jq that wrote them.
+- **The hooks do not read the config file.** The activity hook takes the socket's path, the tool hook the stop flag's path and the language, both the bridge's log file, as options on their command line, with the bridge's defaults when one is missing. `aican-claude-settings`, run by `claude-voice.sh` at launch, reads the config once and prints the Claude Code settings that register the hooks with these values; it replaces the jq that wrote them.
 - **A hook that fails is seen.** A hook that cannot reach the bridge, or fails, writes it to the bridge's log file, with the bridge's line format.
 - **The board knows when it may be stale.** It notes the first message forwarded since the last `busy`. When 30 s pass without one, the `board` tool answers `"reliable": false`, with `unreliable_since` and a reason for Claude. A `busy` that comes later keeps the board unreliable, since news may have been lost meanwhile, and the bridge logs the silence. The next `Stop` or `SubagentStop` that lists the tasks reconciles the board and makes it reliable again.
 - **A resume reopens the same entry.** A `SubagentStart` for an agent found among the finished moves it back to work, with its first start time, `resumed` counted and `resumed_at`; its next stop gives a single finished entry. A start for an agent already at work changes nothing. An agent appears at most once on the board.

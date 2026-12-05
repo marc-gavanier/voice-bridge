@@ -6,9 +6,9 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from voice_bridge.features.speaking.domain.audio import AudioUnreadable
-from voice_bridge.features.speaking.implementation.pyav_decoder import decode_audio
-from voice_bridge.libraries.audio.pcm import duration
+from aican.features.speaking.domain.audio import AudioUnreadable
+from aican.features.speaking.implementation.pyav_decoder import decode_audio
+from aican.libraries.audio.pcm import duration
 
 RATE = 48000
 TOLERANCE = 0.01

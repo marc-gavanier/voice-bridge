@@ -3,7 +3,7 @@ from functools import reduce
 
 import pytest
 
-from voice_bridge.features.hearing.domain.utterance import (
+from aican.features.hearing.domain.utterance import (
     NOTHING_HEARD,
     Closing,
     Dismissed,

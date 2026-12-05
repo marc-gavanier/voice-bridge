@@ -1,7 +1,7 @@
 import ssl
 from pathlib import Path
 
-from voice_bridge.features.transport.abilities.carry.implementation.tls import pinned_context
+from aican.features.transport.abilities.carry.implementation.tls import pinned_context
 
 SERVER_CERTIFICATE = Path(__file__).parents[5] / "fixtures" / "server.pem"
 

@@ -5,14 +5,14 @@ from typing import Final
 import pytest
 from pydantic import ValidationError
 
-from voice_bridge.configuration.language import (
+from aican.configuration.language import (
     AcknowledgementRoute,
     PhrasingWording,
     language_pack,
     load_instructions,
     parse_language_pack,
 )
-from voice_bridge.configuration.settings import Language, UnderstandingSettings
+from aican.configuration.settings import Language, UnderstandingSettings
 
 LANGUAGES: Final[tuple[Language, ...]] = ("ar", "de", "en", "es", "fr", "hi", "it", "nl", "pt")
 ANNOUNCED_COUNTS: Final = 9

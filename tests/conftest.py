@@ -27,7 +27,7 @@ def configuration(directory: Path, address: str) -> Path:
 
 @asynccontextmanager
 async def running_bus(directory: Path) -> AsyncGenerator[tuple[str, Process]]:
-    address = f"unix:abstract=voice-bridge-test-{secrets.token_hex(8)}"
+    address = f"unix:abstract=aican-test-{secrets.token_hex(8)}"
     command = ["dbus-daemon", "--nofork", f"--config-file={configuration(directory, address)}", "--print-address"]
     async with await anyio.open_process(command, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as daemon:
         stdout: ByteReceiveStream | None = daemon.stdout

@@ -5,7 +5,7 @@
 
 ## Context
 
-Out on a run, the speaker hands work to Claude, which hands it to background agents and stays available to talk ([#3](https://github.com/marc-gavanier/voice-bridge/issues/3)). What a dashboard of agents gives on a screen has to be given by voice: what runs, what finished, and what came of it. Claude cannot be the only source: it forgets what it handed out once its context is summarized, and relying on it to report every start and end is the kind of rule it failed to follow before ([ADR-014](ADR-014-claude-codes-hooks-tell-when-claude-works.md)).
+Out on a run, the speaker hands work to Claude, which hands it to background agents and stays available to talk ([#3](https://github.com/tin-can-agents/aican/issues/3)). What a dashboard of agents gives on a screen has to be given by voice: what runs, what finished, and what came of it. Claude cannot be the only source: it forgets what it handed out once its context is summarized, and relying on it to report every start and end is the kind of rule it failed to follow before ([ADR-014](ADR-014-claude-codes-hooks-tell-when-claude-works.md)).
 
 Claude Code 2.1.325, tried headless on 2026-11-13 with a hook logging every input, gives what is needed:
 
@@ -18,7 +18,7 @@ The speaker does not want to hear what each agent does, only that work goes on a
 
 ## Decision
 
-- `claude-voice.sh` registers `voice-bridge-activity-hook` on `SubagentStart` and `SubagentStop` as well, still as an async command hook.
+- `claude-voice.sh` registers `aican-activity-hook` on `SubagentStart` and `SubagentStop` as well, still as an async command hook.
 - The hook tells the bridge one JSON object per connection, on one line, discriminated by `kind`: `busy`, with the background tasks' ids and descriptions; `idle`; `started`, with the agent's id and type; `finished`, with its id, type, last message and the background tasks. Both ends share the pydantic models, and the bridge ignores a line that does not match them. A line may hold up to 1 MiB, enough for a last message. Busy and idle are decided as [ADR-014](ADR-014-claude-codes-hooks-tell-when-claude-works.md) set out.
 - The board is a pure domain in the conversation feature: the agents at work, each with its id, type, start time and the description of its task once a background task of the same id tells it, and the twenty latest finished, each with its end time and last message. An agent started without a type, or already at work, and an agent finishing without having been seen starting, change nothing: that leaves out Claude Code's internal agents without knowing the session's agent name.
 - Each change of the agents at work becomes an `AgentsChanged` event of turn taking, with the number at work and whether one finished. Turn taking keeps the latest one in a single slot and answers it with an `Announce` command once the conversation is quiet: no speaker heard, nor beginning some words, nothing of Claude's reply left to voice, no goodbye under way. Over the hold music, it stops the music first and waits for it again.

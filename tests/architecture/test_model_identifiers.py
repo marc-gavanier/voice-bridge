@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-SOURCE: Final = Path(__file__).parents[2] / "src" / "voice_bridge"
+SOURCE: Final = Path(__file__).parents[2] / "src" / "aican"
 SETTINGS: Final = SOURCE / "configuration"
 FETCHERS: Final = frozenset(
     {

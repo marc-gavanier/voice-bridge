@@ -15,7 +15,7 @@ Upstream fixed the Python 3.12 issue in November 2023 but never published a rele
 
 ## Decision
 
-Use **pymumble-rev**, pinned to an exact version, behind `voice_bridge.libraries.mumble`. It is the only Python client that is released, asynchronous and typed, runs on Python 3.12 to 3.14, takes an `SSLContext`, exposes each user's certificate hash, keeps the server state immutable and calls the system libopus directly, without protobuf 3.
+Use **pymumble-rev**, pinned to an exact version, behind `aican.libraries.mumble`. It is the only Python client that is released, asynchronous and typed, runs on Python 3.12 to 3.14, takes an `SSLContext`, exposes each user's certificate hash, keeps the server state immutable and calls the system libopus directly, without protobuf 3.
 
 It was checked against the Mumble server the bridge uses, version 1.6.1001, before adopting it: the connection with the server's certificate pinned succeeds, another certificate is refused before the password is sent, the phone's certificate hash reaches the bridge, and audio arrives split by session.
 

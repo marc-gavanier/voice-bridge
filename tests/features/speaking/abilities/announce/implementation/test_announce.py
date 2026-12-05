@@ -1,8 +1,8 @@
 import pytest
 
-from voice_bridge.features.speaking.abilities.announce.domain.ports import Voice
-from voice_bridge.features.speaking.abilities.announce.domain.wording import Wording
-from voice_bridge.features.speaking.abilities.announce.implementation.announce import (
+from aican.features.speaking.abilities.announce.domain.ports import Voice
+from aican.features.speaking.abilities.announce.domain.wording import Wording
+from aican.features.speaking.abilities.announce.implementation.announce import (
     Announcements,
     record_announcements,
 )

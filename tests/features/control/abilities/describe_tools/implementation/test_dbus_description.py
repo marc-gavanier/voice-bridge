@@ -5,7 +5,7 @@ from typing import Final
 
 import pytest
 
-from voice_bridge.features.control.abilities.describe_tools.domain.sheet import (
+from aican.features.control.abilities.describe_tools.domain.sheet import (
     NO_HINTS,
     NO_INPUT,
     Attempt,
@@ -13,10 +13,10 @@ from voice_bridge.features.control.abilities.describe_tools.domain.sheet import 
     failed,
     listed,
 )
-from voice_bridge.features.control.abilities.describe_tools.implementation.dbus_description import DbusDescription
-from voice_bridge.features.control.domain.action import DbusMethod, DesktopLaunch, ProgramLaunch
-from voice_bridge.features.control.domain.documents import DesktopFile, Unreadable
-from voice_bridge.features.control.domain.tool import Tool
+from aican.features.control.abilities.describe_tools.implementation.dbus_description import DbusDescription
+from aican.features.control.domain.action import DbusMethod, DesktopLaunch, ProgramLaunch
+from aican.features.control.domain.documents import DesktopFile, Unreadable
+from aican.features.control.domain.tool import Tool
 
 pytestmark = pytest.mark.anyio
 
@@ -237,7 +237,7 @@ def entry_trying(program: str) -> bytes:
     return VLC_ENTRY + f"TryExec={program}\n".encode()
 
 
-@pytest.mark.parametrize("program", ["/nowhere/voice-bridge-no-such-vlc", "voice-bridge-no-such-vlc"])
+@pytest.mark.parametrize("program", ["/nowhere/aican-no-such-vlc", "aican-no-such-vlc"])
 async def test_a_desktop_entry_whose_program_is_not_installed_is_said(program: str) -> None:
     attempt = await source(Shelf(SPECS, entry(entry_trying(program)))).commands(described(PLAYER_SPEC, desktop="vlc"))
     assert attempt.outcome == "1 command, desktop entry vlc names a program that is not installed"
@@ -273,10 +273,10 @@ async def test_a_declared_launch_command_counts_among_the_commands() -> None:
 
 
 async def test_a_declared_launch_command_whose_program_is_not_installed_is_said() -> None:
-    attempt = await source(Shelf(SPECS)).commands(launched(("voice-bridge-no-such-player", "--play")))
+    attempt = await source(Shelf(SPECS)).commands(launched(("aican-no-such-player", "--play")))
     assert (names(attempt), attempt.outcome) == (
         ("org.mpris.MediaPlayer2.Player.Seek",),
-        "1 command, the launch command names a program that is not installed: voice-bridge-no-such-player",
+        "1 command, the launch command names a program that is not installed: aican-no-such-player",
     )
 
 

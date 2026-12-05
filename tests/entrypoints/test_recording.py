@@ -5,17 +5,17 @@ from pathlib import Path
 import anyio
 import pytest
 
-from voice_bridge.configuration.settings import (
+from aican.configuration.settings import (
     FilesRecordingSettings,
     NoRecordingSettings,
     RecordingFilesSettings,
     RecordingSettings,
 )
-from voice_bridge.entrypoints.recording import Recording, Unrecorded, chosen_recording, wall_clock
-from voice_bridge.features.recording.abilities.record.implementation.wav_files import WavFiles
-from voice_bridge.features.recording.domain.take import Sound, Stream
-from voice_bridge.features.speaking.abilities.mix.domain.played import Played
-from voice_bridge.features.transport.abilities.carry.domain.received import Frame
+from aican.entrypoints.recording import Recording, Unrecorded, chosen_recording, wall_clock
+from aican.features.recording.abilities.record.implementation.wav_files import WavFiles
+from aican.features.recording.domain.take import Sound, Stream
+from aican.features.speaking.abilities.mix.domain.played import Played
+from aican.features.transport.abilities.carry.domain.received import Frame
 
 pytestmark = pytest.mark.anyio
 

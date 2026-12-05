@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from voice_bridge.libraries.audio.pcm import (
+from aican.libraries.audio.pcm import (
     boost,
     duration,
     from_float,

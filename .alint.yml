@@ -16,20 +16,20 @@ rules:
     level: error
     message: "This folder is not part of the architecture: a feature holds a domain, an implementation and abilities, each with a domain and an implementation; libraries hold one folder each."
     paths:
-      - "src/voice_bridge/**"
-      - "!src/voice_bridge/configuration"
-      - "!src/voice_bridge/configuration/languages"
-      - "!src/voice_bridge/entrypoints"
-      - "!src/voice_bridge/features"
-      - "!src/voice_bridge/features/*"
-      - "!src/voice_bridge/features/*/abilities"
-      - "!src/voice_bridge/features/*/abilities/*"
-      - "!src/voice_bridge/features/*/abilities/*/domain"
-      - "!src/voice_bridge/features/*/abilities/*/implementation"
-      - "!src/voice_bridge/features/*/domain"
-      - "!src/voice_bridge/features/*/implementation"
-      - "!src/voice_bridge/libraries"
-      - "!src/voice_bridge/libraries/*"
+      - "src/aican/**"
+      - "!src/aican/configuration"
+      - "!src/aican/configuration/languages"
+      - "!src/aican/entrypoints"
+      - "!src/aican/features"
+      - "!src/aican/features/*"
+      - "!src/aican/features/*/abilities"
+      - "!src/aican/features/*/abilities/*"
+      - "!src/aican/features/*/abilities/*/domain"
+      - "!src/aican/features/*/abilities/*/implementation"
+      - "!src/aican/features/*/domain"
+      - "!src/aican/features/*/implementation"
+      - "!src/aican/libraries"
+      - "!src/aican/libraries/*"
       - "!**/__pycache__"
 
   - id: allowed-test-folders
@@ -57,22 +57,22 @@ rules:
   - id: source-root
     kind: dir_absent
     level: error
-    message: "src holds only the voice_bridge package."
+    message: "src holds only the aican package."
     paths:
       - "src/*"
-      - "!src/voice_bridge"
+      - "!src/aican"
 
   - id: no-file-at-the-root-of-src
     kind: file_absent
     level: error
-    message: "src holds only the voice_bridge package, no file."
+    message: "src holds only the aican package, no file."
     paths: ["src/*"]
 
   - id: folders-that-hold-only-folders
     kind: dir_only_contains
     level: error
     message: "The package, a feature, the abilities, an ability and the libraries hold folders and their empty __init__.py only."
-    select: "src/voice_bridge{,/features,/features/*,/features/*/abilities,/features/*/abilities/*,/libraries}"
+    select: "src/aican{,/features,/features/*,/features/*/abilities,/features/*/abilities/*,/libraries}"
     allow: ["__init__.py"]
 
   - id: every-package-has-its-init
@@ -80,9 +80,9 @@ rules:
     level: error
     message: "Every folder of the code is a package with its __init__.py; only the languages hold data."
     select:
-      - "src/voice_bridge"
-      - "src/voice_bridge/**"
-      - "!src/voice_bridge/configuration/languages"
+      - "src/aican"
+      - "src/aican/**"
+      - "!src/aican/configuration/languages"
       - "!**/__pycache__"
     require:
       - kind: file_exists
@@ -116,21 +116,21 @@ rules:
     kind: dir_only_contains
     level: error
     message: "The code holds Python only; the languages hold their TOML pack and their instructions in Markdown."
-    select: "src/voice_bridge/{configuration,entrypoints,features/*/domain,features/*/implementation,features/*/abilities/*/domain,features/*/abilities/*/implementation,libraries/*}"
+    select: "src/aican/{configuration,entrypoints,features/*/domain,features/*/implementation,features/*/abilities/*/domain,features/*/abilities/*/implementation,libraries/*}"
     allow: ["*.py"]
 
   - id: a-language-holds-its-pack-and-instructions
     kind: dir_only_contains
     level: error
     message: "languages holds, per language code, its TOML pack and its Markdown instructions."
-    select: "src/voice_bridge/configuration/languages"
+    select: "src/aican/configuration/languages"
     allow: ["[a-z][a-z].toml", "[a-z][a-z].md"]
 
   - id: a-language-has-both-files
     kind: for_each_file
     level: error
     message: "Each language has both its pack and its instructions."
-    select: ["src/voice_bridge/configuration/languages/*.toml"]
+    select: ["src/aican/configuration/languages/*.toml"]
     require:
       - kind: file_exists
         paths: "{dir}/{stem}.md"
@@ -218,7 +218,7 @@ rules:
     kind: for_each_dir
     level: error
     message: "The shell of an ability, implementation/<ability>.py, states what it needs as ports in domain/ports.py (ADR-005)."
-    select: ["src/voice_bridge/features/*/abilities/*"]
+    select: ["src/aican/features/*/abilities/*"]
     require:
       - kind: for_each_file
         select: "{path}/implementation/{basename}.py"

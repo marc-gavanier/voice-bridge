@@ -2,9 +2,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from voice_bridge.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
-from voice_bridge.features.speaking.domain.ports import AudioSource, Decoder
-from voice_bridge.features.speaking.implementation.audio_file import AudioFile
+from aican.features.speaking.domain.audio import Audio, AudioRefused, AudioUnreadable
+from aican.features.speaking.domain.ports import AudioSource, Decoder
+from aican.features.speaking.implementation.audio_file import AudioFile
 
 RATE = 48000
 MUSIC = Path("/music/hold.mp3")

@@ -9,7 +9,7 @@ from typing import Final, cast
 import anyio
 import pytest
 
-from voice_bridge.features.speaking.abilities.acknowledge.implementation.claude_code import (
+from aican.features.speaking.abilities.acknowledge.implementation.claude_code import (
     SETTINGS,
     ClaudeCode,
     ClaudeCodeSetup,

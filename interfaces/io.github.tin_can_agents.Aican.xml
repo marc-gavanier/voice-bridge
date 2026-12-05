@@ -1,0 +1,34 @@
+<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
+"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
+<node name="/io/github/tin_can_agents/Aican" xmlns:tp="http://telepathy.freedesktop.org/wiki/DbusSpec#extensions-v0">
+  <interface name="io.github.tin_can_agents.Aican">
+    <tp:docstring>
+      Local control of Aican, on the session bus of the user who runs it, at the object path
+      /io/github/tin_can_agents/Aican. Every call is logged with its caller.
+    </tp:docstring>
+    <method name="Cut">
+      <tp:docstring>
+        Cut everything the bridge plays at once: the assistant's voice, what it still had to say, the
+        synthesis under way, the clips and the hold music. The assistant's tools are refused until the
+        speaker's next words, and the assistant is told, in a fixed sentence, what was cut. The notifications
+        still waiting are kept.
+      </tp:docstring>
+    </method>
+    <method name="Announce">
+      <tp:docstring>
+        Have the bridge say a sentence at the first pause, once nobody speaks and the assistant has nothing
+        left to say, without cutting anything. The kind is one of the kinds of local_control.notifications
+        in the settings, which give the seconds it may wait for a pause before it expires and is never said;
+        the bridge, not the caller, sets its priority. The assistant is told the kind of each notification
+        said or never said, never its sentence. Fails with io.github.tin_can_agents.Aican.Error.UnknownKind,
+        .Error.NothingToSay or .Error.TooLong, at most 300 characters once its spaces are joined.
+      </tp:docstring>
+      <arg name="sentence" type="s" direction="in">
+        <tp:docstring>The sentence to say, in the bridge's language.</tp:docstring>
+      </arg>
+      <arg name="kind" type="s" direction="in">
+        <tp:docstring>The kind of notification, such as timer or task.</tp:docstring>
+      </arg>
+    </method>
+  </interface>
+</node>

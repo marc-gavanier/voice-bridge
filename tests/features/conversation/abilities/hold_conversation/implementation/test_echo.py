@@ -1,12 +1,12 @@
 import anyio
 import pytest
 
-from voice_bridge.features.conversation.abilities.hold_conversation.domain.assistant import (
+from aican.features.conversation.abilities.hold_conversation.domain.assistant import (
     AgentMessageChunk,
     Prompt,
     SessionUpdate,
 )
-from voice_bridge.features.conversation.abilities.hold_conversation.implementation.echo import Echo
+from aican.features.conversation.abilities.hold_conversation.implementation.echo import Echo
 
 pytestmark = pytest.mark.anyio
 

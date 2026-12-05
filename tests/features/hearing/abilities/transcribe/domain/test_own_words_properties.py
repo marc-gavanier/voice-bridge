@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from hypothesis import given
 from hypothesis import strategies as st
 
-from voice_bridge.features.hearing.abilities.transcribe.domain.own_words import EchoRules, Saying, is_echo, remember
+from aican.features.hearing.abilities.transcribe.domain.own_words import EchoRules, Saying, is_echo, remember
 
 WORDS = st.text(alphabet="abcdefghij ", min_size=1, max_size=60)
 TIMES = st.floats(min_value=0.0, max_value=1000.0)

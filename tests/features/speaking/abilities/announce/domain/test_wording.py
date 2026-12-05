@@ -1,4 +1,4 @@
-from voice_bridge.features.speaking.abilities.announce.domain.wording import Wording, every_sentence, sentence_for
+from aican.features.speaking.abilities.announce.domain.wording import Wording, every_sentence, sentence_for
 
 WORDING = Wording(
     at_work=("Two at work.", "Three at work."), many_at_work="Many at work.", voice_lost="The voice is lost."
