@@ -192,6 +192,36 @@ class SpeechSynthesisSettings(Section):
         return _refused_if_removed(data, REMOVED_SPEECH_SYNTHESIS_KEYS)
 
 
+class CompressorSettings(Section):
+    enabled: bool = Field(
+        default=False,
+        description=(
+            "Whether FFmpeg's acompressor narrows the gap between the loud and the soft parts of the voice, "
+            "right after its pace; off, the voice keeps the dynamics the speech server gave it (ADR-073)."
+        ),
+    )
+    threshold: Annotated[float, Field(ge=-60.0, le=0.0)] = Field(
+        default=-20.0,
+        description="Level in dBFS, from -60 to 0, above which the voice is compressed.",
+    )
+    ratio: Annotated[float, Field(ge=1.0, le=20.0)] = Field(
+        default=3.0,
+        description="How much a level above the threshold is reduced, from 1 to 20: 3 turns 3 dB above into 1.",
+    )
+    attack: Annotated[float, Field(ge=0.01, le=2000.0)] = Field(
+        default=10.0,
+        description="Milliseconds, from 0.01 to 2000, the compression takes to set in once the voice is too loud.",
+    )
+    release: Annotated[float, Field(ge=0.01, le=9000.0)] = Field(
+        default=150.0,
+        description="Milliseconds, from 0.01 to 9000, the compression takes to let go once the voice is soft again.",
+    )
+    makeup: Annotated[float, Field(ge=0.0, le=36.0)] = Field(
+        default=4.0,
+        description="Gain in dB, from 0 to 36, given back to the whole voice after the compression.",
+    )
+
+
 class PostProcessingSettings(Section):
     adapter: Literal["ffmpeg"] = Field(
         default="ffmpeg",
@@ -207,6 +237,14 @@ class PostProcessingSettings(Section):
             " server is asked for no speed; changing it voices the cached acknowledgements and "
             "announcements again (ADR-027)."
         ),
+    )
+    compressor: CompressorSettings = Field(
+        default=CompressorSettings(),
+        description=(
+            "The compressor of the voice, off by default; changing it voices the cached acknowledgements and "
+            "announcements again."
+        ),
+        json_schema_extra=_without_default,
     )
 
 

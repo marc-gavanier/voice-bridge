@@ -13,11 +13,13 @@ import anyio
 from aican.configuration.log_config import kept_days
 from aican.configuration.reload import hold_music_changed, kept_voice, voice_changed
 from aican.configuration.settings import (
+    CompressorSettings,
     FileSourceSettings,
     FolderSourceSettings,
     NoEchoFilterSettings,
     NoToolSoundSettings,
     PipeWireToolSoundSettings,
+    PostProcessingSettings,
     RapidfuzzEchoFilterSettings,
     SilenceEndOfTurnSettings,
     SmartTurnEndOfTurnSettings,
@@ -124,7 +126,7 @@ from aican.features.speaking.abilities.relay_tools.implementation.pipewire impor
 from aican.features.speaking.abilities.relay_tools.implementation.relay_tools import relay_tools
 from aican.features.speaking.abilities.speak.domain.ports import SynthesisFailed
 from aican.features.speaking.abilities.speak.implementation.ffmpeg_effects import METHOD as PACE_METHOD
-from aican.features.speaking.abilities.speak.implementation.ffmpeg_effects import FfmpegEffects
+from aican.features.speaking.abilities.speak.implementation.ffmpeg_effects import Compression, FfmpegEffects
 from aican.features.speaking.abilities.speak.implementation.openai_speech import (
     OpenAICompatibleSpeech,
     SpeechSetup,
@@ -555,6 +557,22 @@ class _FollowingStops:
         await self.assistant.close()
 
 
+def _compression(compressor: CompressorSettings) -> Compression | None:
+    if not compressor.enabled:
+        return None
+    return Compression(
+        threshold=compressor.threshold,
+        ratio=compressor.ratio,
+        attack=compressor.attack,
+        release=compressor.release,
+        makeup=compressor.makeup,
+    )
+
+
+def _post_processing(settings: PostProcessingSettings) -> FfmpegEffects:
+    return FfmpegEffects(speed=settings.speed, compression=_compression(settings.compressor))
+
+
 def _speech_setup(settings: Settings, language: LanguagePack, rate: int) -> SpeechSetup:
     synthesis = settings.speech_synthesis
     openai = synthesis.openai
@@ -790,7 +808,7 @@ def _engine_of(engine: OpenAICompatibleSpeech, settings: Settings, language: Lan
         model=synthesis.openai.model,
         voice=synthesis.openai.voice or language.voice,
         gain=synthesis.gain,
-        post_processing=FfmpegEffects(speed=settings.post_processing.speed),
+        post_processing=_post_processing(settings.post_processing),
         health=synthesis.openai.health,
         first_audio_timeout=synthesis.openai.first_audio_timeout,
     )
@@ -1136,7 +1154,8 @@ async def converse(
         rebuilds_out,
         _closed_at_the_end(telemetry),
         openai_speech(
-            _speech_setup(settings, language, transport.rate), FfmpegEffects(speed=settings.post_processing.speed)
+            _speech_setup(settings, language, transport.rate),
+            _post_processing(settings.post_processing),
         ) as engine,
         anyio.create_task_group() as tasks,
     ):

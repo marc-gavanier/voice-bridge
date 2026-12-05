@@ -1,15 +1,43 @@
+import math
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
-from aican.features.speaking.abilities.speak.implementation.ffmpeg_effects import FfmpegEffects, pace, stretch
+from aican.features.speaking.abilities.speak.implementation.ffmpeg_effects import (
+    Compression,
+    FfmpegEffects,
+    pace,
+    stretch,
+)
 from aican.libraries.audio.pcm import duration
 
 RATE = 24000
+SPEECH_COMPRESSION = Compression(threshold=-20.0, ratio=3.0, attack=10.0, release=150.0, makeup=4.0)
 
 
-def tone(frequency: float, seconds: float) -> bytes:
+def tone(frequency: float, seconds: float, amplitude: float = 10000) -> bytes:
     times = np.arange(round(RATE * seconds)) / RATE
-    return (np.sin(2 * np.pi * frequency * times) * 10000).astype(np.int16).tobytes()
+    return (np.sin(2 * np.pi * frequency * times) * amplitude).astype(np.int16).tobytes()
+
+
+def loud_then_soft() -> bytes:
+    return tone(440, 1.0, 20000) + tone(440, 1.0, 2000)
+
+
+def level(pcm: bytes) -> float:
+    samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float64)
+    return 20 * math.log10(math.sqrt(float(np.mean(samples**2))))
+
+
+def gap_between_passages(pcm: bytes) -> float:
+    second = RATE * 2
+    return level(pcm[second // 2 : second]) - level(pcm[second + second // 2 : second * 2])
+
+
+def processed(effects: FfmpegEffects, pcm: bytes) -> bytes:
+    effect = effects(RATE)
+    return effect.push(pcm) + effect.end()
 
 
 def dominant_frequency(pcm: bytes) -> float:
@@ -64,18 +92,66 @@ def test_a_pace_fed_no_audio_gives_no_audio() -> None:
 
 
 def test_the_post_processing_paces_the_voice_by_its_speed() -> None:
-    effect = FfmpegEffects(speed=1.2)(RATE)
+    effect = FfmpegEffects(speed=1.2, compression=None)(RATE)
     assert duration(effect.push(tone(440, 1.2)) + effect.end(), RATE) == pytest.approx(1.0, abs=0.05)
 
 
 def test_the_post_processing_at_the_natural_speed_keeps_the_voice_as_it_is() -> None:
-    effect = FfmpegEffects(speed=1.0)(RATE)
+    effect = FfmpegEffects(speed=1.0, compression=None)(RATE)
     assert effect.push(tone(440, 1.0)) + effect.end() == tone(440, 1.0)
 
 
 def test_the_fingerprint_names_atempo_so_another_tool_never_shares_its_clips() -> None:
-    assert FfmpegEffects(speed=1.0).fingerprint.startswith("atempo ")
+    assert FfmpegEffects(speed=1.0, compression=None).fingerprint.startswith("atempo ")
 
 
 def test_another_speed_changes_the_fingerprint() -> None:
-    assert FfmpegEffects(speed=1.2).fingerprint != FfmpegEffects(speed=1.0).fingerprint
+    assert (
+        FfmpegEffects(speed=1.2, compression=None).fingerprint != FfmpegEffects(speed=1.0, compression=None).fingerprint
+    )
+
+
+def test_the_compressor_narrows_the_gap_between_a_loud_and_a_soft_passage() -> None:
+    compressed = processed(FfmpegEffects(speed=1.0, compression=SPEECH_COMPRESSION), loud_then_soft())
+    assert gap_between_passages(compressed) < gap_between_passages(loud_then_soft()) - 6
+
+
+def test_the_compressor_keeps_the_length_of_the_voice() -> None:
+    compressed = processed(FfmpegEffects(speed=1.0, compression=SPEECH_COMPRESSION), loud_then_soft())
+    assert duration(compressed, RATE) == pytest.approx(2.0, abs=0.05)
+
+
+def test_the_compressor_follows_the_pace() -> None:
+    compressed = processed(FfmpegEffects(speed=1.25, compression=SPEECH_COMPRESSION), loud_then_soft())
+    assert duration(compressed, RATE) == pytest.approx(1.6, abs=0.05)
+
+
+def test_without_compression_the_voice_is_only_paced() -> None:
+    assert processed(FfmpegEffects(speed=1.2, compression=None), loud_then_soft()) == stretch(
+        loud_then_soft(), RATE, 1.2
+    )
+
+
+def test_without_compression_the_fingerprint_stays_the_one_of_the_pace_alone() -> None:
+    assert FfmpegEffects(speed=1.2, compression=None).fingerprint == "atempo 1.2"
+
+
+def test_the_compression_changes_the_fingerprint() -> None:
+    assert (
+        FfmpegEffects(speed=1.0, compression=SPEECH_COMPRESSION).fingerprint
+        != FfmpegEffects(speed=1.0, compression=None).fingerprint
+    )
+
+
+def test_another_compression_changes_the_fingerprint() -> None:
+    assert (
+        FfmpegEffects(speed=1.0, compression=replace(SPEECH_COMPRESSION, threshold=-30.0)).fingerprint
+        != FfmpegEffects(speed=1.0, compression=SPEECH_COMPRESSION).fingerprint
+    )
+
+
+def test_the_threshold_and_the_makeup_reach_ffmpeg_as_amplitudes_and_the_times_in_milliseconds() -> None:
+    assert (
+        replace(SPEECH_COMPRESSION, makeup=0.0).arguments
+        == "threshold=0.1:ratio=3.0:attack=10.0:release=150.0:makeup=1.0"
+    )

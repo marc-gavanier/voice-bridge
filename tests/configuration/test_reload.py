@@ -257,6 +257,11 @@ def test_the_threshold_of_the_understanding_is_applied() -> None:
     assert changed("", "[understanding]\nthreshold = 0.65").applied == ("understanding.threshold",)
 
 
+def test_the_compressor_is_applied() -> None:
+    reload = changed("", "[post_processing.compressor]\nenabled = true\nratio = 4.0")
+    assert reload.applied == ("post_processing.compressor.enabled", "post_processing.compressor.ratio")
+
+
 def test_the_cache_directory_is_applied() -> None:
     assert changed("", 'cache_directory = "/tmp/cache"').applied == ("cache_directory",)
 
@@ -433,6 +438,10 @@ def test_another_voice_changes_the_voice() -> None:
 
 def test_another_cache_directory_changes_the_voice() -> None:
     assert voice_changed(settings_of(), settings_of('cache_directory = "/tmp/cache"'))
+
+
+def test_another_compressor_changes_the_voice() -> None:
+    assert voice_changed(settings_of(), settings_of("[post_processing.compressor]\nenabled = true"))
 
 
 def test_a_free_setting_leaves_the_voice() -> None:
