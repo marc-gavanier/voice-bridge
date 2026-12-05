@@ -64,7 +64,13 @@ def report_errors(transport: Transport | None = None) -> bool:
     if not reports_errors(os.environ) or find_spec("sentry_sdk") is None:
         return False
     import sentry_sdk
+    from sentry_sdk.integrations.logging import LoggingIntegration
 
-    _ = sentry_sdk.init(max_breadcrumbs=0, include_local_variables=False, transport=transport)
+    _ = sentry_sdk.init(
+        max_breadcrumbs=0,
+        data_collection={"stack_frame_variables": False},
+        integrations=[LoggingIntegration(level=None, event_level=logging.ERROR)],
+        transport=transport,
+    )
     logger.info("errors reported to Sentry")
     return True
