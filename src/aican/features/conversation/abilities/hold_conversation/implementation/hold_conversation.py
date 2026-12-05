@@ -17,6 +17,7 @@ from aican.features.conversation.domain.turn_taking import (
     CancelSynthesis,
     Command,
     CutOff,
+    Dropped,
     Event,
     Forward,
     HoldLasted,
@@ -32,11 +33,14 @@ from aican.features.conversation.domain.turn_taking import (
     RunOrder,
     Said,
     SayNotification,
+    SayVoiceStarting,
     SilenceLasted,
     Spoken,
     StartHoldMusic,
+    StartStartupMusic,
     StopHoldMusic,
     StopPlaying,
+    StopStartupMusic,
     SynthesisFailed,
     Synthesize,
     Synthesized,
@@ -80,6 +84,7 @@ if TYPE_CHECKING:
         ToolsRefusal,
         Voice,
         VoiceLostWarning,
+        VoiceStartingNotice,
     )
     from aican.features.conversation.domain.turn_trace import Report
 
@@ -110,12 +115,16 @@ class Mouth:
     news: NewsWording
     notification_voice: NotificationVoice
     orders: Orders
+    voice_ready: bool
+    voice_starting: VoiceStartingNotice
+    startup_music: HoldMusic | None
 
 
 @dataclass(slots=True)
 class _Shell:
     rebuilds: MemoryObjectReceiveStream[Mouth]
     scopes: list[anyio.CancelScope] = field(default_factory=list)
+    startup_scopes: list[anyio.CancelScope] = field(default_factory=list)
     syntheses: dict[int, anyio.CancelScope] = field(default_factory=dict)
     acknowledgement: tuple[str, bytes] | None = None
     trace: Trace = field(default=NOTHING_TRACED)
@@ -224,6 +233,16 @@ def _announce(mouth: Mouth, order: Announce) -> Interjected | None:
     return _interject(mouth, sentence, pcm)
 
 
+def _say_voice_starting(mouth: Mouth) -> Interjected | None:
+    clip = mouth.voice_starting()
+    if clip is None:
+        logger.info("no recorded notice says that the voice is starting: it is recorded once the voice is ready")
+        return None
+    sentence, pcm = clip
+    logger.info("the voice is starting, said with %r", sentence)
+    return _interject(mouth, sentence, pcm)
+
+
 def _warn_voice_lost(mouth: Mouth) -> Interjected | None:
     clip = mouth.voice_lost()
     if clip is None:
@@ -271,26 +290,45 @@ async def _leave(mouth: Mouth, order: Leave) -> None:
     await mouth.assistant.close()
 
 
-async def _play_music(hold_music: HoldMusic, shell: _Shell, *, task_status: TaskStatus[None]) -> None:
+async def _play_music(music: HoldMusic, scopes: list[anyio.CancelScope], *, task_status: TaskStatus[None]) -> None:
     with anyio.CancelScope() as scope:
-        shell.scopes.append(scope)
+        scopes.append(scope)
         task_status.started()
-        await hold_music()
+        await music()
 
 
-async def _start_music(mouth: Mouth, shell: _Shell, tasks: TaskGroup) -> None:
-    if mouth.hold_music is not None:
-        await tasks.start(_play_music, mouth.hold_music, shell)
+async def _start_music(music: HoldMusic | None, scopes: list[anyio.CancelScope], tasks: TaskGroup) -> None:
+    if music is not None:
+        await tasks.start(_play_music, music, scopes)
 
 
-def _stop_music(mouth: Mouth, shell: _Shell) -> None:
-    if mouth.hold_music is None or not shell.scopes:
+def _stop_music(music: HoldMusic | None, scopes: list[anyio.CancelScope], name: str) -> None:
+    if music is None or not scopes:
         return
-    for scope in shell.scopes:
+    for scope in scopes:
         scope.cancel()
-    shell.scopes.clear()
-    mouth.hold_music.fade()
-    logger.info("hold music stopped")
+    scopes.clear()
+    music.fade()
+    logger.info("%s stopped", name)
+
+
+async def _music(
+    mouth: Mouth,
+    shell: _Shell,
+    tasks: TaskGroup,
+    command: StartHoldMusic | StopHoldMusic | StartStartupMusic | StopStartupMusic,
+) -> None:
+    match command:
+        case StartHoldMusic():
+            await _start_music(mouth.hold_music, shell.scopes, tasks)
+        case StopHoldMusic():
+            _stop_music(mouth.hold_music, shell.scopes, "hold music")
+        case StartStartupMusic():
+            await _start_music(mouth.startup_music, shell.startup_scopes, tasks)
+        case StopStartupMusic():
+            _stop_music(mouth.startup_music, shell.startup_scopes, "startup music")
+        case _:
+            assert_never(command)
 
 
 async def _later(
@@ -363,9 +401,11 @@ def _say_notification(mouth: Mouth, order: SayNotification) -> Interjected:
 
 
 def _clip(
-    mouth: Mouth, shell: _Shell, command: Acknowledge | Announce | WarnVoiceLost | SayNotification
+    mouth: Mouth, shell: _Shell, command: Acknowledge | Announce | WarnVoiceLost | SayNotification | SayVoiceStarting
 ) -> Interjected | None:
     match command:
+        case SayVoiceStarting():
+            return _say_voice_starting(mouth)
         case Acknowledge():
             return _acknowledge(mouth, shell, command)
         case Announce():
@@ -378,8 +418,10 @@ def _clip(
             assert_never(command)
 
 
-async def _local(mouth: Mouth, command: CutOff | RefuseTools | Tell) -> None:
+async def _local(mouth: Mouth, command: CutOff | RefuseTools | Tell | Dropped) -> None:
     match command:
+        case Dropped(text=text):
+            logger.info("dropped while the voice is not ready: %r", text)
         case CutOff():
             _cut_off(mouth)
         case RefuseTools():
@@ -412,17 +454,15 @@ async def _execute(
             _voice(mouth, emit, tasks, shell, command)
         case AwaitSilence() | AwaitHold() | AwaitAnswer() | AwaitExpiry() | Leave() | VoiceNotification():
             _ = tasks.start_soon(_later, mouth, emit, command)
-        case Acknowledge() | Announce() | WarnVoiceLost() | SayNotification():
+        case Acknowledge() | Announce() | WarnVoiceLost() | SayNotification() | SayVoiceStarting():
             return _clip(mouth, shell, command)
-        case StartHoldMusic():
-            await _start_music(mouth, shell, tasks)
-        case StopHoldMusic():
-            _stop_music(mouth, shell)
+        case StartHoldMusic() | StopHoldMusic() | StartStartupMusic() | StopStartupMusic():
+            await _music(mouth, shell, tasks, command)
         case Forward():
             await _forward(mouth, shell, command)
         case RunOrder():
             _ = tasks.start_soon(_run_order, mouth, emit, command)
-        case CutOff() | RefuseTools() | Tell():
+        case CutOff() | RefuseTools() | Tell() | Dropped():
             await _local(mouth, command)
         case TakeRebuilt():
             return _take_rebuilt(mouth, shell.rebuilds)
@@ -474,6 +514,7 @@ async def hold_conversation(
     rebuilds: MemoryObjectReceiveStream[Mouth],
 ) -> None:
     state = new_conversation(
+        voice_ready=mouth.voice_ready,
         settle=mouth.settle,
         hold_music_delay=mouth.hold_music_delay,
         unanswered=mouth.unanswered,

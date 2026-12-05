@@ -1,7 +1,7 @@
 # ADR-011 — A goodbye ends Claude Code with SIGTERM
 
 **Date**: 2026-11-11
-**Status**: accepted
+**Status**: accepted; amended by [ADR-074](ADR-074-claude-code-starts-at-once-and-the-bridge-takes-nothing-heard-until-the-voice-is-ready.md): the launcher runs Claude Code as a child, and passes on to it the SIGTERM it receives
 
 ## Context
 

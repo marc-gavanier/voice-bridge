@@ -5,7 +5,11 @@ from aican.features.speaking.abilities.announce.domain.wording import Wording, e
 
 SENTENCES = st.text(min_size=1, max_size=10)
 WORDINGS = st.builds(
-    Wording, at_work=st.lists(SENTENCES, max_size=6).map(tuple), many_at_work=SENTENCES, voice_lost=SENTENCES
+    Wording,
+    at_work=st.lists(SENTENCES, max_size=6).map(tuple),
+    many_at_work=SENTENCES,
+    voice_lost=SENTENCES,
+    voice_starting=SENTENCES,
 )
 
 

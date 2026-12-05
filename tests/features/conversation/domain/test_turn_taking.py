@@ -67,7 +67,9 @@ def advance(history: History, event: Event) -> History:
 
 def converse(*events: Event) -> History:
     return reduce(
-        advance, events, (new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0), ())
+        advance,
+        events,
+        (new_conversation(voice_ready=True, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0), ()),
     )
 
 
@@ -506,7 +508,7 @@ def test_forwarding_the_words_leaves_the_bridge_no_longer_hearing_and_the_next_r
     assert (state.hearing, state.reply_heard) == (False, False)
 
 
-PATIENT = new_conversation(settle=1.25, hold_music_delay=2.0, unanswered=(), unanswered_after=0.0)
+PATIENT = new_conversation(voice_ready=True, settle=1.25, hold_music_delay=2.0, unanswered=(), unanswered_after=0.0)
 
 
 def patient_commands(*events: Event) -> tuple[Command, ...]:
@@ -693,7 +695,7 @@ def test_a_sentence_whose_voice_has_played_is_forgotten_when_the_next_one_starts
 
 
 UNANSWERED = new_conversation(
-    unanswered=("Claude is not answering.",), unanswered_after=10.0, settle=0.0, hold_music_delay=0.0
+    voice_ready=True, unanswered=("Claude is not answering.",), unanswered_after=10.0, settle=0.0, hold_music_delay=0.0
 )
 
 
@@ -761,7 +763,11 @@ def test_speaking_after_a_word_of_approval_cuts_a_voice_still_arriving() -> None
 
 def test_a_conversation_starts_silent_idle_and_with_the_rules_it_is_given() -> None:
     assert new_conversation(
-        settle=1.25, hold_music_delay=2.0, unanswered=("Claude is not answering.",), unanswered_after=10.0
+        voice_ready=True,
+        settle=1.25,
+        hold_music_delay=2.0,
+        unanswered=("Claude is not answering.",),
+        unanswered_after=10.0,
     ) == Conversation(
         waiting=(),
         synthesizing=None,
@@ -796,6 +802,8 @@ def test_a_conversation_starts_silent_idle_and_with_the_rules_it_is_given() -> N
         rebuilt=False,
         ordering=False,
         held_since=None,
+        voice_ready=True,
+        loading=False,
     )
 
 

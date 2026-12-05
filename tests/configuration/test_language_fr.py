@@ -204,6 +204,14 @@ def test_french_warns_that_the_voice_is_lost_in_french() -> None:
     assert language_pack("fr").voice_lost.startswith("Je n'ai plus de voix")
 
 
+def test_french_says_that_the_speech_synthesizer_is_starting_in_french() -> None:
+    assert language_pack("fr").voice_starting == "Lancement du synthétiseur vocal en cours."
+
+
+def test_french_says_that_it_is_ready_to_start_in_french() -> None:
+    assert language_pack("fr").voice_ready == "Prêt à démarrer."
+
+
 def test_french_says_that_claude_code_does_not_answer_in_french() -> None:
     assert language_pack("fr").unanswered.startswith("Claude ne répond pas")
 

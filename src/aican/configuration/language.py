@@ -64,6 +64,8 @@ class LanguagePack(_Strict):
     delegation_refusal: str
     unanswered: str
     voice_lost: str
+    voice_starting: str
+    voice_ready: str
     reply_tool_description: str
     reply_text_description: str
     end_tool_description: str

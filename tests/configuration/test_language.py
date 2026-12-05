@@ -111,6 +111,14 @@ def test_english_warns_that_the_voice_is_lost_in_english() -> None:
     assert language_pack("en").voice_lost.startswith("I have lost my voice")
 
 
+def test_english_says_that_the_speech_synthesizer_is_starting_in_english() -> None:
+    assert language_pack("en").voice_starting == "Starting the speech synthesizer."
+
+
+def test_english_says_that_it_is_ready_to_start_in_english() -> None:
+    assert language_pack("en").voice_ready == "Ready to start."
+
+
 def test_english_tells_the_assistant_a_cut_is_not_the_user_s_words_in_english() -> None:
     assert language_pack("en").local_control.cut_while_talking.startswith("Not the user's words")
 
@@ -305,6 +313,8 @@ stop_refusal = "Stopped."
 delegation_refusal = "Delegate."
 unanswered = "Claude is not answering."
 voice_lost = "No voice."
+voice_starting = "Starting."
+voice_ready = "Ready."
 reply_tool_description = "Speak"
 reply_text_description = "Text"
 end_tool_description = "End"

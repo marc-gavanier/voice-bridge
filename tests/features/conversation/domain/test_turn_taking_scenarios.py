@@ -21,6 +21,7 @@ from aican.features.conversation.domain.turn_taking import (
     Conversation,
     CutAsked,
     CutOff,
+    Dropped,
     Event,
     Forward,
     HoldLasted,
@@ -44,13 +45,16 @@ from aican.features.conversation.domain.turn_taking import (
     RunOrder,
     Said,
     SayNotification,
+    SayVoiceStarting,
     SilenceLasted,
     SoundDismissed,
     SpeechStarted,
     Spoken,
     StartHoldMusic,
+    StartStartupMusic,
     StopHoldMusic,
     StopPlaying,
+    StopStartupMusic,
     SynthesisFailed,
     Synthesize,
     Synthesized,
@@ -59,7 +63,9 @@ from aican.features.conversation.domain.turn_taking import (
     Transcribed,
     Voiced,
     VoiceDetected,
+    VoiceLoading,
     VoiceNotification,
+    VoiceReady,
     WarnVoiceLost,
     new_conversation,
     step,
@@ -89,6 +95,7 @@ OVER_THE_ACKNOWLEDGEMENT = SILENT_AT + 1.0
 CUT_AT = 2.0
 NOTICE = b"notice"
 EXPIRY = 60.0
+READY_TO_START = "Ready to start."
 
 
 @dataclass(frozen=True)
@@ -154,13 +161,17 @@ def recording(name: str) -> Recording:
 
 @given("the assistant is silent", target_fixture="turn")
 def claude_is_silent() -> Turn:
-    return Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0))
+    return Turn(
+        state=new_conversation(voice_ready=True, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)
+    )
 
 
 @given("the assistant has not answered since the bridge started", target_fixture="turn")
 def claude_code_has_not_answered() -> Turn:
     return Turn(
-        state=new_conversation(unanswered=(UNANSWERED,), unanswered_after=10.0, settle=0.0, hold_music_delay=0.0)
+        state=new_conversation(
+            voice_ready=True, unanswered=(UNANSWERED,), unanswered_after=10.0, settle=0.0, hold_music_delay=0.0
+        )
     )
 
 
@@ -175,7 +186,9 @@ def unanswered_words(state: Conversation) -> Turn:
 @given("the speaker's words reached an assistant that never answered", target_fixture="turn")
 def words_reached_a_claude_code_that_never_answered() -> Turn:
     return unanswered_words(
-        new_conversation(unanswered=(UNANSWERED,), unanswered_after=10.0, settle=0.0, hold_music_delay=0.0)
+        new_conversation(
+            voice_ready=True, unanswered=(UNANSWERED,), unanswered_after=10.0, settle=0.0, hold_music_delay=0.0
+        )
     )
 
 
@@ -185,7 +198,9 @@ def words_reached_a_claude_code_that_never_answered() -> Turn:
 )
 def words_reached_a_claude_code_that_never_answered_with_a_long_wait() -> Turn:
     return unanswered_words(
-        new_conversation(unanswered=(UNANSWERED,), unanswered_after=10.0, hold_music_delay=60.0, settle=0.0)
+        new_conversation(
+            voice_ready=True, unanswered=(UNANSWERED,), unanswered_after=10.0, hold_music_delay=60.0, settle=0.0
+        )
     )
 
 
@@ -212,7 +227,11 @@ def the_wait_for_the_earlier_words_goes_on(turn: Turn) -> Turn:
 @given(parsers.parse('the assistant is replying "{first}" then "{second}"'), target_fixture="turn")
 def claude_is_replying(first: str, second: str) -> Turn:
     asked = after(
-        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Turn(
+            state=new_conversation(
+                voice_ready=True, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0
+            )
+        ),
         Asked(sentences=(first, second), ending=False),
     )
     return whole_voice(asked, ticket=synthesizing_ticket(asked), pcm=b"", duration=3.0, at=0.0)
@@ -226,7 +245,11 @@ def the_speaker_cut_claude_off(turn: Turn) -> Turn:
 @given("the speaker is talking", target_fixture="turn")
 def the_speaker_is_talking() -> Turn:
     return after(
-        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Turn(
+            state=new_conversation(
+                voice_ready=True, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0
+            )
+        ),
         VoiceDetected(at=SPEAKING_AT),
     )
 
@@ -264,7 +287,11 @@ def claude_is_saying(turn: Turn, sentence: str) -> Turn:
 
 def working_on(words: str) -> Turn:
     said = after(
-        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Turn(
+            state=new_conversation(
+                voice_ready=True, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0
+            )
+        ),
         plain_words(words, at=SILENT_AT),
     )
     return after(said, SilenceLasted(ticket=latest_silence(said), at=SILENT_AT))
@@ -293,7 +320,11 @@ def claude_is_done(turn: Turn) -> Turn:
 @given("the assistant started working on its own", target_fixture="turn")
 def claude_started_working_on_its_own() -> Turn:
     return after(
-        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Turn(
+            state=new_conversation(
+                voice_ready=True, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0
+            )
+        ),
         AssistantBusy(at=SILENT_AT),
     )
 
@@ -819,7 +850,11 @@ def claude_played_the_recording(turn: Turn, name: str) -> Turn:
 @given(parsers.parse('the assistant is playing the recording "{name}"'), target_fixture="turn")
 def claude_is_playing_the_recording(name: str) -> Turn:
     asked = after(
-        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Turn(
+            state=new_conversation(
+                voice_ready=True, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0
+            )
+        ),
         Asked(sentences=(recording(name),), ending=False),
     )
     return whole_voice(asked, ticket=synthesizing_ticket(asked), pcm=RECORDED, duration=3.0, at=0.0)
@@ -828,7 +863,11 @@ def claude_is_playing_the_recording(name: str) -> Turn:
 @given(parsers.parse('the assistant is playing the recording "{name}" for {seconds:g} s'), target_fixture="turn")
 def claude_is_playing_the_recording_for(name: str, seconds: float) -> Turn:
     asked = after(
-        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Turn(
+            state=new_conversation(
+                voice_ready=True, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0
+            )
+        ),
         Asked(sentences=(recording(name),), ending=False),
     )
     return whole_voice(asked, ticket=synthesizing_ticket(asked), pcm=RECORDED, duration=seconds, at=0.0)
@@ -837,7 +876,11 @@ def claude_is_playing_the_recording_for(name: str, seconds: float) -> Turn:
 @given(parsers.parse('the assistant is replying "{sentence}" then the recording "{name}"'), target_fixture="turn")
 def claude_is_replying_then_the_recording(sentence: str, name: str) -> Turn:
     asked = after(
-        Turn(state=new_conversation(settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)),
+        Turn(
+            state=new_conversation(
+                voice_ready=True, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0
+            )
+        ),
         Asked(sentences=(sentence, recording(name)), ending=False),
     )
     return whole_voice(asked, ticket=synthesizing_ticket(asked), pcm=b"", duration=3.0, at=0.0)
@@ -1163,3 +1206,51 @@ def the_bridge_takes_the_rebuilt_voice(turn: Turn) -> None:
 @then(parsers.re("the bridge does not take the rebuilt voice (?:yet|again)"))
 def the_bridge_does_not_take_the_rebuilt_voice(turn: Turn) -> None:
     assert TakeRebuilt() not in turn.commands
+
+
+@given("the bridge started before the voice", target_fixture="turn")
+def the_bridge_started_before_the_voice() -> Turn:
+    return Turn(
+        state=new_conversation(voice_ready=False, settle=0.0, hold_music_delay=0.0, unanswered=(), unanswered_after=0.0)
+    )
+
+
+@given("the voice is loading", target_fixture="turn")
+def the_voice_is_loading() -> Turn:
+    return after(the_bridge_started_before_the_voice(), VoiceLoading())
+
+
+@when("the voice is found loading", target_fixture="turn")
+def the_voice_is_found_loading(turn: Turn) -> Turn:
+    return after(turn, VoiceLoading())
+
+
+@when("the voice becomes ready", target_fixture="turn")
+def the_voice_becomes_ready(turn: Turn) -> Turn:
+    return after(turn, VoiceReady(sentences=(READY_TO_START,)))
+
+
+@given("the voice became ready", target_fixture="turn")
+def the_voice_became_ready(turn: Turn) -> Turn:
+    readied = the_voice_becomes_ready(turn)
+    return whole_voice(readied, ticket=synthesizing_ticket(readied), pcm=b"", duration=1.0, at=0.0)
+
+
+@then(parsers.parse('the bridge drops "{words}"'))
+def the_bridge_drops(turn: Turn, words: str) -> None:
+    assert turn.commands == (Dropped(text=words),)
+
+
+@then("the bridge says that the voice is starting")
+def the_bridge_says_that_the_voice_is_starting(turn: Turn) -> None:
+    assert SayVoiceStarting() in turn.commands
+
+
+@then("the startup music starts after the notice")
+def the_startup_music_starts_after_the_notice(turn: Turn) -> None:
+    assert turn.commands == (SayVoiceStarting(), StartStartupMusic())
+
+
+@then("the startup music stops")
+def the_startup_music_stops(turn: Turn) -> None:
+    assert StopStartupMusic() in turn.commands

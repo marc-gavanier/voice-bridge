@@ -75,6 +75,8 @@ from aican.features.conversation.domain.turn_taking import (
     SpeechStarted,
     Transcribed,
     VoiceDetected,
+    VoiceLoading,
+    VoiceReady,
 )
 from aican.features.conversation.domain.turn_trace import AudioStalled, Understood
 from aican.features.hearing.abilities.listen.domain.heard import (
@@ -389,12 +391,22 @@ def _location(settings: AudioSourceSettings) -> str:
 
 
 def _hold_music(settings: Settings, rate: int, speaker: Channel) -> HoldMusic | None:
+    return _music_of(settings, settings.hold_music.source, rate, speaker, "hold music")
+
+
+def _startup_music(settings: Settings, rate: int, speaker: Channel) -> HoldMusic | None:
+    return _music_of(settings, settings.hold_music.startup_source, rate, speaker, "startup music")
+
+
+def _music_of(
+    settings: Settings, source: AudioSourceSettings | None, rate: int, speaker: Channel, name: str
+) -> HoldMusic | None:
     hold_music = settings.hold_music
-    if hold_music.source is None:
+    if source is None:
         return None
-    logger.info("hold music ready: %s", _location(hold_music.source))
+    logger.info("%s ready: %s", name, _location(source))
     return HoldMusic(
-        source=audio_source(hold_music.source, rate),
+        source=audio_source(source, rate),
         speaker=speaker,
         rate=rate,
         volume=hold_music.volume,
@@ -509,7 +521,10 @@ def _interpreting(understanding: Understanding) -> Interpreter:
 def _wording(language: LanguagePack) -> Wording:
     announcements = language.announcements
     return Wording(
-        at_work=announcements.at_work, many_at_work=announcements.many_at_work, voice_lost=language.voice_lost
+        at_work=announcements.at_work,
+        many_at_work=announcements.many_at_work,
+        voice_lost=language.voice_lost,
+        voice_starting=language.voice_starting,
     )
 
 
@@ -633,6 +648,7 @@ def _mouth_of(base: Mouth, parts: _Parts) -> Mouth:
         acknowledgement=SwitchedAcknowledgement(acknowledging=parts.acknowledging, clips=parts.clips),
         announcement=parts.announcements,
         voice_lost=parts.announcements.voice_lost,
+        voice_starting=parts.announcements.voice_starting,
         hold_music=parts.hold_music,
         notification_voice=partial(voice_of, parts.engine),
     )
@@ -648,6 +664,17 @@ def _clips(understanding: Understanding, language: LanguagePack, last: str | Non
 
 def _cached(engine: OpenAICompatibleSpeech, directory: Path) -> CachedVoice:
     return CachedVoice(voice=partial(voice_of, engine), directory=directory, key=engine.fingerprint)
+
+
+async def _never_voiced(_sentence: str) -> bytes | None:
+    return None
+
+
+async def _recorded_before(announcements: Announcements, engine: OpenAICompatibleSpeech, cache_directory: Path) -> None:
+    await record_announcements(
+        announcements,
+        CachedVoice(voice=_never_voiced, directory=cache_directory / "announcements", key=engine.fingerprint),
+    )
 
 
 async def _record(
@@ -676,6 +703,7 @@ async def _record(
 @dataclass(slots=True, kw_only=True)
 class _Running:
     settings: Settings
+    voice_ready: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -895,7 +923,14 @@ async def _relay_updates(side: AssistantSide, events: ObjectSendStream[Event]) -
 
 
 async def _greet(tunable: _Tunable, greeting: str) -> None:
-    await tunable.kit.parts.engine.wait_until_ready()
+    engine = tunable.kit.parts.engine
+    if not await engine.ready():
+        logger.info("the speech server is loading: what is heard is dropped until it is ready")
+        await tunable.events.send(VoiceLoading())
+    await engine.wait_until_ready()
+    tunable.running.voice_ready = True
+    logger.info("the speech server is ready: what is heard is taken from now on")
+    await tunable.events.send(VoiceReady(sentences=sentences_of(tunable.kit.language.voice_ready)))
     await tunable.events.send(Asked(sentences=sentences_of(greeting), ending=False))
     await _revoice(tunable)
 
@@ -923,7 +958,7 @@ class _Hearing:
         stops = meaning is not None and meaning.stops
         answered = meaning is not None and meaning.answers
         approving = not noise and approves(text, self.language.approvals)
-        if not noise and ordered is None:
+        if not noise and ordered is None and self.running.voice_ready:
             self.acknowledging.anticipate(text)
         await self.events.send(
             Transcribed(
@@ -1032,6 +1067,9 @@ def _base_mouth(settings: Settings, side: AssistantSide, kit: _Kit) -> Mouth:
         news=_news(kit.language),
         notification_voice=partial(voice_of, parts.engine),
         orders=_RunningOrders(direct=kit.orders),
+        voice_ready=False,
+        voice_starting=parts.announcements.voice_starting,
+        startup_music=_startup_music(settings, kit.rate, kit.player.channel(Layer.MUSIC)),
     )
 
 
@@ -1118,6 +1156,7 @@ async def converse(
             revoicing=anyio.CancelScope(),
             acknowledging=acknowledging,
         )
+        await _recorded_before(parts.announcements, engine, settings.cache_directory)
         kit = _Kit(
             language=language,
             rate=transport.rate,

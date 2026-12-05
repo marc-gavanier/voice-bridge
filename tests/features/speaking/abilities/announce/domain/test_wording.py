@@ -1,7 +1,10 @@
 from aican.features.speaking.abilities.announce.domain.wording import Wording, every_sentence, sentence_for
 
 WORDING = Wording(
-    at_work=("Two at work.", "Three at work."), many_at_work="Many at work.", voice_lost="The voice is lost."
+    at_work=("Two at work.", "Three at work."),
+    many_at_work="Many at work.",
+    voice_lost="The voice is lost.",
+    voice_starting="The voice is starting.",
 )
 
 
@@ -26,4 +29,10 @@ def test_more_agents_at_work_than_counted_are_many() -> None:
 
 
 def test_every_sentence_is_listed_to_be_voiced() -> None:
-    assert every_sentence(WORDING) == ("Two at work.", "Three at work.", "Many at work.", "The voice is lost.")
+    assert every_sentence(WORDING) == (
+        "Two at work.",
+        "Three at work.",
+        "Many at work.",
+        "The voice is lost.",
+        "The voice is starting.",
+    )

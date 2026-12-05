@@ -97,6 +97,14 @@ adapter = "file"
 path = "/music/hold.mp3"
 """
 
+STARTUP_MUSIC_FILE = """
+[hold_music.startup_source]
+adapter = "file"
+
+[hold_music.startup_source.file]
+path = "/music/startup.ogg"
+"""
+
 HOLD_MUSIC_FOLDER = """
 [hold_music.source]
 adapter = "folder"
@@ -568,6 +576,18 @@ def test_smart_turns_bounds_are_checked_against_the_silence_of_the_config_file(t
 
 def test_no_hold_music_plays_by_default(config_file: Path) -> None:
     assert load_settings(config_file).hold_music.source is None
+
+
+def test_no_startup_music_plays_by_default(config_file: Path) -> None:
+    assert load_settings(config_file).hold_music.startup_source is None
+
+
+def test_the_startup_music_comes_from_a_file(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    _ = path.write_text(MINIMAL + STARTUP_MUSIC_FILE, encoding="utf-8")
+    assert load_settings(path).hold_music.startup_source == FileSourceSettings(
+        file=FileSettings(path=Path("/music/startup.ogg"))
+    )
 
 
 def test_the_hold_music_comes_from_a_file(tmp_path: Path) -> None:
